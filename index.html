@@ -33,6 +33,10 @@
         <div class="sub">BEST: <b id="best">0</b> km/h · <span id="syncTxt">Local</span></div>
       </div>
       <div class="side">
+        <button class="btn btn-ghost" id="fsBtn" type="button">
+          <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          <span id="fsLbl">FULL</span>
+        </button>
         <button class="btn btn-ghost" id="hudBtn" type="button">
           <svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
           <span>HIDE UI</span>
@@ -60,6 +64,8 @@
       <div class="ctrl">
         <button class="btn pad" id="left" type="button">◀</button>
         <button class="btn pad" id="right" type="button">▶</button>
+        <button class="btn stunt btn-stunt" id="wheelie" type="button">WHEELIE</button>
+        <button class="btn stunt btn-stunt" id="stoppie" type="button">STOPPIE</button>
       </div>
       <div class="dash">
         <div class="spd-row">
@@ -101,11 +107,58 @@
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
     const BIKES = [
-      { id: 0, name: "Apex 400R", file: "bike-1.glb", price: 0, maxSpd: 36, accel: 17, yawFix: 0 },
-      { id: 1, name: "Vortex 600RR", file: "bike-2.glb", price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI },
-      { id: 2, name: "Phantom 1000X", file: "bike-3.glb", price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI }
+      { id: 0, name: "Apex 400R", file: "bike-1.glb", price: 0, maxSpd: 36, accel: 17, yawFix: 0, sound: { base: 68, wave: "sawtooth", harm: 2.0, filter: 620 } },
+      { id: 1, name: "Vortex 600RR", file: "bike-2.glb", price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, sound: { base: 108, wave: "sawtooth", harm: 4.0, filter: 1450 } },
+      { id: 2, name: "Phantom 1000X", file: "bike-3.glb", price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, sound: { base: 86, wave: "square", harm: 3.0, filter: 980 } }
     ];
     const PAINTS = [0x0ea5e9, 0xef4444, 0x22c55e, 0xf97316, 0xeab308, 0xa855f7, 0xf8fafc, 0x111827];
+
+    // Web Audio engine synth (different rev character per bike)
+    let audioCtx = null, osc1 = null, osc2 = null, engineFilter = null, engineGain = null;
+    function initEngineAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return;
+      }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+      engineFilter = audioCtx.createBiquadFilter();
+      engineFilter.type = "lowpass";
+      engineFilter.frequency.value = 600;
+
+      engineGain = audioCtx.createGain();
+      engineGain.gain.value = 0.0001;
+
+      osc1 = audioCtx.createOscillator();
+      osc2 = audioCtx.createOscillator();
+      osc1.type = "sawtooth";
+      osc2.type = "triangle";
+      osc1.frequency.value = 70;
+      osc2.frequency.value = 140;
+
+      osc1.connect(engineFilter);
+      osc2.connect(engineFilter);
+      engineFilter.connect(engineGain);
+      engineGain.connect(audioCtx.destination);
+
+      osc1.start();
+      osc2.start();
+    }
+
+    function updateEngineAudio(spec, speedAbs, rpmRatio, isRevving) {
+      if (!audioCtx || audioCtx.state !== "running") return;
+      const now = audioCtx.currentTime;
+      const s = spec.sound || BIKES[0].sound;
+      const revBoost = isRevving ? 1.55 : 1.0;
+      const freq = s.base * (0.9 + rpmRatio * 2.4 * revBoost + (speedAbs / 55) * 0.8);
+      osc1.type = s.wave;
+      osc1.frequency.setTargetAtTime(freq, now, 0.05);
+      osc2.frequency.setTargetAtTime(freq * s.harm, now, 0.05);
+      engineFilter.frequency.setTargetAtTime(s.filter * (0.6 + rpmRatio * 2.1 * revBoost), now, 0.06);
+      const targetGain = isRevving || speedAbs > 0.6 ? 0.085 : 0.025;
+      engineGain.gain.setTargetAtTime(targetGain, now, 0.08);
+    }
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
     localStorage.setItem("apex_pid", playerId);
@@ -189,8 +242,10 @@
     }
 
     const bikeRoot = new THREE.Group();
+    const bikePitchGroup = new THREE.Group();
     const bikeHolder = new THREE.Group();
-    bikeRoot.add(bikeHolder);
+    bikePitchGroup.add(bikeHolder);
+    bikeRoot.add(bikePitchGroup);
 
     const cockpitGroup = new THREE.Group();
     const barMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 });
@@ -202,7 +257,7 @@
     const gripR = gripL.clone(); gripR.position.x = 0.34;
     cockpitGroup.add(bar, gripL, gripR);
     cockpitGroup.visible = false;
-    bikeRoot.add(cockpitGroup);
+    bikePitchGroup.add(cockpitGroup);
 
     const shadowTex = (() => {
       const sc = document.createElement("canvas"); sc.width = 64; sc.height = 128;
@@ -219,10 +274,10 @@
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.25, 8), flameMat);
     flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.65, 1.5);
-    bikeRoot.add(flame);
+    bikePitchGroup.add(flame);
     scene.add(bikeRoot);
 
-    let wheelParts = []; // { pivot, axis }
+    let wheelParts = [];
     let hasGlbModel = false;
 
     function detectSpinAxis(obj) {
@@ -234,66 +289,44 @@
       return "x";
     }
 
-    // Wrap each individual tyre and rim mesh in its own axle-centered pivot so both spin together cleanly
     function buildIndividualWheelPivots(root, isGlb) {
       root.updateMatrixWorld(true);
       const rootBox = new THREE.Box3().setFromObject(root);
       const rootSize = new THREE.Vector3();
       rootBox.getSize(rootSize);
 
-      const tyres = [];
-      const rims = [];
-      const fallbackDiscs = [];
-
+      const tyres = [], rims = [], fallbackDiscs = [];
       root.traverse((ch) => {
         if (!ch.isMesh) return;
         let p = ch, path = "";
         while (p) { path += " " + (p.name || "").toLowerCase(); p = p.parent; }
-
-        if (/\b(tire|tyre)\b/.test(path)) {
-          tyres.push(ch);
-          return;
-        }
-        if (/\b(rim|spoke|disc|rotor)\b/.test(path)) {
-          rims.push(ch);
-          return;
-        }
-        if (/\b(wheel|front_wheel|rear_wheel)\b/.test(path)) {
-          tyres.push(ch);
-          return;
-        }
-
+        if (/\b(tire|tyre)\b/.test(path)) { tyres.push(ch); return; }
+        if (/\b(rim|spoke|disc|rotor)\b/.test(path)) { rims.push(ch); return; }
+        if (/\b(wheel|front_wheel|rear_wheel)\b/.test(path)) { tyres.push(ch); return; }
         const b = new THREE.Box3().setFromObject(ch);
-        const sz = new THREE.Vector3();
-        b.getSize(sz);
+        const sz = new THREE.Vector3(); b.getSize(sz);
         const dims = [sz.x, sz.y, sz.z].sort((a, c) => a - c);
-        const isDisc = dims[0] > 0.03 && dims[2] > 0.35 && dims[2] < 1.1 && dims[0] < dims[2] * 0.65;
-        const isLow = b.min.y < rootBox.min.y + rootSize.y * 0.55;
-        if (isDisc && isLow) fallbackDiscs.push({ mesh: ch, centerZ: (b.min.z + b.max.z) * 0.5 });
+        if (dims[0] > 0.03 && dims[2] > 0.35 && dims[2] < 1.1 && dims[0] < dims[2] * 0.65 && b.min.y < rootBox.min.y + rootSize.y * 0.55) {
+          fallbackDiscs.push({ mesh: ch, centerZ: (b.min.z + b.max.z) * 0.5 });
+        }
       });
 
       let parts = [...tyres, ...rims];
       if (!parts.length && fallbackDiscs.length) {
         fallbackDiscs.sort((a, b) => a.centerZ - b.centerZ);
-        parts = fallbackDiscs.length >= 2
-          ? [fallbackDiscs[0].mesh, fallbackDiscs[fallbackDiscs.length - 1].mesh]
-          : [fallbackDiscs[0].mesh];
+        parts = fallbackDiscs.length >= 2 ? [fallbackDiscs[0].mesh, fallbackDiscs[fallbackDiscs.length - 1].mesh] : [fallbackDiscs[0].mesh];
       }
 
       const pivots = [];
       for (const mesh of parts) {
         const parent = mesh.parent;
         if (!parent || !mesh.geometry) continue;
-
         const box = new THREE.Box3().setFromObject(mesh);
-        const size = new THREE.Vector3();
-        box.getSize(size);
+        const size = new THREE.Vector3(); box.getSize(size);
         if (isGlb && size.z >= rootSize.z * 0.78) continue;
 
-        const centerWorld = new THREE.Vector3();
-        box.getCenter(centerWorld);
+        const centerWorld = new THREE.Vector3(); box.getCenter(centerWorld);
         const centerLocal = parent.worldToLocal(centerWorld.clone());
-
         const axis = detectSpinAxis(mesh);
         const pivot = new THREE.Group();
         pivot.position.copy(centerLocal);
@@ -303,10 +336,8 @@
         geo.translate(-centerLocal.x, -centerLocal.y, -centerLocal.z);
         mesh.geometry = geo;
         mesh.position.set(0, 0, 0);
-
         parent.remove(mesh);
         pivot.add(mesh);
-
         pivots.push({ pivot, axis });
       }
       return pivots;
@@ -318,15 +349,12 @@
       body.position.y = 0.78;
       const wMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.9 });
       const rMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
-
       const wfTire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), wMat);
       wfTire.name = "front_tire"; wfTire.rotation.z = Math.PI / 2; wfTire.position.set(0, 0.38, -0.75);
       const wfRim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.23, 12), rMat);
       wfRim.name = "front_rim"; wfRim.rotation.z = Math.PI / 2; wfRim.position.set(0, 0.38, -0.75);
-
       const wrTire = wfTire.clone(); wrTire.name = "rear_tire"; wrTire.position.z = 0.75;
       const wrRim = wfRim.clone(); wrRim.name = "rear_rim"; wrRim.position.z = 0.75;
-
       g.add(body, wfTire, wfRim, wrTire, wrRim);
       return g;
     }
@@ -374,18 +402,42 @@
     }
     equipBike(state.bike);
 
-    const input = { gas: false, brake: false, left: false, right: false, nitro: false };
+    const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false, stoppie: false };
     const hold = (id, k) => {
       const el = document.getElementById(id);
-      const on = (e) => { e.preventDefault(); input[k] = true; };
-      const off = (e) => { e.preventDefault(); input[k] = false; };
+      const on = (e) => {
+        e.preventDefault();
+        initEngineAudio();
+        input[k] = true;
+        if (k === "wheelie" || k === "stoppie") el.classList.add("active");
+      };
+      const off = (e) => {
+        e.preventDefault();
+        input[k] = false;
+        if (k === "wheelie" || k === "stoppie") el.classList.remove("active");
+      };
       el.addEventListener("pointerdown", on);
       ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, off));
     };
-    hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right"); hold("nitro", "nitro");
+    hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right");
+    hold("nitro", "nitro"); hold("wheelie", "wheelie"); hold("stoppie", "stoppie");
+
+    const fsBtn = document.getElementById("fsBtn");
+    const fsLbl = document.getElementById("fsLbl");
+    fsBtn.onclick = async () => {
+      initEngineAudio();
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch {}
+    };
+    document.addEventListener("fullscreenchange", () => {
+      fsLbl.textContent = document.fullscreenElement ? "EXIT" : "FULL";
+    });
 
     const hudBtn = document.getElementById("hudBtn");
     hudBtn.onclick = () => {
+      initEngineAudio();
       const hidden = document.body.classList.toggle("hud-hidden");
       hudBtn.querySelector("span").textContent = hidden ? "SHOW UI" : "HIDE UI";
     };
@@ -394,6 +446,7 @@
     const camBtn = document.getElementById("camBtn");
     const camLbl = document.getElementById("camLbl");
     camBtn.onclick = () => {
+      initEngineAudio();
       camMode = camMode === "chase" ? "helmet" : "chase";
       camLbl.textContent = camMode === "chase" ? "CHASE" : "HELMET";
       lookYaw = 0;
@@ -421,9 +474,9 @@
       showToast(s.label);
     };
 
-    let yaw = 0, speed = 0, lookYaw = 0, lookPitch = 0.22, dragging = false, lastX = 0, lastY = 0;
+    let yaw = 0, speed = 0, pitch = 0, lookYaw = 0, lookPitch = 0.22, dragging = false, lastX = 0, lastY = 0;
     const lookZone = document.getElementById("lookZone");
-    lookZone.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
+    lookZone.addEventListener("pointerdown", (e) => { initEngineAudio(); dragging = true; lastX = e.clientX; lastY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
     lookZone.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       lookYaw -= (e.clientX - lastX) * 0.008;
@@ -489,7 +542,7 @@
     const linesEl = document.getElementById("lines");
     const zoneTag = document.getElementById("zoneTag");
     const cashEl = document.getElementById("cash"), bestEl = document.getElementById("best"), spdEl = document.getElementById("spd"), gearEl = document.getElementById("gear"), rpmEl = document.getElementById("rpm");
-    let last = performance.now(), bonusCD = 0, hitCD = 0;
+    let last = performance.now(), bonusCD = 0, hitCD = 0, stuntCD = 0;
 
     function resolveColliders(pos, radius = 0.7) {
       let collided = false;
@@ -518,7 +571,7 @@
         const brkPower = 38 + (state.brk - 1) * 7;
 
         if (input.gas || input.nitro) speed += accel * dt;
-        else if (input.brake) speed -= brkPower * dt;
+        else if (input.brake || input.stoppie) speed -= brkPower * dt;
         else speed *= Math.exp(-1.5 * dt);
         speed = THREE.MathUtils.clamp(speed, -10, maxSpd);
 
@@ -528,6 +581,20 @@
         const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
         const turnRate = (1.68 + state.dmp * 0.12) * Math.min(1, Math.abs(speed) / 6 + 0.25);
         yaw += steer * turnRate * dt * (speed >= -0.5 ? 1 : -1);
+
+        // Wheelie / Stoppie pitch
+        let targetPitch = 0;
+        if (input.wheelie && speed > 3) targetPitch = 0.44;
+        else if (input.stoppie && speed > 6) targetPitch = -0.34;
+        pitch = THREE.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-8 * dt));
+        bikePitchGroup.rotation.x = pitch;
+
+        stuntCD = Math.max(0, stuntCD - dt);
+        if (Math.abs(pitch) > 0.28 && stuntCD <= 0) {
+          stuntCD = 2.2;
+          state.cash += 120;
+          showToast(pitch > 0 ? "WHEELIE +$120" : "STOPPIE +$120", "#38bdf8");
+        }
 
         const spin = -(speed * dt) / 0.36;
         for (let i = 0; i < wheelParts.length; i++) {
@@ -540,7 +607,7 @@
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -520, 520);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -700, 520);
-        bikeRoot.position.y = 0.08;
+        bikeRoot.position.y = 0.08 + Math.max(0, pitch) * 0.28;
 
         hitCD = Math.max(0, hitCD - dt);
         if (resolveColliders(bikeRoot.position, 0.7)) {
@@ -584,13 +651,13 @@
           cockpitGroup.visible = !hasGlbModel;
           const headPos = new THREE.Vector3(
             bikeRoot.position.x + Math.sin(yaw) * 0.12,
-            bikeRoot.position.y + 1.36,
+            bikeRoot.position.y + 1.36 + pitch * 0.35,
             bikeRoot.position.z + Math.cos(yaw) * 0.12
           );
           cam.position.lerp(headPos, 1 - Math.exp(-20 * dt));
           const lookTarget = new THREE.Vector3(
             cam.position.x - Math.sin(totalYaw) * 24,
-            cam.position.y + Math.sin(lookPitch) * 24,
+            cam.position.y + Math.sin(lookPitch + pitch * 0.25) * 24,
             cam.position.z - Math.cos(totalYaw) * 24
           );
           cam.lookAt(lookTarget);
@@ -611,6 +678,10 @@
         const kmh = Math.round(Math.abs(speed) * 3.6);
         if (kmh > state.bestKmh) state.bestKmh = kmh;
 
+        const rpmPct = Math.min(100, ((kmh % 36) / 36) * 100 + (kmh > 190 ? 35 : 0));
+        const isRevving = input.gas || input.nitro || input.wheelie;
+        updateEngineAudio(spec, Math.abs(speed), rpmPct / 100, isRevving);
+
         linesEl.style.opacity = nitroActive || kmh > 175 ? "1" : "0";
         const baseFov = camMode === "helmet" ? 76 : 58;
         cam.fov = THREE.MathUtils.lerp(cam.fov, baseFov + (kmh / 240) * 10 + (nitroActive ? 5 : 0), 1 - Math.exp(-7 * dt));
@@ -620,7 +691,7 @@
         bestEl.textContent = state.bestKmh;
         spdEl.textContent = kmh;
         gearEl.textContent = speed < -1 ? "R" : kmh < 3 ? "N" : Math.min(6, Math.max(1, Math.ceil(kmh / 36)));
-        rpmEl.style.width = `${Math.min(100, ((kmh % 36) / 36) * 100 + (kmh > 190 ? 35 : 0))}%`;
+        rpmEl.style.width = `${rpmPct}%`;
         drawRadar();
       }
       renderer.render(scene, cam);
