@@ -1,64 +1,94 @@
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
-html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#070b14;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1320;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 #lookZone{position:fixed;top:0;right:0;width:58%;height:100%;z-index:2;touch-action:none}
-#vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(circle at center,transparent 56%,rgba(2,6,23,.56) 100%)}
-#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px;z-index:5}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;width:100%}
-.panel{background:linear-gradient(160deg,rgba(15,23,42,.86),rgba(2,6,23,.76));backdrop-filter:blur(14px);border:1px solid rgba(148,163,184,.3);border-radius:16px;padding:9px 13px;pointer-events:auto;box-shadow:0 12px 30px rgba(0,0,0,.5);transition:opacity .2s,transform .2s}
-.zone-pill{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.9px;text-transform:uppercase;color:#fbbf24;background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.4);padding:2px 8px;border-radius:99px;margin-bottom:4px}
-.bike-tag{font-size:12px;font-weight:900;color:#38bdf8;letter-spacing:.5px;text-transform:uppercase}
-.cash{font-size:21px;font-weight:950;color:#4ade80;line-height:1.1;margin-top:2px}
-.sub{font-size:11px;color:#cbd5e1;font-weight:600;margin-top:3px}
-.side{position:relative;display:flex;flex-direction:row;gap:6px;pointer-events:auto;align-items:center}
-.menu-drawer{position:absolute;top:44px;right:0;display:none;flex-direction:column;gap:6px;background:rgba(2,6,23,.92);border:1px solid rgba(148,163,184,.34);border-radius:16px;padding:8px;backdrop-filter:blur(14px);box-shadow:0 14px 32px rgba(0,0,0,.65);min-width:136px;z-index:12}
-.menu-drawer.open{display:flex}
-.menu-drawer .btn{width:100%;justify-content:flex-start}
-.btn{background:rgba(15,23,42,.88);color:#f8fafc;border:1px solid rgba(148,163,184,.36);border-radius:12px;padding:7px 10px;font-weight:800;font-size:11px;letter-spacing:.5px;cursor:pointer;backdrop-filter:blur(10px);transition:transform .08s,opacity .2s;display:inline-flex;align-items:center;gap:6px}
-.btn svg{width:14px;height:14px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.btn:active{transform:scale(.95)}
-.btn-accent{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc}
-.btn-nitro{background:linear-gradient(135deg,#ea580c,#dc2626);border-color:#fdba74}
-.btn-ghost{background:rgba(2,6,23,.74);border-color:rgba(248,250,252,.32)}
-.btn-stunt.active{background:linear-gradient(135deg,#eab308,#ca8a04);color:#090d14;border-color:#fef08a}
-body.hud-hidden .hideable{opacity:0;pointer-events:none;transform:translateY(-6px)}
-#radar{position:fixed;left:12px;bottom:108px;width:94px;height:94px;border-radius:50%;background:rgba(2,6,23,.82);border:1.5px solid rgba(148,163,184,.42);backdrop-filter:blur(8px);pointer-events:none;z-index:5;transition:opacity .2s}
-body.hud-hidden #radar{opacity:0}
-#lines{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .12s;background:radial-gradient(circle at center,transparent 50%,rgba(56,189,248,.24) 100%)}
-.bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;width:100%}
-.ctrl{display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;max-width:44vw;align-items:flex-end}
-#btnSteerGroup{display:flex;gap:7px}
-.pad{width:54px;height:54px;border-radius:16px;font-size:19px;display:flex;align-items:center;justify-content:center;background:rgba(9,13,26,.82);border:1.5px solid rgba(255,255,255,.3)}
-.stunt{height:40px;padding:0 10px;border-radius:12px;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center}
-.pedal{height:60px;padding:0 13px;border-radius:16px;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center}
-#joyWrap{position:fixed;left:18px;bottom:98px;width:116px;height:116px;border-radius:50%;background:rgba(9,13,26,.68);border:1.5px solid rgba(148,163,184,.42);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:6;pointer-events:auto;touch-action:none}
-#joyKnob{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#2563eb);border:2px solid rgba(255,255,255,.8);box-shadow:0 6px 18px rgba(0,0,0,.5);transform:translate(0px,0px);pointer-events:none}
-body.steer-joystick #btnSteerGroup{display:none}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(circle at center,transparent 60%,rgba(2,6,23,.42) 100%)}
+#lines{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .12s;background:radial-gradient(circle at center,transparent 52%,rgba(255,255,255,.22) 100%)}
+
+/* Title / Lobby Overlay */
+#lobby{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:space-between;padding:14px;background:linear-gradient(180deg,rgba(2,6,23,.32),rgba(2,6,23,.18) 45%,rgba(2,6,23,.62))}
+#lobby.hidden{display:none}
+.lobby-top{display:flex;justify-content:space-between;align-items:center}
+.event-pill{background:linear-gradient(180deg,#b91c1c,#7f1d1d);border:1px solid #fca5a5;color:#fff;font-weight:900;font-size:12px;letter-spacing:1px;padding:6px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.lobby-center{display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto}
+.logo-title{font-size:clamp(30px,6vw,54px);font-weight:1000;font-style:italic;letter-spacing:2px;color:#fff;text-shadow:0 5px 0 #991b1b,0 14px 30px rgba(0,0,0,.75);text-transform:uppercase}
+.play-btn{min-width:230px;padding:14px 28px;border-radius:14px;border:2px solid #fecaca;background:linear-gradient(180deg,#ef4444,#b91c1c);color:#fff;font-size:22px;font-weight:950;letter-spacing:.6px;cursor:pointer;box-shadow:0 10px 26px rgba(185,28,28,.55)}
+.shop-lobby-btn{min-width:200px;padding:11px 24px;border-radius:14px;border:2px solid #fef08a;background:linear-gradient(180deg,#eab308,#a16207);color:#fff;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.lobby-ver{font-size:12px;font-weight:800;color:rgba(255,255,255,.85);text-align:right}
+
+/* Top Bar */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.top-bar{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+.top-group{display:flex;align-items:center;gap:6px;pointer-events:auto;flex-wrap:wrap}
+.pill-btn{background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.26);color:#f8fafc;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(10px);display:inline-flex;align-items:center;gap:6px}
+.pill-btn.icon-only{width:36px;height:36px;padding:0;justify-content:center}
+.pill-btn.active{background:#eab308;color:#090d14;border-color:#fef08a}
+
+/* Left Rail (Bikes, Shop, GPS, Gift) */
+.left-rail{position:fixed;left:10px;top:64px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;transition:opacity .2s}
+.rail-btn{position:relative;width:54px;height:54px;border-radius:14px;background:rgba(15,23,42,.82);border:1.5px solid rgba(255,255,255,.32);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:900;letter-spacing:.4px;cursor:pointer;backdrop-filter:blur(10px)}
+.rail-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+.badge{position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;font-size:10px;font-weight:950;min-width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.gift-timer{font-size:9px;color:#fde047;font-weight:900}
+
+/* Bottom-Left Cash & Level */
+.wallet-row{position:fixed;left:10px;bottom:12px;display:flex;align-items:center;gap:8px;pointer-events:auto;transition:opacity .2s}
+.cash-pill{background:linear-gradient(90deg,rgba(20,83,45,.92),rgba(15,23,42,.92));border:1.5px solid rgba(74,222,128,.55);border-radius:12px;padding:7px 14px;display:flex;align-items:center;gap:10px;font-size:20px;font-weight:950;color:#4ade80}
+.cash-plus{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;border:none;font-size:18px;font-weight:900;cursor:pointer}
+.lvl-box{width:46px;height:46px;border-radius:12px;background:rgba(15,23,42,.9);border:1.5px solid rgba(148,163,184,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.lvl-box small{font-size:8px;color:#94a3b8;font-weight:900}
+.lvl-box b{font-size:16px;color:#fff}
+
+/* Left Driving Controls */
+.steer-stack{position:fixed;left:82px;bottom:76px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:auto;transition:opacity .2s}
+.wheelie-btn{width:54px;height:46px;border-radius:14px;background:rgba(15,23,42,.72);border:1.5px solid rgba(255,255,255,.35);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.wheelie-btn.active{background:#eab308;color:#090d14;border-color:#fef08a}
+.arrow-row{display:flex;gap:10px}
+.arrow-btn{width:62px;height:62px;border-radius:16px;background:rgba(15,23,42,.68);border:1.5px solid rgba(255,255,255,.35);color:#fff;font-size:26px;font-weight:900;cursor:pointer}
+.arrow-btn:active{background:rgba(255,255,255,.28)}
+
+/* Center Analog Tachometer */
+.tach-wrap{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:154px;height:132px;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#tachCanvas{width:154px;height:118px}
+.tach-readout{position:absolute;bottom:6px;display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.tach-gear{font-size:18px;font-weight:950;color:#ef4444}
+.tach-spd{font-size:15px;font-weight:950;color:#fff;font-variant-numeric:tabular-nums}
+.tach-unit{font-size:8px;color:#cbd5e1;font-weight:800}
+.light-btn{position:fixed;left:calc(50% - 88px);bottom:18px;width:42px;height:42px;border-radius:999px;background:rgba(15,23,42,.82);border:1.5px solid rgba(255,255,255,.35);color:#fde047;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto}
+
+/* Right Driving Controls & Utility Rail */
+.pedal-row{position:fixed;right:16px;bottom:16px;display:flex;align-items:flex-end;gap:12px;pointer-events:auto}
+.pedal-btn{width:76px;height:66px;border-radius:18px;background:rgba(15,23,42,.74);border:2px solid rgba(255,255,255,.55);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:900;cursor:pointer}
+.pedal-btn.nitro{border-color:#fb923c;color:#fdba74}
+.pedal-btn:active{background:rgba(255,255,255,.28)}
+.right-rail{position:fixed;right:10px;top:64px;display:flex;flex-direction:column;gap:7px;background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:6px;pointer-events:auto;backdrop-filter:blur(10px)}
+.r-btn{width:40px;height:40px;border-radius:12px;background:rgba(2,6,23,.65);border:1px solid rgba(255,255,255,.22);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;cursor:pointer}
+.r-btn.active{background:#38bdf8;color:#090d14}
+
+/* Joystick & Gyro Overrides */
+#joyWrap{position:fixed;left:88px;bottom:84px;width:112px;height:112px;border-radius:50%;background:rgba(9,13,26,.68);border:1.5px solid rgba(148,163,184,.45);display:none;align-items:center;justify-content:center;z-index:6;pointer-events:auto}
+#joyKnob{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#2563eb);border:2px solid #fff;pointer-events:none}
+body.steer-joystick .arrow-row{display:none}
 body.steer-joystick #joyWrap{display:flex}
-body.steer-gyro #btnSteerGroup{display:none}
-body.steer-gyro #joyWrap{display:none}
-body.hud-hidden #joyWrap{opacity:0;pointer-events:none}
-.dash{background:linear-gradient(180deg,rgba(15,23,42,.92),rgba(2,6,23,.95));backdrop-filter:blur(14px);border:1px solid rgba(148,163,184,.34);border-radius:18px;padding:8px 14px;min-width:120px;text-align:center}
-.spd-row{display:flex;justify-content:center;align-items:baseline;gap:6px}
-.spd{font-size:30px;font-weight:950;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
-.unit{font-size:10px;color:#94a3b8;font-weight:800}
-.gear{font-size:13px;font-weight:900;color:#38bdf8;background:rgba(56,189,248,.18);padding:1px 6px;border-radius:6px}
-.rpm-bg{height:5px;background:#1e293b;border-radius:99px;margin-top:6px;overflow:hidden}
-.rpm-fill{height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width .06s linear}
-#toast{position:fixed;top:22%;left:50%;transform:translateX(-50%);font-weight:950;font-size:20px;color:#fde047;text-shadow:0 3px 16px rgba(0,0,0,.95);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap;z-index:7}
+body.steer-gyro .arrow-row,#joyWrap{display:none}
+
+/* Banners & Hide UI */
+#toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-weight:950;font-size:20px;color:#fde047;text-shadow:0 3px 16px rgba(0,0,0,.95);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap;z-index:20}
 #toast.show{opacity:1}
-#raceHud{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(2,6,23,.86);border:1px solid rgba(56,189,248,.5);color:#e0f2fe;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:900;letter-spacing:.6px;z-index:6;display:none;white-space:nowrap;pointer-events:none}
-#raceHud.show{display:block}
-#comboHud{position:fixed;top:44px;left:50%;transform:translateX(-50%);background:rgba(234,179,8,.18);border:1px solid rgba(250,204,21,.65);color:#fef08a;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.6px;z-index:6;display:none;white-space:nowrap;pointer-events:none}
-#comboHud.show{display:block}
-#gpsHud{position:fixed;left:114px;bottom:142px;background:rgba(2,6,23,.84);border:1px solid rgba(56,189,248,.45);color:#bae6fd;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;z-index:6;display:none;white-space:nowrap;pointer-events:none}
-#gpsHud.show{display:block}
-#modal{position:fixed;inset:0;background:rgba(2,6,23,.8);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:14px;z-index:25}
+#raceHud,#comboHud,#gpsHud{position:fixed;left:50%;transform:translateX(-50%);background:rgba(2,6,23,.86);border:1px solid rgba(56,189,248,.55);color:#e0f2fe;padding:5px 14px;border-radius:999px;font-size:11px;font-weight:900;display:none;white-space:nowrap;pointer-events:none;z-index:12}
+#raceHud{top:56px}
+#comboHud{top:86px;border-color:rgba(250,204,21,.7);color:#fef08a}
+#gpsHud{top:116px;border-color:rgba(74,222,128,.65);color:#bbf7d0}
+#raceHud.show,#comboHud.show,#gpsHud.show{display:block}
+body.hud-hidden .hideable{opacity:0;pointer-events:none}
+
+/* Modal */
+#modal{position:fixed;inset:0;background:rgba(2,6,23,.82);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:14px;z-index:40}
 #modal.open{display:flex}
-.card{width:100%;max-width:380px;max-height:86vh;overflow-y:auto;background:#0f172a;border:1px solid #334155;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card{width:100%;max-width:390px;max-height:86vh;overflow-y:auto;background:#0f172a;border:1px solid #334155;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
-.tab{flex:1;min-width:72px;text-align:center;padding:8px;border-radius:10px;background:#1e293b;font-size:12px;font-weight:800;border:1px solid transparent;cursor:pointer}
-.tab.active{background:#2563eb;border-color:#60a5fa}
+.tab{flex:1;min-width:70px;text-align:center;padding:8px;border-radius:10px;background:#1e293b;font-size:12px;font-weight:800;cursor:pointer}
+.tab.active{background:#2563eb}
 .item{display:flex;justify-content:space-between;align-items:center;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px 12px;gap:8px}
 .item b{font-size:13px}.item small{display:block;color:#94a3b8;font-size:11px;margin-top:2px}
 .code-row{display:flex;gap:8px}
