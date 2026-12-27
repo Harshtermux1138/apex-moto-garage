@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
+import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
 
 const DEFAULT_LAT = 23.0225; // Ahmedabad fallback
 const DEFAULT_LON = 72.5714;
@@ -138,6 +139,7 @@ function getSkyPaletteByHour(hour) {
 }
 
 export function createApexWorld(scene, dirLight, options = {}) {
+  const winter = options.theme !== "city";
   const track = { cx: 185, cz: -340, r: 95 };
   const traffic = [];
   const streetLamps = [];
@@ -151,7 +153,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   const cityFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(1600, 1600),
-    new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.96, metalness: 0 })
+    new THREE.MeshStandardMaterial({ map: winter ? makeSnowTexture(100) : makeGrassTexture(), roughness: 0.96, metalness: 0 })
   );
   cityFloor.rotation.x = -Math.PI / 2;
   cityFloor.receiveShadow = true;
@@ -159,7 +161,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   groundMeshes.push(cityFloor);
 
   const roadMat = new THREE.MeshStandardMaterial({
-    map: makeRoadTexture(),
+    map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
     roughness: 0.72,
     metalness: 0.14
   });
@@ -257,12 +259,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fallbackGroup.add(car);
     traffic.push(car);
   }
-  addScenery(fallbackGroup);
+  if (winter) addWinterScenery(fallbackGroup);
+  else addScenery(fallbackGroup);
 
   const customMapGroup = new THREE.Group();
   scene.add(customMapGroup);
 
-  const mapUrl = options.mapUrl
+  const mapUrl = winter ? "" : options.mapUrl
     || (options.supabaseUrl ? `${options.supabaseUrl}/storage/v1/object/public/models/map.glb` : "");
 
   if (mapUrl) {
@@ -321,7 +324,21 @@ export function createApexWorld(scene, dirLight, options = {}) {
   rainPoints.visible = false;
   scene.add(rainPoints);
 
+  const winterSky = winter ? makeWinterSky() : null;
+
   function applyTimeOfDay() {
+    if (winter) {
+      scene.background = winterSky;
+      scene.fog.color.setHex(0xcfdcea);
+      scene.fog.density = 0.0011;
+      dirLight.color.setHex(0xfff4e0);
+      dirLight.intensity = 1.9;
+      streetLamps.forEach((b) => { b.visible = false; });
+      rainPoints.material.color.setHex(0xffffff);
+      rainPoints.material.size = 0.16;
+      rainPoints.visible = true;
+      return;
+    }
     const now = new Date();
     const hour = now.getHours() + now.getMinutes() / 60;
     const p = getSkyPaletteByHour(hour);
@@ -352,6 +369,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const data = await res.json();
       const code = data?.current?.weather_code ?? 0;
       const rain = data?.current?.rain ?? 0;
+      if (winter) return;
       isRaining = rain > 0 || (code >= 51 && code <= 67) || (code >= 80 && code <= 99);
       rainPoints.visible = isRaining;
       applyTimeOfDay();
@@ -408,11 +426,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
         dirLight.target.position.copy(pos);
         dirLight.target.updateMatrixWorld();
       }
-      if (isRaining) {
+      if (isRaining || winter) {
         rainPoints.position.set(pos.x, 0, pos.z);
         const attr = rainGeo.getAttribute("position");
         for (let i = 0; i < rainCount; i++) {
-          let y = attr.getY(i) - 0.95;
+          let y = attr.getY(i) - (winter ? 0.07 : 0.95);
           if (y < 0) y = 34;
           attr.setY(i, y);
         }

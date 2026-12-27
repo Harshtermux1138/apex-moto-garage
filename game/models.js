@@ -23,7 +23,7 @@ function limb(parent, a, b, radius, mat) {
 
 export function buildRider() {
   const rider = new THREE.Group();
-  const jacket = std(0x1b2436, 0.6), accent = std(0xdc2626, 0.45), pants = std(0x111318, 0.75);
+  const jacket = std(0xb3121b, 0.5), accent = std(0x14161b, 0.45), pants = std(0x8f0e15, 0.65);
   const leather = std(0x0a0a0c, 0.4), skin = std(0xc68a62, 0.7, 0);
 
   limb(rider, V(0, 0.98, 0.3), V(0, 1.3, -0.02), 0.15, jacket); // torso
@@ -44,7 +44,7 @@ export function buildRider() {
 
   const head = new THREE.Group();
   head.position.set(0, 1.5, -0.13);
-  const shell = add(head, new THREE.SphereGeometry(0.155, 24, 18), std(0xf1f5f9, 0.18, 0.35));
+  const shell = add(head, new THREE.SphereGeometry(0.155, 24, 18), std(0xc1121f, 0.18, 0.4));
   shell.scale.set(1, 0.98, 1.1);
   const visor = add(head, new THREE.SphereGeometry(0.159, 24, 12, Math.PI * 1.17, Math.PI * 0.66, Math.PI * 0.34, Math.PI * 0.27), std(0x0b1220, 0.05, 0.9));
   visor.scale.copy(shell.scale);

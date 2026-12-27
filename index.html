@@ -271,7 +271,7 @@
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
     localStorage.setItem("apex_pid", playerId);
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, dna: "apex", steerMode: "buttons", muted: false, sound: "synth", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, dna: "apex", steerMode: "buttons", muted: false, sound: "synth", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     const state = { ...defState, ...saved };
@@ -316,7 +316,9 @@
 
     const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1600);
     cam.up.set(0, 1, 0);
-    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 1.35));
+    const winter = state.map !== "city";
+    if (winter) { renderer.toneMappingExposure = 0.92; scene.environmentIntensity = 0.45; }
+    scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : 1.35));
     const dirLight = new THREE.DirectionalLight(0xfef3c7, 2.6);
     dirLight.position.set(90, 150, 70); dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
@@ -329,7 +331,7 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 950);
     }
 
-    const SPAWNS = [{ x: 0, z: 45, label: "DOWNTOWN" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: 185 + 95, z: -340, label: "APEX CIRCUIT" }];
+    const SPAWNS = [state.map === "city" ? { x: 0, z: 45, label: "DOWNTOWN" } : { x: 6, z: -175, label: "SNOW PASS" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: 185 + 95, z: -340, label: "APEX CIRCUIT" }];
     let spawnIdx = 0, yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0;
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
@@ -349,6 +351,7 @@
 
     const world = createApexWorld(scene, dirLight, {
       supabaseUrl: SUPABASE_URL,
+      theme: state.map,
       onMapLoaded: (_root, box) => {
         if (box && !box.isEmpty()) {
           const c = new THREE.Vector3();
@@ -550,7 +553,8 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded downloads a few MB per bike</small></div><button class="pill-btn" id="bSound">${state.sound === "recorded" ? "Recorded" : "Synth"}</button></div>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded downloads a few MB per bike</small></div><button class="pill-btn" id="bSound">${state.sound === "recorded" ? "Recorded" : "Synth"}</button></div><div class="item"><div><b>Map</b><small>Restarts the game</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div>`;
+        document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
         document.getElementById("bSound").onclick = () => { state.sound = state.sound === "recorded" ? "synth" : "recorded"; saveLocal(); renderTab(); };
       } else {
         const rem = stuntSystem.getRemainingBoost();
