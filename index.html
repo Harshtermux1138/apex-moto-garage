@@ -61,7 +61,7 @@
 
     const statusEl = document.getElementById("status");
     async function saveCloud() {
-      if (SUPABASE_URL.includes("YOUR-PROJECT-REF")) {
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
         statusEl.textContent = "Local only";
         return;
       }
