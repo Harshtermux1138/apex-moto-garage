@@ -28,7 +28,7 @@ export function createPhoneGps(scene, { track, onToast }) {
   }
   scene.add(group);
 
-  let selectedIdx = 0; // 0 = off, 1..waypoints.length = active waypoint
+  let selectedIdx = 0;
 
   function cycleWaypoint() {
     selectedIdx = (selectedIdx + 1) % (waypoints.length + 1);
