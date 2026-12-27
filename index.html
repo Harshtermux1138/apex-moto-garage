@@ -26,6 +26,7 @@
   </div>
   <div id="lookZone"></div>
   <div id="toast">NEAR MISS +$150</div>
+  <div id="raceHud"></div>
 
   <div id="hud">
     <div class="top">
@@ -112,6 +113,7 @@
     import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { createApexWorld } from "./world.js";
+    import { createRaceSystem } from "./game/races.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -225,6 +227,20 @@
     const world = createApexWorld(scene, dirLight);
     const { traffic, track } = world;
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
+
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg, col = "#fde047") {
+      toastEl.textContent = msg; toastEl.style.color = col; toastEl.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 900);
+    }
+
+    const raceHud = document.getElementById("raceHud");
+    const raceSystem = createRaceSystem(scene, {
+      track,
+      onToast: showToast,
+      onFinishReward: (amt) => { state.cash += amt; saveLocal(); }
+    });
 
     const colliders = [];
     const blockStep = 82;
@@ -395,7 +411,6 @@
     hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right");
     hold("nitro", "nitro"); hold("wheelie", "wheelie"); hold("stoppie", "stoppie");
 
-    // Steering modes: Buttons | Joystick | Gyro
     const steerBtn = document.getElementById("steerBtn");
     const steerLbl = document.getElementById("steerLbl");
     const joyWrap = document.getElementById("joyWrap");
@@ -512,14 +527,9 @@
       { x: TRACK_CX + TRACK_R, z: TRACK_CZ, label: "APEX RACE TRACK" }
     ];
     let spawnIdx = 0;
-    const toastEl = document.getElementById("toast");
-    let toastTimer = null;
-    function showToast(msg, col = "#fde047") {
-      toastEl.textContent = msg; toastEl.style.color = col; toastEl.classList.add("show");
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 900);
-    }
     bikeRoot.position.set(SPAWNS[0].x, 0.08, SPAWNS[0].z);
     document.getElementById("tpBtn").onclick = () => {
+      raceSystem.cancelRoute("TP CANCELLED RACE");
       spawnIdx = (spawnIdx + 1) % SPAWNS.length;
       const s = SPAWNS[spawnIdx];
       bikeRoot.position.set(s.x, 0.08, s.z);
@@ -672,6 +682,10 @@
         }
 
         world.update(bikeRoot.position);
+        const raceState = raceSystem.update(dt, bikeRoot.position);
+        raceHud.textContent = raceState.hudText;
+        raceHud.classList.toggle("show", raceState.active);
+
         rimLight.position.set(bikeRoot.position.x - 50, 35, bikeRoot.position.z - 60);
 
         for (const car of traffic) {
