@@ -9,7 +9,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const group = new THREE.Group();
   group.name = "ApexWorld";
 
-  // 1. Sunset Sky Dome + Sun
   const skyC = document.createElement("canvas");
   skyC.width = 16;
   skyC.height = 256;
@@ -39,7 +38,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   sunDisk.position.set(160, 130, -820);
   group.add(sunDisk);
 
-  // 2. Textured Asphalt with Tire Wear & Specular Feel
   function makeRoadTex(lanes = 4) {
     const rc = document.createElement("canvas");
     rc.width = 512;
@@ -88,7 +86,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x8b98a8, roughness: 0.82 });
   const grassMat = new THREE.MeshStandardMaterial({ color: 0x243d2d, roughness: 0.94 });
 
-  // Ground + Layered Horizon Skyline Ring
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1700, 1700), grassMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -105,7 +102,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     group.add(ridge);
   }
 
-  // 3. Building Facades with Rooftop Details
   function makeBuildingMat(seed) {
     const bc = document.createElement("canvas");
     bc.width = 128;
@@ -132,7 +128,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   }
   const bldgMats = [0, 1, 2, 3, 4].map(makeBuildingMat);
 
-  // 4. Downtown District + Crosswalks
   const blockStep = 82;
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f6f44, roughness: 0.85 });
@@ -199,7 +194,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     avZ.receiveShadow = true;
     group.add(avX, avZ);
 
-    // Crosswalk stripes at main intersections
     for (let j = -2; j <= 2; j++) {
       for (let s = -9; s <= 9; s += 3) {
         const cw = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4.2), stripeMat);
@@ -220,7 +214,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
   }
 
-  // 5. Highway Corridor
   const hwyTex = roadTex.clone();
   hwyTex.needsUpdate = true;
   hwyTex.repeat.set(1, 26);
@@ -253,7 +246,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
   }
 
-  // 6. Racing Track Loop + Connector
   const trackMat = new THREE.MeshStandardMaterial({ color: 0x1b2029, roughness: 0.38, metalness: 0.25 });
   const trackLoop = new THREE.Mesh(
     new THREE.RingGeometry(TRACK_R - TRACK_W / 2, TRACK_R + TRACK_W / 2, 80),
@@ -282,7 +274,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   conn.receiveShadow = true;
   group.add(conn);
 
-  // 7. Traffic Cars
   const traffic = [];
   const carColors = [0xe11d48, 0x2563eb, 0xf59e0b, 0x10b981, 0xf8fafc, 0x475569];
   for (let i = 0; i < 8; i++) {
