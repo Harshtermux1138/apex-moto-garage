@@ -78,7 +78,7 @@ body.steer-joystick .arrow-row{display:none}
 body.steer-joystick #joyWrap{display:flex}
 body.steer-gyro .arrow-row,#joyWrap{display:none}
 
-/* Banners & Hide UI (with Stealth Drive Support) */
+/* Banners & Hide UI */
 #toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-weight:900;font-size:17px;letter-spacing:1.2px;text-transform:uppercase;color:#fde047;text-shadow:0 3px 16px rgba(0,0,0,.95);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap;z-index:20}
 #toast.show{opacity:1}
 #raceHud,#comboHud,#gpsHud{position:fixed;left:50%;transform:translateX(-50%);background:rgba(10,14,22,.92);border:1px solid rgba(56,189,248,.5);color:#e0f2fe;padding:5px 14px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:1px;display:none;white-space:nowrap;pointer-events:none;z-index:12}
@@ -87,19 +87,36 @@ body.steer-gyro .arrow-row,#joyWrap{display:none}
 #gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
 #raceHud.show,#comboHud.show,#gpsHud.show{display:block}
 
-#stealthDriveBtn{display:none;position:fixed;top:10px;left:96px;z-index:25}
-body.hud-hidden #stealthDriveBtn{display:inline-flex}
-body.hud-hidden #hud > :not(#stealthDriveBtn){opacity:0 !important;pointer-events:none !important;visibility:hidden !important}
-body.hud-hidden #hud .top-bar{opacity:1 !important;visibility:visible !important;pointer-events:none !important}
-body.hud-hidden #hud .top-bar .top-group:first-child > :not(#hideUiBtn){display:none !important}
-body.hud-hidden #hud .top-bar .top-group:last-child{display:none !important}
-body.hud-hidden #hideUiBtn{opacity:1 !important;visibility:visible !important;pointer-events:auto !important}
+/* Keep SHOW UI and DRIVE toggle always accessible when HUD is hidden */
+body.hud-hidden .left-rail,
+body.hud-hidden .right-rail,
+body.hud-hidden .wallet-row,
+body.hud-hidden .light-btn,
+body.hud-hidden .tach-wrap,
+body.hud-hidden #raceHud,
+body.hud-hidden #comboHud,
+body.hud-hidden #gpsHud,
+body.hud-hidden #toast,
+body.hud-hidden .top-group:first-child > :not(#hideUiBtn),
+body.hud-hidden .top-group:last-child{
+  display:none !important;
+}
+body.hud-hidden .top-bar{pointer-events:none !important}
+body.hud-hidden .top-group:first-child{pointer-events:auto !important}
 
-/* Invisible touch drive zones while in Stealth Drive mode */
+/* Ghost-HUD mode: faint, usable riding controls while Hide UI is ON */
 body.hud-hidden.stealth-drive .steer-stack,
 body.hud-hidden.stealth-drive .pedal-row,
 body.hud-hidden.stealth-drive .shift-pads{
-  display:flex !important;opacity:0 !important;visibility:visible !important;pointer-events:auto !important
+  display:flex !important;
+  opacity:.28 !important;
+  visibility:visible !important;
+  pointer-events:auto !important;
+}
+body.hud-hidden.stealth-drive .steer-stack:active,
+body.hud-hidden.stealth-drive .pedal-row:active,
+body.hud-hidden.stealth-drive .shift-pads:active{
+  opacity:.72 !important;
 }
 
 /* Modal */
