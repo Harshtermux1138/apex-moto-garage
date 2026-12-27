@@ -4,17 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <meta name="theme-color" content="#0b0f17" />
+  <link rel="manifest" href="./manifest.json" />
   <title>Apex Moto Garage</title>
   <style>
     *{box-sizing:border-box;touch-action:none;user-select:none}
     html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0f17;color:#f8fafc;font-family:system-ui,sans-serif}
     #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px}
-    .bar{display:flex;gap:12px;align-items:center;background:rgba(15,23,42,.78);padding:8px 12px;border-radius:10px;width:fit-content;pointer-events:auto}
+    .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:rgba(15,23,42,.82);padding:8px 12px;border-radius:10px;width:fit-content;pointer-events:auto}
     .row{display:flex;justify-content:space-between;align-items:flex-end}
     .grp{display:flex;gap:8px;pointer-events:auto}
-    button{background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:10px;padding:12px 16px;font-weight:700}
-    #garage{pointer-events:auto;align-self:center;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:18px;display:none;flex-direction:column;gap:10px}
+    button{background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:10px;padding:12px 14px;font-weight:700}
+    #garage{pointer-events:auto;align-self:center;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:18px;display:none;flex-direction:column;gap:10px;min-width:250px}
     #garage.open{display:flex}
+    #status{font-size:12px;color:#94a3b8}
   </style>
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js" } }
@@ -27,6 +29,8 @@
       <span>$<b id="cash">1000</b></span>
       <span><b id="spd">0</b> km/h</span>
       <button id="gOpen" type="button">Garage</button>
+      <button id="syncBtn" type="button">Save Cloud</button>
+      <span id="status">Local</span>
     </div>
     <div id="garage">
       <strong>Tuning Garage</strong>
@@ -47,8 +51,44 @@
   </div>
   <script type="module">
     import * as THREE from "three";
-    const state = JSON.parse(localStorage.getItem("apex_save") || '{"cash":1000,"eng":1,"dmp":1}');
-    const save = () => localStorage.setItem("apex_save", JSON.stringify(state));
+    import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
+
+    const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
+    localStorage.setItem("apex_pid", playerId);
+
+    const state = JSON.parse(localStorage.getItem("apex_save") || '{"cash":1000,"eng":1,"dmp":1,"bestKmh":0}');
+    const saveLocal = () => localStorage.setItem("apex_save", JSON.stringify(state));
+
+    const statusEl = document.getElementById("status");
+    async function saveCloud() {
+      if (SUPABASE_URL.includes("YOUR-PROJECT-REF")) {
+        statusEl.textContent = "Local only";
+        return;
+      }
+      statusEl.textContent = "Saving...";
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/garage_saves`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+            "Prefer": "resolution=merge-duplicates"
+          },
+          body: JSON.stringify({
+            player_id: playerId,
+            cash: Math.floor(state.cash),
+            eng_level: state.eng,
+            dmp_level: state.dmp,
+            best_kmh: state.bestKmh
+          })
+        });
+        statusEl.textContent = res.ok ? "Cloud synced" : `Cloud err ${res.status}`;
+      } catch {
+        statusEl.textContent = "Offline";
+      }
+    }
+    document.getElementById("syncBtn").onclick = saveCloud;
 
     const canvas = document.getElementById("c");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -80,9 +120,9 @@
     let paused = false, speed = 0, laneX = 0, phase = 0, last = performance.now();
     const garage = document.getElementById("garage");
     document.getElementById("gOpen").onclick = () => { paused = true; garage.classList.add("open"); };
-    document.getElementById("gClose").onclick = () => { garage.classList.remove("open"); paused = false; save(); };
-    document.getElementById("upEng").onclick = () => { if (state.cash >= 500) { state.cash -= 500; state.eng++; save(); } };
-    document.getElementById("upDmp").onclick = () => { if (state.cash >= 400) { state.cash -= 400; state.dmp++; save(); } };
+    document.getElementById("gClose").onclick = () => { garage.classList.remove("open"); paused = false; saveLocal(); };
+    document.getElementById("upEng").onclick = () => { if (state.cash >= 500) { state.cash -= 500; state.eng++; saveLocal(); } };
+    document.getElementById("upDmp").onclick = () => { if (state.cash >= 400) { state.cash -= 400; state.dmp++; saveLocal(); } };
 
     addEventListener("resize", () => {
       cam.aspect = innerWidth / innerHeight;
@@ -110,16 +150,20 @@
         bike.rotation.z = -dir * 0.32;
         bike.rotation.y = Math.sin(phase) * wob;
         state.cash += speed * dt * 1.4;
+        const kmh = Math.round(speed * 3.6);
+        if (kmh > state.bestKmh) state.bestKmh = kmh;
 
         cam.position.lerp(new THREE.Vector3(laneX * 0.75, 3.2, 7.5), 1 - Math.exp(-8 * dt));
         cam.lookAt(laneX * 0.85, 1.1, -18);
         cashEl.textContent = Math.floor(state.cash);
-        spdEl.textContent = Math.round(speed * 3.6);
+        spdEl.textContent = kmh;
       }
       renderer.render(scene, cam);
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
+
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
   </script>
 </body>
 </html>
