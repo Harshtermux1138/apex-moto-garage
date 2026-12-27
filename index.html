@@ -10,6 +10,7 @@
     *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
     html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#070b14;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
     #lookZone{position:fixed;top:0;right:0;width:58%;height:100%;z-index:2;touch-action:none}
+    #vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(circle at center,transparent 58%,rgba(2,6,23,.52) 100%)}
     #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px;z-index:5}
     .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;width:100%}
     .panel{background:linear-gradient(160deg,rgba(15,23,42,.86),rgba(2,6,23,.76));backdrop-filter:blur(14px);border:1px solid rgba(148,163,184,.3);border-radius:16px;padding:9px 13px;pointer-events:auto;box-shadow:0 12px 30px rgba(0,0,0,.5);transition:opacity .2s,transform .2s}
@@ -26,7 +27,7 @@
     body.hud-hidden .hideable{opacity:0;pointer-events:none;transform:translateY(-6px)}
     #radar{position:fixed;left:12px;bottom:92px;width:94px;height:94px;border-radius:50%;background:rgba(2,6,23,.82);border:1.5px solid rgba(148,163,184,.42);backdrop-filter:blur(8px);pointer-events:none;z-index:5;transition:opacity .2s}
     body.hud-hidden #radar{opacity:0}
-    #lines{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .12s;background:radial-gradient(circle at center,transparent 54%,rgba(251,191,36,.18) 100%)}
+    #lines{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .12s;background:radial-gradient(circle at center,transparent 50%,rgba(56,189,248,.24) 100%)}
     .bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;width:100%}
     .ctrl{display:flex;gap:8px;pointer-events:auto}
     .pad{width:58px;height:58px;border-radius:17px;font-size:20px;display:flex;align-items:center;justify-content:center;background:rgba(9,13,26,.82);border:1.5px solid rgba(255,255,255,.3)}
@@ -63,6 +64,7 @@
 </head>
 <body>
   <canvas id="c"></canvas>
+  <div id="vignette"></div>
   <div id="lines"></div>
   <canvas id="radar" width="94" height="94"></canvas>
   <div id="lookZone"></div>
@@ -78,6 +80,7 @@
       </div>
       <div class="side">
         <button class="btn btn-ghost" id="hudBtn" type="button">HIDE UI</button>
+        <button class="btn btn-ghost" id="camBtn" type="button">CAM: CHASE</button>
         <button class="btn btn-accent hideable" id="gOpen" type="button">GARAGE</button>
         <button class="btn hideable" id="tpBtn" type="button">TP: ZONE</button>
         <button class="btn hideable" id="syncBtn" type="button">SAVE CLOUD</button>
@@ -170,19 +173,19 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.98;
+    renderer.toneMappingExposure = 1.04;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.45;
-    scene.fog = new THREE.FogExp2(0x8e6b72, 0.00115);
+    scene.environmentIntensity = 0.55;
+    scene.fog = new THREE.FogExp2(0x7c5a68, 0.00145);
 
-    const cam = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 1400);
-    scene.add(new THREE.HemisphereLight(0xfbd38d, 0x1e293b, 0.95));
-    const dirLight = new THREE.DirectionalLight(0xffe4c4, 1.85);
+    const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1400);
+    scene.add(new THREE.HemisphereLight(0xfbd38d, 0x1e293b, 1.05));
+    const dirLight = new THREE.DirectionalLight(0xffe4c4, 2.05);
     dirLight.position.set(90, 150, 70);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
@@ -194,7 +197,7 @@
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.7);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
     rimLight.position.set(-70, 45, -80);
     scene.add(rimLight);
 
@@ -202,20 +205,16 @@
     const { traffic, track } = world;
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
-    // Darken road & building materials slightly inside world group so sunset contrast pops
     world.group.traverse((obj) => {
       if (obj.isMesh && obj.material && obj.material.map && obj.geometry?.type === "PlaneGeometry") {
-        obj.material.color.setHex(0x8b95a5);
-        obj.material.roughness = 0.62;
-        obj.material.metalness = 0.18;
+        obj.material.color.setHex(0x9aa4b2);
+        obj.material.roughness = 0.42;
+        obj.material.metalness = 0.28;
       }
-      if (obj.isMesh && obj.geometry?.type === "ConeGeometry") {
-        obj.visible = false;
-      }
+      if (obj.isMesh && obj.geometry?.type === "ConeGeometry") obj.visible = false;
     });
 
-    // Layered distant ridge silhouettes (replaces cone spikes)
-    const ridgeMat = new THREE.MeshBasicMaterial({ color: 0x2b2944, fog: true });
+    const ridgeMat = new THREE.MeshBasicMaterial({ color: 0x26243d, fog: true });
     for (let i = 0; i < 36; i++) {
       const a = (i / 36) * Math.PI * 2;
       const w = 155 + (i % 3) * 45;
@@ -226,7 +225,6 @@
       scene.add(ridge);
     }
 
-    // Exact building colliders (36x36 buildings -> half 17.5, no early invisible wall)
     const colliders = [];
     const blockStep = 82;
     for (let gx = -2; gx <= 2; gx++) {
@@ -248,7 +246,7 @@
       const sc = document.createElement("canvas"); sc.width = 64; sc.height = 128;
       const ctx = sc.getContext("2d");
       const g = ctx.createRadialGradient(32, 64, 4, 32, 64, 32);
-      g.addColorStop(0, "rgba(0,0,0,.68)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      g.addColorStop(0, "rgba(0,0,0,.72)"); g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 128);
       return new THREE.CanvasTexture(sc);
     })();
@@ -330,6 +328,15 @@
       hudBtn.textContent = hidden ? "SHOW UI" : "HIDE UI";
     };
 
+    let camMode = "chase"; // "chase" | "helmet"
+    const camBtn = document.getElementById("camBtn");
+    camBtn.onclick = () => {
+      camMode = camMode === "chase" ? "helmet" : "chase";
+      camBtn.textContent = camMode === "chase" ? "CAM: CHASE" : "CAM: HELMET";
+      lookYaw = 0;
+      lookPitch = camMode === "chase" ? 0.22 : 0.04;
+    };
+
     const SPAWNS = [
       { x: 0, z: 45, label: "DOWNTOWN DISTRICT" },
       { x: 0, z: -270, label: "HIGHWAY CORRIDOR" },
@@ -351,13 +358,13 @@
       showToast(s.label);
     };
 
-    let yaw = 0, speed = 0, lookYaw = 0, lookPitch = 0.23, dragging = false, lastX = 0, lastY = 0;
+    let yaw = 0, speed = 0, lookYaw = 0, lookPitch = 0.22, dragging = false, lastX = 0, lastY = 0;
     const lookZone = document.getElementById("lookZone");
     lookZone.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
     lookZone.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       lookYaw -= (e.clientX - lastX) * 0.008;
-      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, 0.05, 0.95);
+      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, camMode === "helmet" ? -0.25 : 0.05, 0.9);
       lastX = e.clientX; lastY = e.clientY;
     });
     ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => lookZone.addEventListener(ev, () => (dragging = false)));
@@ -425,8 +432,7 @@
       let collided = false;
       for (let i = 0; i < colliders.length; i++) {
         const c = colliders[i];
-        const dx = pos.x - c.x;
-        const dz = pos.z - c.z;
+        const dx = pos.x - c.x, dz = pos.z - c.z;
         const overlapX = (c.halfX + radius) - Math.abs(dx);
         const overlapZ = (c.halfZ + radius) - Math.abs(dz);
         if (overlapX > 0 && overlapZ > 0) {
@@ -461,7 +467,7 @@
         yaw += steer * turnRate * dt * (speed >= -0.5 ? 1 : -1);
 
         bikeRoot.rotation.y = yaw;
-        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.36 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
+        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -520, 520);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -700, 520);
         bikeRoot.position.y = 0.08;
@@ -500,21 +506,43 @@
           zoneTag.textContent = "DOWNTOWN DISTRICT";
         }
 
-        if (!dragging && Math.abs(speed) > 8) lookYaw = THREE.MathUtils.lerp(lookYaw, 0, 1 - Math.exp(-1.6 * dt));
-        const dist = 6.4, totalYaw = yaw + lookYaw;
-        cam.position.lerp(new THREE.Vector3(
-          bikeRoot.position.x + Math.sin(totalYaw) * dist * Math.cos(lookPitch),
-          bikeRoot.position.y + 1.45 + Math.sin(lookPitch) * dist,
-          bikeRoot.position.z + Math.cos(totalYaw) * dist * Math.cos(lookPitch)
-        ), 1 - Math.exp(-9 * dt));
-        cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.2, bikeRoot.position.z);
+        if (!dragging && Math.abs(speed) > 8) lookYaw = THREE.MathUtils.lerp(lookYaw, 0, 1 - Math.exp(-1.8 * dt));
+        const totalYaw = yaw + lookYaw;
+
+        if (camMode === "helmet") {
+          bikeHolder.visible = false;
+          const headPos = new THREE.Vector3(
+            bikeRoot.position.x - Math.sin(yaw) * 0.18,
+            bikeRoot.position.y + 1.38,
+            bikeRoot.position.z - Math.cos(yaw) * 0.18
+          );
+          cam.position.lerp(headPos, 1 - Math.exp(-18 * dt));
+          const lookTarget = new THREE.Vector3(
+            cam.position.x - Math.sin(totalYaw) * 18,
+            cam.position.y - Math.sin(lookPitch) * 18,
+            cam.position.z - Math.cos(totalYaw) * 18
+          );
+          cam.lookAt(lookTarget);
+          cam.rotation.z = bikeRoot.rotation.z * 0.45;
+        } else {
+          bikeHolder.visible = true;
+          const dist = 3.85;
+          const targetCam = new THREE.Vector3(
+            bikeRoot.position.x + Math.sin(totalYaw) * dist * Math.cos(lookPitch),
+            bikeRoot.position.y + 1.18 + Math.sin(lookPitch) * dist,
+            bikeRoot.position.z + Math.cos(totalYaw) * dist * Math.cos(lookPitch)
+          );
+          cam.position.lerp(targetCam, 1 - Math.exp(-12 * dt));
+          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.95, bikeRoot.position.z);
+        }
 
         if (speed > 1) state.cash += speed * dt * 2.0;
         const kmh = Math.round(Math.abs(speed) * 3.6);
         if (kmh > state.bestKmh) state.bestKmh = kmh;
 
         linesEl.style.opacity = nitroActive || kmh > 175 ? "1" : "0";
-        cam.fov = THREE.MathUtils.lerp(cam.fov, 63 + (kmh / 240) * 14 + (nitroActive ? 5 : 0), 1 - Math.exp(-6 * dt));
+        const baseFov = camMode === "helmet" ? 74 : 58;
+        cam.fov = THREE.MathUtils.lerp(cam.fov, baseFov + (kmh / 240) * 10 + (nitroActive ? 5 : 0), 1 - Math.exp(-7 * dt));
         cam.updateProjectionMatrix();
 
         cashEl.textContent = Math.floor(state.cash).toLocaleString();
