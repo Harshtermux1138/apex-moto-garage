@@ -224,6 +224,18 @@
 
     let wheelEntries = [];
     let hasGlbModel = false;
+    let mixer = null;
+    let hubSpinners = [];
+
+    function createHubSpinner(zPos) {
+      const g = new THREE.Group();
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 });
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.025), ringMat);
+      const spoke2 = spoke.clone(); spoke2.rotation.x = Math.PI / 2;
+      g.add(spoke, spoke2);
+      g.position.set(0, 0.36, zPos);
+      return g;
+    }
 
     function detectSpinAxis(obj) {
       const box = new THREE.Box3().setFromObject(obj);
@@ -295,14 +307,31 @@
     function equipBike(id) {
       const spec = BIKES[id] || BIKES[0];
       document.getElementById("bikeName").textContent = spec.name;
-      const mount = (tpl, isGlb) => {
+      const mount = (entry, isGlb) => {
         hasGlbModel = isGlb;
         bikeHolder.clear();
+        hubSpinners = [];
+        mixer = null;
+
+        const tpl = entry.scene || entry;
         const c = tpl.clone(true);
         c.rotation.y = spec.yawFix || 0;
         applyTint(c, state.color);
         bikeHolder.add(c);
         wheelEntries = collectWheels(c);
+
+        if (entry.animations && entry.animations.length) {
+          mixer = new THREE.AnimationMixer(c);
+          entry.animations.forEach((clip) => mixer.clipAction(clip).play());
+        }
+
+        // Visual hub spinners when GLB has no separate wheel nodes
+        if (isGlb && wheelEntries.length === 0 && !mixer) {
+          const fHub = createHubSpinner(-0.78);
+          const rHub = createHubSpinner(0.78);
+          bikeHolder.add(fHub, rHub);
+          hubSpinners = [fHub, rHub];
+        }
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
       mount(buildFallbackBike(state.color), false);
@@ -314,8 +343,9 @@
         gltf.scene.scale.multiplyScalar(2.3 / maxDim);
         box.setFromObject(gltf.scene);
         gltf.scene.position.y -= box.min.y;
-        bikeCache.set(id, gltf.scene);
-        mount(gltf.scene, true);
+        const entry = { scene: gltf.scene, animations: gltf.animations || [] };
+        bikeCache.set(id, entry);
+        mount(entry, true);
       });
     }
     equipBike(state.bike);
@@ -480,6 +510,10 @@
           const w = wheelEntries[i];
           w.obj.rotation[w.axis] += spin;
         }
+        for (let i = 0; i < hubSpinners.length; i++) {
+          hubSpinners[i].rotation.x += spin * 1.4;
+        }
+        if (mixer) mixer.update(dt * Math.max(0, speed / 12));
         cockpitGroup.rotation.y = steer * 0.2;
 
         bikeRoot.rotation.y = yaw;
