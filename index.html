@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <meta name="theme-color" content="#070b14" />
+  <meta name="theme-color" content="#0b1320" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
-  <title>Apex Moto Garage</title>
+  <title>Moto Empire — Apex Edition</title>
   <script type="importmap">
   {
     "imports": {
@@ -20,95 +20,122 @@
   <canvas id="c"></canvas>
   <div id="vignette"></div>
   <div id="lines"></div>
-  <canvas id="radar" width="94" height="94"></canvas>
-  <div id="gpsHud"></div>
-  <div id="joyWrap" aria-label="Steering joystick">
-    <div id="joyKnob"></div>
-  </div>
   <div id="lookZone"></div>
+
   <div id="toast">NEAR MISS +$150</div>
   <div id="raceHud"></div>
   <div id="comboHud"></div>
+  <div id="gpsHud"></div>
 
+  <!-- Lobby Overlay matching Moto Empire start screen -->
+  <div id="lobby">
+    <div class="lobby-top">
+      <div class="event-pill">WINTER HIGHWAY EVENT</div>
+      <button class="pill-btn" id="lobbyMuteBtn" type="button">SOUND ON</button>
+    </div>
+    <div class="lobby-center">
+      <div class="logo-title">MOTO EMPIRE</div>
+      <button class="play-btn" id="playBtn" type="button">Play</button>
+      <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Shop</button>
+    </div>
+    <div class="lobby-ver">V1.28 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
+  </div>
+
+  <!-- Active HUD -->
   <div id="hud">
-    <div class="top">
-      <div class="panel hideable">
-        <div class="zone-pill" id="zoneTag">DOWNTOWN DISTRICT</div>
-        <div class="bike-tag" id="bikeName">Apex 400R</div>
-        <div class="cash">$<span id="cash">1,000</span></div>
-        <div class="sub">BEST: <b id="best">0</b> km/h · <span id="syncTxt">Local</span></div>
+    <div class="top-bar">
+      <div class="top-group">
+        <button class="pill-btn icon-only" id="menuBtn" type="button" title="Menu">☰</button>
+        <button class="pill-btn hideable" id="questsBtn" type="button">Quests</button>
+        <button class="pill-btn hideable" id="steerBtn" type="button"><span id="steerLbl">BUTTONS</span></button>
+        <button class="pill-btn" id="hideUiBtn" type="button">Hide UI</button>
       </div>
-      <div class="side">
-        <button class="btn btn-accent hideable" id="gOpen" type="button">
-          <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-          <span>GARAGE</span>
-        </button>
-        <button class="btn btn-ghost" id="menuBtn" type="button" aria-label="More options">
-          <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-        </button>
-        <div class="menu-drawer" id="menuDrawer">
-          <button class="btn btn-ghost" id="fsBtn" type="button">
-            <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-            <span id="fsLbl">FULL</span>
-          </button>
-          <button class="btn btn-ghost" id="steerBtn" type="button">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9m0 0-7 5m7-5 7 5"/></svg>
-            <span id="steerLbl">BUTTONS</span>
-          </button>
-          <button class="btn btn-ghost" id="gpsBtn" type="button">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
-            <span id="gpsLbl">GPS OFF</span>
-          </button>
-          <button class="btn btn-ghost" id="hudBtn" type="button">
-            <svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-            <span>HIDE UI</span>
-          </button>
-          <button class="btn btn-ghost" id="camBtn" type="button">
-            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span id="camLbl">CHASE</span>
-          </button>
-          <button class="btn hideable" id="tpBtn" type="button">
-            <svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-            <span>TP</span>
-          </button>
-          <button class="btn hideable" id="syncBtn" type="button">
-            <svg viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-            <span>SAVE</span>
-          </button>
-        </div>
+      <div class="top-group">
+        <button class="pill-btn hideable" id="tpBtn" type="button">TP</button>
+        <button class="pill-btn hideable" id="syncBtn" type="button"><span id="syncTxt">Local</span></button>
+        <button class="pill-btn icon-only" id="fsBtn" type="button" title="Fullscreen">⛶</button>
       </div>
     </div>
 
-    <div class="bottom">
-      <div class="ctrl">
-        <span id="btnSteerGroup">
-          <button class="btn pad" id="left" type="button">◀</button>
-          <button class="btn pad" id="right" type="button">▶</button>
-        </span>
-        <button class="btn stunt btn-stunt" id="wheelie" type="button">WHEELIE</button>
-        <button class="btn stunt btn-stunt" id="stoppie" type="button">STOPPIE</button>
+    <!-- Left Rail -->
+    <div class="left-rail hideable">
+      <button class="rail-btn" id="bikesRailBtn" type="button">
+        <svg viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M5.5 17.5L10 9h4l2.5 5.5M12 9l2-4h3"/></svg>
+        <span>BIKES</span>
+      </button>
+      <button class="rail-btn" id="shopRailBtn" type="button">
+        <svg viewBox="0 0 24 24"><path d="M6 2l3 6h6l3-6M3 8h18l-1.5 12h-15L3 8z"/></svg>
+        <span>SHOP</span>
+      </button>
+      <button class="rail-btn" id="gpsRailBtn" type="button">
+        <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
+        <span id="gpsLbl">GPS</span>
+      </button>
+      <button class="rail-btn" id="giftBtn" type="button">
+        <div class="badge" id="giftBadge">1</div>
+        <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2 0-4-1.5-4-3s2-2 4 3c2-5 4-4 4-3s-2 3-4 3z"/></svg>
+        <span class="gift-timer" id="giftTimer">READY</span>
+      </button>
+    </div>
+
+    <!-- Right Utility Rail -->
+    <div class="right-rail hideable">
+      <button class="r-btn" id="lobbyOpenBtn" type="button" title="Lobby">⎋</button>
+      <button class="r-btn" id="camBtn" type="button" title="Camera">📷</button>
+      <button class="r-btn" id="gearModeBtn" type="button" title="Auto/Manual Gear">⚙</button>
+    </div>
+
+    <!-- Left Steering + Wheelie -->
+    <div class="steer-stack hideable">
+      <button class="wheelie-btn" id="wheelie" type="button" title="Wheelie">
+        <svg width="28" height="22" viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="7" cy="17" r="3.5"/><circle cx="22" cy="13" r="3.5"/><path d="M7 17L14 7l8 6"/>
+        </svg>
+      </button>
+      <div class="arrow-row">
+        <button class="arrow-btn" id="left" type="button">&lt;</button>
+        <button class="arrow-btn" id="right" type="button">&gt;</button>
       </div>
-      <div class="dash">
-        <div class="spd-row">
-          <span class="spd" id="spd">0</span>
-          <span class="unit">KM/H</span>
-          <span class="gear" id="gear">N</span>
-        </div>
-        <div class="rpm-bg"><div class="rpm-fill" id="rpm"></div></div>
+    </div>
+    <div id="joyWrap"><div id="joyKnob"></div></div>
+
+    <!-- Bottom-Left Cash + Level -->
+    <div class="wallet-row hideable">
+      <div class="cash-pill">
+        <span>$<span id="cash">1,000</span></span>
+        <button class="cash-plus" id="codesQuickBtn" type="button" title="Codes">+</button>
       </div>
-      <div class="ctrl">
-        <button class="btn pedal" id="brake" type="button">BRK</button>
-        <button class="btn pedal btn-nitro" id="nitro" type="button">NO₂</button>
-        <button class="btn pedal btn-accent" id="gas" type="button">GAS</button>
+      <div class="lvl-box">
+        <small>LVL</small>
+        <b id="lvlVal">1</b>
       </div>
+    </div>
+
+    <!-- Center Analog Tachometer -->
+    <button class="light-btn hideable" id="lightBtn" type="button" title="Headlight">💡</button>
+    <div class="tach-wrap hideable">
+      <canvas id="tachCanvas" width="154" height="118"></canvas>
+      <div class="tach-readout">
+        <span class="tach-gear" id="gear">N</span>
+        <span class="tach-spd" id="spd">0</span>
+        <span class="tach-unit" id="gearModeLbl">AUTO</span>
+      </div>
+    </div>
+
+    <!-- Right Pedals -->
+    <div class="pedal-row hideable">
+      <button class="pedal-btn" id="brake" type="button">BRK</button>
+      <button class="pedal-btn nitro" id="nitro" type="button">NO₂</button>
+      <button class="pedal-btn" id="gas" type="button">GAS</button>
     </div>
   </div>
 
+  <!-- Garage / Shop / Quests Modal -->
   <div id="modal">
     <div class="card">
       <h2>
-        <span>APEX GARAGE</span>
-        <button class="btn" id="gClose" type="button">RESUME</button>
+        <span id="modalTitle">MOTO GARAGE</span>
+        <button class="pill-btn" id="gClose" type="button">RESUME</button>
       </h2>
       <div class="tabs">
         <div class="tab active" data-tab="tune">TUNE</div>
@@ -141,8 +168,7 @@
     const engineAudio = new Audio();
     engineAudio.loop = true;
     engineAudio.preload = "auto";
-    let audioUnlocked = false;
-    let currentSoundSrc = "";
+    let audioUnlocked = false, muted = false, currentSoundSrc = "";
 
     function setBikeSound(spec) {
       if (!spec?.soundFile) return;
@@ -151,22 +177,19 @@
         engineAudio.src = spec.soundFile;
         engineAudio.load();
       }
-      if (audioUnlocked) engineAudio.play().catch(() => {});
+      if (audioUnlocked && !muted) engineAudio.play().catch(() => {});
     }
-
     function initEngineAudio() {
       audioUnlocked = true;
       setBikeSound(BIKES[state.bike] || BIKES[0]);
     }
-
     function updateEngineAudio(spec, speedAbs, rpmRatio, isRevving) {
-      if (!audioUnlocked || paused) {
+      if (!audioUnlocked || muted || paused || !lobby.classList.contains("hidden")) {
         engineAudio.volume = 0;
         return;
       }
       if (currentSoundSrc !== spec.soundFile) setBikeSound(spec);
       if (engineAudio.paused) engineAudio.play().catch(() => {});
-
       const targetRate = 0.72 + rpmRatio * 0.95 + (speedAbs / 52) * 0.35 + (isRevving ? 0.25 : 0);
       engineAudio.playbackRate = THREE.MathUtils.clamp(targetRate, 0.65, 2.2);
       engineAudio.volume = isRevving || speedAbs > 0.6 ? 0.85 : 0.28;
@@ -174,7 +197,7 @@
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
     localStorage.setItem("apex_pid", playerId);
-    const defState = { cash: 1000, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, steerMode: "buttons" };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, steerMode: "buttons", giftNextAt: 0 };
     const state = { ...defState, ...JSON.parse(localStorage.getItem("apex_save") || "{}") };
     if (!Array.isArray(state.owned)) state.owned = [0];
     const STEER_MODES = ["buttons", "joystick", "gyro"];
@@ -183,23 +206,15 @@
 
     const syncTxt = document.getElementById("syncTxt");
     async function saveCloud() {
-      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) { syncTxt.textContent = "Local only"; return; }
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) { syncTxt.textContent = "Local"; return; }
       syncTxt.textContent = "Saving...";
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/garage_saves`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": SUPABASE_ANON_KEY,
-            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-            "Prefer": "resolution=merge-duplicates"
-          },
-          body: JSON.stringify({
-            player_id: playerId, cash: Math.floor(state.cash),
-            eng_level: state.eng, dmp_level: state.dmp, best_kmh: state.bestKmh
-          })
+          headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Prefer": "resolution=merge-duplicates" },
+          body: JSON.stringify({ player_id: playerId, cash: Math.floor(state.cash), eng_level: state.eng, dmp_level: state.dmp, best_kmh: state.bestKmh })
         });
-        syncTxt.textContent = res.ok ? "Cloud synced ✓" : `Err ${res.status}`;
+        syncTxt.textContent = res.ok ? "Synced ✓" : `Err ${res.status}`;
       } catch { syncTxt.textContent = "Offline"; }
     }
     document.getElementById("syncBtn").onclick = saveCloud;
@@ -209,80 +224,68 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9ec5e8);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
-    scene.fog = new THREE.FogExp2(0x7c5a68, 0.00145);
+    scene.environmentIntensity = 0.65;
+    scene.fog = new THREE.FogExp2(0xc8d9ea, 0.0011);
 
     const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 1400);
     cam.up.set(0, 1, 0);
-    scene.add(new THREE.HemisphereLight(0xfbd38d, 0x1e293b, 1.05));
-    const dirLight = new THREE.DirectionalLight(0xffe4c4, 2.05);
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.25));
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 2.2);
     dirLight.position.set(90, 150, 70);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
-    dirLight.shadow.camera.near = 10;
-    dirLight.shadow.camera.far = 420;
+    dirLight.shadow.camera.near = 10; dirLight.shadow.camera.far = 420;
     const dCam = 110;
     dirLight.shadow.camera.left = -dCam; dirLight.shadow.camera.right = dCam;
     dirLight.shadow.camera.top = dCam; dirLight.shadow.camera.bottom = -dCam;
-    scene.add(dirLight);
-    scene.add(dirLight.target);
-
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
-    rimLight.position.set(-70, 45, -80);
-    scene.add(rimLight);
+    scene.add(dirLight); scene.add(dirLight.target);
 
     const world = createApexWorld(scene, dirLight);
     const { traffic, track } = world;
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
+    // Winter / Highway particle snow
+    const snowCount = 700;
+    const snowPos = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 140;
+      snowPos[i * 3 + 1] = Math.random() * 35;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+    const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, transparent: true, opacity: 0.72 }));
+    scene.add(snowPoints);
+
     const toastEl = document.getElementById("toast");
     let toastTimer = null;
     function showToast(msg, col = "#fde047") {
       toastEl.textContent = msg; toastEl.style.color = col; toastEl.classList.add("show");
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 900);
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 950);
     }
 
     const raceHud = document.getElementById("raceHud");
     const comboHud = document.getElementById("comboHud");
     const gpsHud = document.getElementById("gpsHud");
+
     const stuntSystem = createStuntSystem({
       onToast: showToast,
-      onGrantCash: (amt) => { state.cash += amt; saveLocal(); }
+      onGrantCash: (amt) => { state.cash += amt; state.xp += amt * 0.25; saveLocal(); }
     });
     const raceSystem = createRaceSystem(scene, {
       track,
       onToast: showToast,
-      onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); saveLocal(); }
+      onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); state.xp += 120; saveLocal(); }
     });
     const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
-
-    const menuBtn = document.getElementById("menuBtn");
-    const menuDrawer = document.getElementById("menuDrawer");
-    menuBtn.onclick = (e) => {
-      e.stopPropagation();
-      initEngineAudio();
-      menuDrawer.classList.toggle("open");
-    };
-    document.addEventListener("pointerdown", (e) => {
-      if (!menuDrawer.contains(e.target) && e.target !== menuBtn) {
-        menuDrawer.classList.remove("open");
-      }
-    });
-
-    const gpsBtn = document.getElementById("gpsBtn");
-    const gpsLbl = document.getElementById("gpsLbl");
-    gpsBtn.onclick = () => {
-      initEngineAudio();
-      const active = phoneGps.cycleWaypoint();
-      gpsLbl.textContent = active ? active.label.split(" ")[0] : "GPS OFF";
-    };
 
     const colliders = [];
     const blockStep = 82;
@@ -297,79 +300,62 @@
       colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 });
     }
 
+    // Bike + Rider silhouette
     const bikeRoot = new THREE.Group();
     const bikePitchGroup = new THREE.Group();
     const bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
-    bikeRoot.add(bikePitchGroup);
 
-    const cockpitGroup = new THREE.Group();
-    const barMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 });
-    const gripMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.9 });
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.78, 10), barMat);
-    bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.02, -0.45);
-    const gripL = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.16, 10), gripMat);
-    gripL.rotation.z = Math.PI / 2; gripL.position.set(-0.34, 1.02, -0.45);
-    const gripR = gripL.clone(); gripR.position.x = 0.34;
-    cockpitGroup.add(bar, gripL, gripR);
-    cockpitGroup.visible = false;
-    bikePitchGroup.add(cockpitGroup);
+    const riderGroup = new THREE.Group();
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+    const visorMat = new THREE.MeshStandardMaterial({ color: 0x090d14, metalness: 0.85, roughness: 0.15 });
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 4, 8), suitMat);
+    torso.position.set(0, 1.18, 0.12); torso.rotation.x = 0.65;
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), suitMat);
+    helmet.position.set(0, 1.52, -0.14);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.14), visorMat);
+    visor.position.set(0, 1.52, -0.27);
+    riderGroup.add(torso, helmet, visor);
+    bikePitchGroup.add(riderGroup);
 
-    const shadowTex = (() => {
-      const sc = document.createElement("canvas"); sc.width = 64; sc.height = 128;
-      const ctx = sc.getContext("2d");
-      const g = ctx.createRadialGradient(32, 64, 4, 32, 64, 32);
-      g.addColorStop(0, "rgba(0,0,0,.72)"); g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 128);
-      return new THREE.CanvasTexture(sc);
-    })();
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.9), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03;
-    bikeRoot.add(shadow);
+    // Headlight cone
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 16, 16, 1, true), beamMat);
+    beamMesh.rotation.x = Math.PI / 2; beamMesh.position.set(0, 0.82, -8.5);
+    bikePitchGroup.add(beamMesh);
 
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.25, 8), flameMat);
     flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.65, 1.5);
     bikePitchGroup.add(flame);
+
+    bikeRoot.add(bikePitchGroup);
     scene.add(bikeRoot);
 
-    let wheelParts = [];
-    let hasGlbModel = false;
-
+    let wheelParts = [], hasGlbModel = false;
     const EXCLUDE_WHEEL_RE = /\b(body|fairing|tank|frame|engine|motor|seat|saddle|mirror|light|lamp|headlight|taillight|exhaust|muffler|brake|caliper|swingarm|fork|handle|bar|fender|cowling|chassis|aero|wing)\b/;
     const INCLUDE_WHEEL_RE = /\b(wheel|tire|tyre|rim|front_wheel|rear_wheel|front_tire|rear_tire|front_rim|rear_rim)\b/;
 
     function findSafeWheelNodes(root, spec, isGlb) {
       if (!isGlb) {
         const parts = [];
-        root.traverse((ch) => {
-          if (ch.isMesh && INCLUDE_WHEEL_RE.test((ch.name || "").toLowerCase())) {
-            parts.push({ obj: ch, dir: spec.wheelDir || -1 });
-          }
-        });
+        root.traverse((ch) => { if (ch.isMesh && INCLUDE_WHEEL_RE.test((ch.name || "").toLowerCase())) parts.push({ obj: ch, dir: spec.wheelDir || -1 }); });
         return parts;
       }
-
       root.updateMatrixWorld(true);
-      const rootBox = new THREE.Box3().setFromObject(root);
-      const rootSize = new THREE.Vector3();
-      rootBox.getSize(rootSize);
-
+      const szRoot = new THREE.Vector3();
+      new THREE.Box3().setFromObject(root).getSize(szRoot);
       const matched = [];
       root.traverse((ch) => {
         if (!ch.isMesh) return;
         let p = ch, path = "";
         while (p) { path += " " + (p.name || "").toLowerCase(); p = p.parent; }
-        if (EXCLUDE_WHEEL_RE.test(path)) return;
-        if (!INCLUDE_WHEEL_RE.test(path)) return;
-
-        const b = new THREE.Box3().setFromObject(ch);
+        if (EXCLUDE_WHEEL_RE.test(path) || !INCLUDE_WHEEL_RE.test(path)) return;
         const sz = new THREE.Vector3();
-        b.getSize(sz);
-        if (sz.y > rootSize.y * 0.72 || sz.z > rootSize.z * 0.55) return;
+        new THREE.Box3().setFromObject(ch).getSize(sz);
+        if (sz.y > szRoot.y * 0.72 || sz.z > szRoot.z * 0.55) return;
         matched.push({ obj: ch, dir: spec.wheelDir || -1 });
       });
-
       return matched.length > 0 && matched.length <= 8 ? matched : [];
     }
 
@@ -378,43 +364,32 @@
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 1.9), new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.85, roughness: 0.18 }));
       body.position.y = 0.78;
       const wMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.9 });
-      const rMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
-      const wfTire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), wMat);
-      wfTire.name = "front_tire"; wfTire.rotation.z = Math.PI / 2; wfTire.position.set(0, 0.38, -0.75);
-      const wfRim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.23, 12), rMat);
-      wfRim.name = "front_rim"; wfRim.rotation.z = Math.PI / 2; wfRim.position.set(0, 0.38, -0.75);
-      const wrTire = wfTire.clone(); wrTire.name = "rear_tire"; wrTire.position.z = 0.75;
-      const wrRim = wfRim.clone(); wrRim.name = "rear_rim"; wrRim.position.z = 0.75;
-      g.add(body, wfTire, wfRim, wrTire, wrRim);
+      const wf = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), wMat);
+      wf.name = "front_tire"; wf.rotation.z = Math.PI / 2; wf.position.set(0, 0.38, -0.75);
+      const wr = wf.clone(); wr.name = "rear_tire"; wr.position.z = 0.75;
+      g.add(body, wf, wr);
       return g;
     }
 
     const loader = new GLTFLoader();
     const bikeCache = new Map();
-
     function applyTint(obj, hex) {
       obj.traverse((ch) => {
         if (ch.isMesh) {
           ch.castShadow = true;
           if (ch.material && ch.material.color && ch.material.metalness > 0.45) {
-            ch.material = ch.material.clone();
-            ch.material.color.setHex(hex);
+            ch.material = ch.material.clone(); ch.material.color.setHex(hex);
           }
         }
       });
     }
-
     function equipBike(id) {
       const spec = BIKES[id] || BIKES[0];
-      document.getElementById("bikeName").textContent = spec.name;
       setBikeSound(spec);
       const mount = (tpl, isGlb) => {
-        hasGlbModel = isGlb;
-        bikeHolder.clear();
-        const c = tpl.clone(true);
-        c.rotation.y = spec.yawFix || 0;
-        applyTint(c, state.color);
-        bikeHolder.add(c);
+        hasGlbModel = isGlb; bikeHolder.clear();
+        const c = tpl.clone(true); c.rotation.y = spec.yawFix || 0;
+        applyTint(c, state.color); bikeHolder.add(c);
         wheelParts = findSafeWheelNodes(c, spec, isGlb);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
@@ -423,190 +398,158 @@
       loader.load(`${BUCKET_BASE}/${spec.file}`, (gltf) => {
         const box = new THREE.Box3().setFromObject(gltf.scene);
         const size = new THREE.Vector3(); box.getSize(size);
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        gltf.scene.scale.multiplyScalar(2.3 / maxDim);
-        box.setFromObject(gltf.scene);
-        gltf.scene.position.y -= box.min.y;
-        bikeCache.set(id, gltf.scene);
-        mount(gltf.scene, true);
+        gltf.scene.scale.multiplyScalar(2.3 / (Math.max(size.x, size.y, size.z) || 1));
+        box.setFromObject(gltf.scene); gltf.scene.position.y -= box.min.y;
+        bikeCache.set(id, gltf.scene); mount(gltf.scene, true);
       });
     }
     equipBike(state.bike);
 
-    const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false, stoppie: false };
+    // Lobby & UI controls
+    const lobby = document.getElementById("lobby");
+    document.getElementById("playBtn").onclick = () => { initEngineAudio(); lobby.classList.add("hidden"); };
+    document.getElementById("lobbyOpenBtn").onclick = () => lobby.classList.remove("hidden");
+    document.getElementById("lobbyMuteBtn").onclick = (e) => {
+      muted = !muted;
+      e.currentTarget.textContent = muted ? "MUTED" : "SOUND ON";
+    };
+
+    const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false };
     const hold = (id, k) => {
       const el = document.getElementById(id);
-      const on = (e) => {
-        e.preventDefault();
-        initEngineAudio();
-        input[k] = true;
-        if (k === "wheelie" || k === "stoppie") el.classList.add("active");
-      };
-      const off = (e) => {
-        e.preventDefault();
-        input[k] = false;
-        if (k === "wheelie" || k === "stoppie") el.classList.remove("active");
-      };
+      const on = (e) => { e.preventDefault(); initEngineAudio(); input[k] = true; if (k === "wheelie") el.classList.add("active"); };
+      const off = (e) => { e.preventDefault(); input[k] = false; if (k === "wheelie") el.classList.remove("active"); };
       el.addEventListener("pointerdown", on);
       ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, off));
     };
-    hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right");
-    hold("nitro", "nitro"); hold("wheelie", "wheelie"); hold("stoppie", "stoppie");
+    hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right"); hold("nitro", "nitro"); hold("wheelie", "wheelie");
+
+    let headlightsOn = true, manualGear = false, gearIdx = 1;
+    document.getElementById("lightBtn").onclick = () => {
+      headlightsOn = !headlightsOn;
+      beamMesh.visible = headlightsOn;
+      showToast(headlightsOn ? "HEADLIGHT ON" : "HEADLIGHT OFF", "#fde047");
+    };
+    document.getElementById("gearModeBtn").onclick = (e) => {
+      manualGear = !manualGear;
+      e.currentTarget.classList.toggle("active", manualGear);
+      document.getElementById("gearModeLbl").textContent = manualGear ? "MAN" : "AUTO";
+      showToast(manualGear ? "MANUAL GEAR" : "AUTO GEAR", "#38bdf8");
+    };
 
     const steerBtn = document.getElementById("steerBtn");
     const steerLbl = document.getElementById("steerLbl");
-    const joyWrap = document.getElementById("joyWrap");
-    const joyKnob = document.getElementById("joyKnob");
+    const joyWrap = document.getElementById("joyWrap"), joyKnob = document.getElementById("joyKnob");
     let joySteer = 0, gyroSteer = 0, gyroEnabled = false, gyroNeutralBeta = null;
-
     function applySteerModeUI() {
       document.body.classList.remove("steer-buttons", "steer-joystick", "steer-gyro");
       document.body.classList.add(`steer-${state.steerMode}`);
       steerLbl.textContent = state.steerMode.toUpperCase();
-      joySteer = 0;
-      joyKnob.style.transform = "translate(0px,0px)";
+      joySteer = 0; joyKnob.style.transform = "translate(0px,0px)";
     }
-
-    function handleDeviceOrientation(e) {
-      if (state.steerMode !== "gyro" || paused) { gyroSteer = 0; return; }
-      const raw = typeof e.beta === "number" ? e.beta : e.gamma;
-      if (typeof raw !== "number") return;
-      if (gyroNeutralBeta === null) gyroNeutralBeta = raw;
-      const delta = THREE.MathUtils.clamp(raw - gyroNeutralBeta, -35, 35);
-      const deadzone = 3.5;
-      gyroSteer = Math.abs(delta) < deadzone ? 0 : Math.sign(delta) * ((Math.abs(delta) - deadzone) / (35 - deadzone));
-    }
-
-    async function enableGyroIfNeeded() {
-      if (gyroEnabled) { gyroNeutralBeta = null; return true; }
-      if (typeof DeviceOrientationEvent === "undefined") {
-        showToast("GYRO NOT SUPPORTED", "#f87171");
-        return false;
-      }
-      if (typeof DeviceOrientationEvent.requestPermission === "function") {
-        try {
-          const res = await DeviceOrientationEvent.requestPermission();
-          if (res !== "granted") { showToast("GYRO DENIED", "#f87171"); return false; }
-        } catch { showToast("GYRO BLOCKED", "#f87171"); return false; }
-      }
-      gyroNeutralBeta = null;
-      window.addEventListener("deviceorientation", handleDeviceOrientation, { passive: true });
-      gyroEnabled = true;
-      return true;
-    }
-
     steerBtn.onclick = async () => {
       initEngineAudio();
-      const nextMode = STEER_MODES[(STEER_MODES.indexOf(state.steerMode) + 1) % STEER_MODES.length];
-      if (nextMode === "gyro") {
-        const ok = await enableGyroIfNeeded();
-        if (!ok) { state.steerMode = "buttons"; saveLocal(); applySteerModeUI(); return; }
+      const next = STEER_MODES[(STEER_MODES.indexOf(state.steerMode) + 1) % STEER_MODES.length];
+      if (next === "gyro" && typeof DeviceOrientationEvent?.requestPermission === "function") {
+        try { if ((await DeviceOrientationEvent.requestPermission()) !== "granted") return; } catch { return; }
       }
-      state.steerMode = nextMode;
-      saveLocal();
-      applySteerModeUI();
-      showToast(`STEER: ${state.steerMode.toUpperCase()}`, "#4ade80");
+      if (next === "gyro" && !gyroEnabled) {
+        gyroEnabled = true;
+        window.addEventListener("deviceorientation", (e) => {
+          if (state.steerMode !== "gyro" || typeof e.beta !== "number") return;
+          if (gyroNeutralBeta === null) gyroNeutralBeta = e.beta;
+          gyroSteer = THREE.MathUtils.clamp((e.beta - gyroNeutralBeta) / 28, -1, 1);
+        }, { passive: true });
+      }
+      state.steerMode = next; saveLocal(); applySteerModeUI();
     };
-
-    let joyActiveId = null;
-    const JOY_MAX = 35;
-    function updateJoystick(clientX, clientY) {
-      const rect = joyWrap.getBoundingClientRect();
-      let dx = clientX - (rect.left + rect.width / 2);
-      let dy = clientY - (rect.top + rect.height / 2);
-      const dist = Math.hypot(dx, dy);
-      if (dist > JOY_MAX) { dx = (dx / dist) * JOY_MAX; dy = (dy / dist) * JOY_MAX; }
-      joyKnob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
-      joySteer = THREE.MathUtils.clamp(dx / JOY_MAX, -1, 1);
-    }
-    joyWrap.addEventListener("pointerdown", (e) => {
-      e.preventDefault(); initEngineAudio(); joyActiveId = e.pointerId;
-      joyWrap.setPointerCapture(e.pointerId); updateJoystick(e.clientX, e.clientY);
+    let joyId = null;
+    joyWrap.addEventListener("pointerdown", (e) => { e.preventDefault(); joyId = e.pointerId; joyWrap.setPointerCapture(e.pointerId); });
+    joyWrap.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== joyId) return;
+      const r = joyWrap.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy); if (d > 34) { dx = dx / d * 34; dy = dy / d * 34; }
+      joyKnob.style.transform = `translate(${dx}px,${dy}px)`; joySteer = dx / 34;
     });
-    joyWrap.addEventListener("pointermove", (e) => { if (e.pointerId === joyActiveId) updateJoystick(e.clientX, e.clientY); });
-    const releaseJoy = (e) => {
-      if (e.pointerId !== joyActiveId) return;
-      joyActiveId = null; joySteer = 0; joyKnob.style.transform = "translate(0px,0px)";
-    };
-    joyWrap.addEventListener("pointerup", releaseJoy);
-    joyWrap.addEventListener("pointercancel", releaseJoy);
+    ["pointerup", "pointercancel"].forEach((ev) => joyWrap.addEventListener(ev, () => { joyId = null; joySteer = 0; joyKnob.style.transform = "translate(0,0)"; }));
     applySteerModeUI();
 
-    const fsBtn = document.getElementById("fsBtn");
-    const fsLbl = document.getElementById("fsLbl");
-    fsBtn.onclick = async () => {
-      initEngineAudio();
-      try {
-        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-        else await document.exitFullscreen();
-      } catch {}
+    document.getElementById("hideUiBtn").onclick = () => {
+      const h = document.body.classList.toggle("hud-hidden");
+      document.getElementById("hideUiBtn").textContent = h ? "Show UI" : "Hide UI";
     };
-    document.addEventListener("fullscreenchange", () => {
-      fsLbl.textContent = document.fullscreenElement ? "EXIT" : "FULL";
-    });
-
-    const hudBtn = document.getElementById("hudBtn");
-    hudBtn.onclick = () => {
-      initEngineAudio();
-      const hidden = document.body.classList.toggle("hud-hidden");
-      hudBtn.querySelector("span").textContent = hidden ? "SHOW UI" : "HIDE UI";
+    document.getElementById("fsBtn").onclick = async () => {
+      try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {}
     };
 
-    let camMode = "chase";
-    const camBtn = document.getElementById("camBtn");
-    const camLbl = document.getElementById("camLbl");
-    camBtn.onclick = () => {
-      initEngineAudio();
+    let camMode = "chase", lookYaw = 0, lookPitch = 0.22, dragging = false, lastX = 0, lastY = 0;
+    document.getElementById("camBtn").onclick = () => {
       camMode = camMode === "chase" ? "helmet" : "chase";
-      camLbl.textContent = camMode === "chase" ? "CHASE" : "HELMET";
-      lookYaw = 0;
-      lookPitch = camMode === "chase" ? 0.22 : 0.06;
+      showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8");
     };
+    const lookZone = document.getElementById("lookZone");
+    lookZone.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
+    lookZone.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      lookYaw -= (e.clientX - lastX) * 0.008;
+      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.1, 0.85);
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => lookZone.addEventListener(ev, () => (dragging = false)));
 
     const SPAWNS = [
-      { x: 0, z: 45, label: "DOWNTOWN DISTRICT" },
-      { x: 0, z: -270, label: "HIGHWAY CORRIDOR" },
-      { x: TRACK_CX + TRACK_R, z: TRACK_CZ, label: "APEX RACE TRACK" }
+      { x: 0, z: 45, label: "DOWNTOWN" },
+      { x: 0, z: -270, label: "HIGHWAY" },
+      { x: TRACK_CX + TRACK_R, z: TRACK_CZ, label: "APEX CIRCUIT" }
     ];
-    let spawnIdx = 0;
+    let spawnIdx = 0, yaw = 0, speed = 0, pitch = 0;
     bikeRoot.position.set(SPAWNS[0].x, 0.08, SPAWNS[0].z);
     document.getElementById("tpBtn").onclick = () => {
       raceSystem.cancelRoute("TP CANCELLED RACE");
       spawnIdx = (spawnIdx + 1) % SPAWNS.length;
       const s = SPAWNS[spawnIdx];
-      bikeRoot.position.set(s.x, 0.08, s.z);
-      yaw = 0; speed = 0;
+      bikeRoot.position.set(s.x, 0.08, s.z); yaw = 0; speed = 0;
       showToast(s.label);
     };
 
-    let yaw = 0, speed = 0, pitch = 0, lookYaw = 0, lookPitch = 0.22, dragging = false, lastX = 0, lastY = 0;
-    const lookZone = document.getElementById("lookZone");
-    lookZone.addEventListener("pointerdown", (e) => { initEngineAudio(); dragging = true; lastX = e.clientX; lastY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
-    lookZone.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      lookYaw -= (e.clientX - lastX) * 0.008;
-      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, camMode === "helmet" ? -0.15 : 0.05, 0.9);
-      lastX = e.clientX; lastY = e.clientY;
-    });
-    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => lookZone.addEventListener(ev, () => (dragging = false)));
+    const gpsLbl = document.getElementById("gpsLbl");
+    document.getElementById("gpsRailBtn").onclick = () => {
+      const wp = phoneGps.cycleWaypoint();
+      gpsLbl.textContent = wp ? wp.label.split(" ")[0] : "GPS";
+    };
 
+    // Gift Claim
+    const giftTimerEl = document.getElementById("giftTimer"), giftBadgeEl = document.getElementById("giftBadge");
+    document.getElementById("giftBtn").onclick = () => {
+      const now = Date.now();
+      if (now < state.giftNextAt) { showToast("GIFT COOLDOWN", "#94a3b8"); return; }
+      state.cash += 2500; state.xp += 150; state.giftNextAt = now + 180000;
+      saveLocal(); showToast("DAILY GIFT +$2,500", "#4ade80");
+    };
+
+    // Modal
     const modal = document.getElementById("modal"), tabBody = document.getElementById("tabBody");
     let activeTab = "tune", paused = false;
+    function openModal(tab = "tune") {
+      activeTab = tab; paused = true; modal.classList.add("open");
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+      renderTab();
+    }
     function renderTab() {
       if (activeTab === "tune") {
         const ec = state.eng * 500, dc = state.dmp * 400, bc = state.brk * 350;
         tabBody.innerHTML = `
-          <div class="item"><div><b>Engine Lv.${state.eng}</b><small>+Top speed & accel</small></div><button class="btn btn-accent" id="bEng">$${ec}</button></div>
-          <div class="item"><div><b>Damper Lv.${state.dmp}</b><small>Turn stability</small></div><button class="btn btn-accent" id="bDmp">$${dc}</button></div>
-          <div class="item"><div><b>Brakes Lv.${state.brk}</b><small>Reverse & stop</small></div><button class="btn btn-accent" id="bBrk">$${bc}</button></div>
-        `;
+          <div class="item"><div><b>Engine Lv.${state.eng}</b><small>+Top speed & accel</small></div><button class="pill-btn" id="bEng">$${ec}</button></div>
+          <div class="item"><div><b>Damper Lv.${state.dmp}</b><small>Turn stability</small></div><button class="pill-btn" id="bDmp">$${dc}</button></div>
+          <div class="item"><div><b>Brakes Lv.${state.brk}</b><small>Reverse & stop</small></div><button class="pill-btn" id="bBrk">$${bc}</button></div>`;
         document.getElementById("bEng").onclick = () => { if (state.cash >= ec) { state.cash -= ec; state.eng++; saveLocal(); renderTab(); } };
         document.getElementById("bDmp").onclick = () => { if (state.cash >= dc) { state.cash -= dc; state.dmp++; saveLocal(); renderTab(); } };
         document.getElementById("bBrk").onclick = () => { if (state.cash >= bc) { state.cash -= bc; state.brk++; saveLocal(); renderTab(); } };
       } else if (activeTab === "bikes") {
         tabBody.innerHTML = BIKES.map((b) => {
           const own = state.owned.includes(b.id), eq = state.bike === b.id;
-          return `<div class="item"><div><b>${b.name}</b><small>${(b.maxSpd * 3.6) | 0} km/h</small></div><button class="btn ${eq ? "" : "btn-accent"}" data-bike="${b.id}">${eq ? "RIDING" : own ? "SELECT" : "$" + b.price.toLocaleString()}</button></div>`;
+          return `<div class="item"><div><b>${b.name}</b><small>${(b.maxSpd * 3.6) | 0} km/h</small></div><button class="pill-btn" data-bike="${b.id}">${eq ? "RIDING" : own ? "SELECT" : "$" + b.price.toLocaleString()}</button></div>`;
         }).join("");
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => {
           btn.onclick = () => {
@@ -618,120 +561,86 @@
         });
       } else if (activeTab === "paint") {
         tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div>`;
-        tabBody.querySelectorAll(".sw").forEach((sw) => {
-          sw.onclick = () => { state.color = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); };
-        });
+        tabBody.querySelectorAll(".sw").forEach((sw) => { sw.onclick = () => { state.color = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); }; });
       } else {
         const rem = stuntSystem.getRemainingBoost();
         tabBody.innerHTML = `
-          <div class="code-row">
-            <input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" />
-            <button class="btn btn-accent" id="codeBtn" type="button">CLAIM</button>
-          </div>
+          <div class="code-row"><input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" /><button class="pill-btn" id="codeBtn" type="button">CLAIM</button></div>
           <div class="item"><div><b>2X Cash Boost</b><small>${rem > 0 ? rem + "s remaining" : "Inactive"}</small></div></div>
-          <div id="codeMsg" class="sub"></div>
-        `;
+          <div id="codeMsg" class="sub"></div>`;
         document.getElementById("codeBtn").onclick = () => {
-          const res = stuntSystem.redeemCode(document.getElementById("codeInput").value);
-          document.getElementById("codeMsg").textContent = res.msg;
-          renderTab();
+          const r = stuntSystem.redeemCode(document.getElementById("codeInput").value);
+          document.getElementById("codeMsg").textContent = r.msg; renderTab();
         };
       }
     }
-    document.querySelectorAll(".tab").forEach((t) => {
-      t.onclick = () => { document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active")); t.classList.add("active"); activeTab = t.dataset.tab; renderTab(); };
-    });
-    document.getElementById("gOpen").onclick = () => { paused = true; modal.classList.add("open"); renderTab(); };
+    document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => openModal(t.dataset.tab)));
     document.getElementById("gClose").onclick = () => { modal.classList.remove("open"); paused = false; saveLocal(); };
+    document.getElementById("bikesRailBtn").onclick = () => openModal("bikes");
+    document.getElementById("shopRailBtn").onclick = () => openModal("tune");
+    document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("bikes"); };
+    document.getElementById("codesQuickBtn").onclick = () => openModal("codes");
+    document.getElementById("questsBtn").onclick = () => showToast("QUEST: FINISH 1 RACE OR 5X COMBO", "#38bdf8");
+    document.getElementById("menuBtn").onclick = () => openModal("tune");
+
+    // Analog Tachometer Canvas
+    const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
+    function drawTach(rpmRatio, kmh) {
+      tctx.clearRect(0, 0, 154, 118);
+      const cx = 77, cy = 70, r = 52;
+      tctx.beginPath(); tctx.arc(cx, cy, r, Math.PI * 0.78, Math.PI * 2.22);
+      tctx.strokeStyle = "rgba(15,23,42,.82)"; tctx.lineWidth = 14; tctx.stroke();
+      tctx.beginPath(); tctx.arc(cx, cy, r, Math.PI * 1.92, Math.PI * 2.22);
+      tctx.strokeStyle = "#ef4444"; tctx.lineWidth = 5; tctx.stroke();
+      const ang = Math.PI * 0.78 + rpmRatio * Math.PI * 1.44;
+      tctx.beginPath(); tctx.moveTo(cx, cy);
+      tctx.lineTo(cx + Math.cos(ang) * (r - 6), cy + Math.sin(ang) * (r - 6));
+      tctx.strokeStyle = "#ef4444"; tctx.lineWidth = 3; tctx.stroke();
+      document.getElementById("spd").textContent = kmh;
+      document.getElementById("gear").textContent = speed < -0.5 ? "R" : kmh < 3 ? "N" : gearIdx;
+    }
 
     addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-    const radar = document.getElementById("radar"), rctx = radar.getContext("2d");
-    function drawRadar(gpsState) {
-      rctx.clearRect(0, 0, 94, 94);
-      rctx.strokeStyle = "rgba(226,232,240,.45)"; rctx.lineWidth = 2;
-      rctx.strokeRect(24, 24, 26, 26);
-      rctx.beginPath(); rctx.moveTo(37, 24); rctx.lineTo(37, 6); rctx.stroke();
-      rctx.strokeStyle = "rgba(251,191,36,.65)";
-      rctx.beginPath(); rctx.arc(75, 57, 12, 0, Math.PI * 2); rctx.stroke();
-      const px = THREE.MathUtils.clamp(37 + bikeRoot.position.x * 0.13, 6, 88);
-      const py = THREE.MathUtils.clamp(47 + bikeRoot.position.z * 0.13, 6, 88);
-      rctx.fillStyle = "#4ade80"; rctx.beginPath(); rctx.arc(px, py, 3.5, 0, Math.PI * 2); rctx.fill();
-
-      if (gpsState?.active) {
-        rctx.save();
-        rctx.translate(47, 47);
-        rctx.rotate(-gpsState.angleDiff);
-        rctx.fillStyle = "#38bdf8";
-        rctx.beginPath();
-        rctx.moveTo(0, -38);
-        rctx.lineTo(-6, -26);
-        rctx.lineTo(6, -26);
-        rctx.closePath();
-        rctx.fill();
-        rctx.restore();
-      }
-    }
-
-    const linesEl = document.getElementById("lines");
-    const zoneTag = document.getElementById("zoneTag");
-    const cashEl = document.getElementById("cash"), bestEl = document.getElementById("best"), spdEl = document.getElementById("spd"), gearEl = document.getElementById("gear"), rpmEl = document.getElementById("rpm");
+    const cashEl = document.getElementById("cash"), lvlVal = document.getElementById("lvlVal"), linesEl = document.getElementById("lines"), zoneLobbyTag = document.getElementById("zoneLobbyTag");
     let last = performance.now(), bonusCD = 0, hitCD = 0;
 
     function resolveColliders(pos, radius = 0.7) {
-      let collided = false;
+      let hit = false;
       for (let i = 0; i < colliders.length; i++) {
-        const c = colliders[i];
-        const dx = pos.x - c.x, dz = pos.z - c.z;
-        const overlapX = (c.halfX + radius) - Math.abs(dx);
-        const overlapZ = (c.halfZ + radius) - Math.abs(dz);
-        if (overlapX > 0 && overlapZ > 0) {
-          collided = true;
-          if (overlapX < overlapZ) pos.x += dx >= 0 ? overlapX : -overlapX;
-          else pos.z += dz >= 0 ? overlapZ : -overlapZ;
-        }
+        const c = colliders[i], dx = pos.x - c.x, dz = pos.z - c.z;
+        const ox = (c.halfX + radius) - Math.abs(dx), oz = (c.halfZ + radius) - Math.abs(dz);
+        if (ox > 0 && oz > 0) { hit = true; if (ox < oz) pos.x += dx >= 0 ? ox : -ox; else pos.z += dz >= 0 ? oz : -oz; }
       }
-      return collided;
+      return hit;
     }
 
     function tick(now) {
       const dt = Math.min((now - last) / 1000, 0.05); last = now;
       if (!paused) {
         const spec = BIKES[state.bike] || BIKES[0];
-        const nitroActive = input.nitro && speed > 2;
-        const boost = nitroActive ? 1.26 : 1;
+        const nitro = input.nitro && speed > 2;
+        const boost = nitro ? 1.26 : 1;
         const maxSpd = (spec.maxSpd + (state.eng - 1) * 3.2) * boost;
         const accel = (spec.accel + (state.eng - 1) * 2.0) * boost;
-        const brkPower = 38 + (state.brk - 1) * 7;
 
-        if (input.gas || input.nitro) speed += accel * dt;
-        else if (input.brake || input.stoppie) speed -= brkPower * dt;
-        else speed *= Math.exp(-1.5 * dt);
+        if (lobby.classList.contains("hidden")) {
+          if (input.gas || input.nitro) speed += accel * dt;
+          else if (input.brake) speed -= (38 + (state.brk - 1) * 7) * dt;
+          else speed *= Math.exp(-1.5 * dt);
+        } else {
+          speed *= Math.exp(-2.5 * dt);
+        }
         speed = THREE.MathUtils.clamp(speed, -10, maxSpd);
 
-        flameMat.opacity = nitroActive ? 0.8 + Math.random() * 0.2 : 0;
-        flame.scale.set(1, 0.8 + Math.random() * 0.7, 1);
+        flameMat.opacity = nitro ? 0.85 : 0;
+        const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
+        yaw += steer * (1.68 + state.dmp * 0.12) * Math.min(1, Math.abs(speed) / 6 + 0.25) * dt * (speed >= -0.5 ? 1 : -1);
 
-        let steer = 0;
-        if (state.steerMode === "joystick") steer = -joySteer;
-        else if (state.steerMode === "gyro") steer = -gyroSteer;
-        else steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-
-        const turnRate = (1.68 + state.dmp * 0.12) * Math.min(1, Math.abs(speed) / 6 + 0.25);
-        yaw += steer * turnRate * dt * (speed >= -0.5 ? 1 : -1);
-
-        let targetPitch = 0;
-        if (input.wheelie && speed > 3) targetPitch = 0.44;
-        else if (input.stoppie && speed > 6) targetPitch = -0.34;
-        pitch = THREE.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-8 * dt));
+        pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
-
-        const baseSpin = (speed * dt) / 0.36;
-        for (let i = 0; i < wheelParts.length; i++) {
-          const wp = wheelParts[i];
-          wp.obj.rotation.x += baseSpin * wp.dir;
-        }
-        cockpitGroup.rotation.y = steer * 0.2;
+        const spin = (speed * dt) / 0.36;
+        for (const wp of wheelParts) wp.obj.rotation.x += spin * wp.dir;
 
         bikeRoot.rotation.y = yaw;
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
@@ -740,104 +649,66 @@
         bikeRoot.position.y = 0.08 + Math.max(0, pitch) * 0.28;
 
         hitCD = Math.max(0, hitCD - dt);
-        if (resolveColliders(bikeRoot.position, 0.7)) {
-          speed *= -0.25;
-          if (hitCD <= 0) { hitCD = 1.2; showToast("BLOCKED!", "#f87171"); }
-        }
+        if (resolveColliders(bikeRoot.position, 0.7)) { speed *= -0.25; if (hitCD <= 0) { hitCD = 1.2; showToast("BLOCKED!", "#f87171"); } }
 
         world.update(bikeRoot.position);
+        snowPoints.position.set(bikeRoot.position.x, 0, bikeRoot.position.z);
+
         const raceState = raceSystem.update(dt, bikeRoot.position);
-        raceHud.textContent = raceState.hudText;
-        raceHud.classList.toggle("show", raceState.active);
+        raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
 
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused });
-        comboHud.textContent = stuntState.hudText;
-        comboHud.classList.toggle("show", stuntState.active);
+        comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
 
         const gpsState = phoneGps.update(bikeRoot.position, yaw);
-        gpsHud.textContent = gpsState.hudText;
-        gpsHud.classList.toggle("show", gpsState.active);
-
-        rimLight.position.set(bikeRoot.position.x - 50, 35, bikeRoot.position.z - 60);
+        gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
 
         for (const car of traffic) {
           car.position.z -= car.userData.spd * dt;
           if (car.position.z < -690) { car.position.z = -210; car.userData.passed = false; }
           const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
-          if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) {
-            speed *= -0.3;
-            bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8;
-            if (hitCD <= 0) { hitCD = 1.2; showToast("CRASH!", "#f87171"); }
-          } else if (!car.userData.passed && dz > 3.5 && speed > 16) {
-            car.userData.passed = true;
-            if (Math.abs(dx) < 4.8) stuntSystem.registerNearMiss(150);
-          }
+          if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) { speed *= -0.3; bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8; }
+          else if (!car.userData.passed && dz > 3.5 && speed > 16) { car.userData.passed = true; if (Math.abs(dx) < 4.8) stuntSystem.registerNearMiss(150); }
         }
 
         const distTrack = Math.hypot(bikeRoot.position.x - TRACK_CX, bikeRoot.position.z - TRACK_CZ);
-        if (Math.abs(distTrack - TRACK_R) < 18) {
-          zoneTag.textContent = "APEX RACE TRACK";
+        const zoneName = Math.abs(distTrack - TRACK_R) < 18 ? "APEX CIRCUIT" : bikeRoot.position.z < -170 && Math.abs(bikeRoot.position.x) < 18 ? "HIGHWAY" : "DOWNTOWN";
+        zoneLobbyTag.textContent = zoneName;
+        if (zoneName === "APEX CIRCUIT") {
           bonusCD -= dt;
-          if (speed > 18 && bonusCD <= 0) {
-            const sectorPay = 250 * stuntSystem.getBoostMultiplier();
-            state.cash += sectorPay; bonusCD = 4; showToast(`TRACK SECTOR +$${sectorPay}`);
-          }
-        } else if (bikeRoot.position.z < -170 && Math.abs(bikeRoot.position.x) < 18) {
-          zoneTag.textContent = "HIGHWAY CORRIDOR";
-        } else {
-          zoneTag.textContent = "DOWNTOWN DISTRICT";
+          if (speed > 18 && bonusCD <= 0) { const pay = 250 * stuntSystem.getBoostMultiplier(); state.cash += pay; bonusCD = 4; showToast(`TRACK SECTOR +$${pay}`); }
         }
 
         if (!dragging && Math.abs(speed) > 8) lookYaw = THREE.MathUtils.lerp(lookYaw, 0, 1 - Math.exp(-1.8 * dt));
         const totalYaw = yaw + lookYaw;
-
-        if (camMode === "helmet") {
-          bikeHolder.visible = true;
-          cockpitGroup.visible = !hasGlbModel;
-          const headPos = new THREE.Vector3(
-            bikeRoot.position.x + Math.sin(yaw) * 0.12,
-            bikeRoot.position.y + 1.36 + pitch * 0.35,
-            bikeRoot.position.z + Math.cos(yaw) * 0.12
-          );
-          cam.position.lerp(headPos, 1 - Math.exp(-20 * dt));
-          const lookTarget = new THREE.Vector3(
-            cam.position.x - Math.sin(totalYaw) * 24,
-            cam.position.y + Math.sin(lookPitch + pitch * 0.25) * 24,
-            cam.position.z - Math.cos(totalYaw) * 24
-          );
-          cam.lookAt(lookTarget);
+        if (!lobby.classList.contains("hidden")) {
+          const a = now * 0.00025;
+          cam.position.set(bikeRoot.position.x + Math.sin(a) * 6.5, bikeRoot.position.y + 2.2, bikeRoot.position.z + Math.cos(a) * 6.5);
+          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.1, bikeRoot.position.z);
+        } else if (camMode === "helmet") {
+          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(yaw) * 0.12, bikeRoot.position.y + 1.56 + pitch * 0.3, bikeRoot.position.z + Math.cos(yaw) * 0.12), 1 - Math.exp(-20 * dt));
+          cam.lookAt(cam.position.x - Math.sin(totalYaw) * 24, cam.position.y + Math.sin(lookPitch) * 24, cam.position.z - Math.cos(totalYaw) * 24);
         } else {
-          bikeHolder.visible = true;
-          cockpitGroup.visible = false;
-          const dist = 3.85;
-          const targetCam = new THREE.Vector3(
-            bikeRoot.position.x + Math.sin(totalYaw) * dist * Math.cos(lookPitch),
-            bikeRoot.position.y + 1.18 + Math.sin(lookPitch) * dist,
-            bikeRoot.position.z + Math.cos(totalYaw) * dist * Math.cos(lookPitch)
-          );
-          cam.position.lerp(targetCam, 1 - Math.exp(-12 * dt));
-          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.95, bikeRoot.position.z);
+          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * 4.1 * Math.cos(lookPitch), bikeRoot.position.y + 1.25 + Math.sin(lookPitch) * 4.1, bikeRoot.position.z + Math.cos(totalYaw) * 4.1 * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
+          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.0, bikeRoot.position.z);
         }
 
-        if (speed > 1) state.cash += speed * dt * 2.0 * stuntSystem.getBoostMultiplier();
+        if (speed > 1 && lobby.classList.contains("hidden")) { state.cash += speed * dt * 2.0 * stuntSystem.getBoostMultiplier(); state.xp += speed * dt * 0.4; }
         const kmh = Math.round(Math.abs(speed) * 3.6);
         if (kmh > state.bestKmh) state.bestKmh = kmh;
+        if (!manualGear) gearIdx = kmh < 3 ? 1 : Math.min(6, Math.max(1, Math.ceil(kmh / 36)));
 
-        const rpmPct = Math.min(100, ((kmh % 36) / 36) * 100 + (kmh > 190 ? 35 : 0));
-        const isRevving = input.gas || input.nitro || input.wheelie;
-        updateEngineAudio(spec, Math.abs(speed), rpmPct / 100, isRevving);
+        const rpmRatio = Math.min(1, ((kmh % 36) / 36) * 0.75 + (nitro ? 0.25 : 0));
+        updateEngineAudio(spec, Math.abs(speed), rpmRatio, input.gas || nitro || input.wheelie);
+        linesEl.style.opacity = nitro || kmh > 175 ? "1" : "0";
 
-        linesEl.style.opacity = nitroActive || kmh > 175 ? "1" : "0";
-        const baseFov = camMode === "helmet" ? 76 : 58;
-        cam.fov = THREE.MathUtils.lerp(cam.fov, baseFov + (kmh / 240) * 10 + (nitroActive ? 5 : 0), 1 - Math.exp(-7 * dt));
-        cam.updateProjectionMatrix();
+        const giftRem = Math.max(0, Math.ceil((state.giftNextAt - Date.now()) / 1000));
+        giftBadgeEl.style.display = giftRem === 0 ? "flex" : "none";
+        giftTimerEl.textContent = giftRem === 0 ? "READY" : `${Math.floor(giftRem / 60)}:${String(giftRem % 60).padStart(2, "0")}`;
 
         cashEl.textContent = Math.floor(state.cash).toLocaleString();
-        bestEl.textContent = state.bestKmh;
-        spdEl.textContent = kmh;
-        gearEl.textContent = speed < -1 ? "R" : kmh < 3 ? "N" : Math.min(6, Math.max(1, Math.ceil(kmh / 36)));
-        rpmEl.style.width = `${rpmPct}%`;
-        drawRadar(gpsState);
+        lvlVal.textContent = Math.max(1, Math.floor(1 + state.xp / 500));
+        drawTach(rpmRatio, kmh);
       }
       renderer.render(scene, cam);
       requestAnimationFrame(tick);
