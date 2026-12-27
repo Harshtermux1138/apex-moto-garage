@@ -47,6 +47,8 @@ body.hud-hidden #joyWrap{opacity:0;pointer-events:none}
 #raceHud.show{display:block}
 #comboHud{position:fixed;top:44px;left:50%;transform:translateX(-50%);background:rgba(234,179,8,.18);border:1px solid rgba(250,204,21,.65);color:#fef08a;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.6px;z-index:6;display:none;white-space:nowrap;pointer-events:none}
 #comboHud.show{display:block}
+#gpsHud{position:fixed;left:114px;bottom:142px;background:rgba(2,6,23,.84);border:1px solid rgba(56,189,248,.45);color:#bae6fd;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;z-index:6;display:none;white-space:nowrap;pointer-events:none}
+#gpsHud.show{display:block}
 #modal{position:fixed;inset:0;background:rgba(2,6,23,.8);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:14px;z-index:25}
 #modal.open{display:flex}
 .card{width:100%;max-width:380px;max-height:86vh;overflow-y:auto;background:#0f172a;border:1px solid #334155;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
