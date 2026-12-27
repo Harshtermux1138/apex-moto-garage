@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#070a10" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
   <title>Moto Empire — Apex Edition</title>
@@ -31,12 +31,12 @@
   <div id="lobby">
     <div class="lobby-top">
       <div class="event-pill">Winter Highway Event</div>
-      <button class="pill-btn" id="lobbyMuteBtn" type="button">Sound On</button>
+      <button class="pill-btn" id="lobbyMuteBtn" type="button">Audio On</button>
     </div>
     <div class="lobby-center">
       <div class="logo-title">Moto Empire</div>
       <button class="play-btn" id="playBtn" type="button">Play</button>
-      <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Shop</button>
+      <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage</button>
     </div>
     <div class="lobby-ver">V1.28 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
   </div>
@@ -65,7 +65,7 @@
       </button>
       <button class="rail-btn" id="shopRailBtn" type="button">
         <svg viewBox="0 0 24 24"><path d="M6 2l3 6h6l3-6M3 8h18l-1.5 12h-15L3 8z"/></svg>
-        <span>SHOP</span>
+        <span>TUNE</span>
       </button>
       <button class="rail-btn" id="gpsRailBtn" type="button">
         <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
@@ -80,21 +80,17 @@
 
     <!-- Right Utility Rail -->
     <div class="right-rail hideable">
-      <button class="r-btn" id="lobbyOpenBtn" type="button" title="Lobby">⎋</button>
-      <button class="r-btn" id="camBtn" type="button" title="Camera">📷</button>
-      <button class="r-btn" id="gearModeBtn" type="button" title="Auto/Manual Gear">⚙</button>
+      <button class="r-btn" id="lobbyOpenBtn" type="button" title="Lobby">LOBBY</button>
+      <button class="r-btn" id="camBtn" type="button" title="Camera">CAM</button>
+      <button class="r-btn" id="gearModeBtn" type="button" title="Auto/Manual Gear">GEAR</button>
     </div>
 
     <!-- Left Steering + Wheelie -->
     <div class="steer-stack hideable">
-      <button class="wheelie-btn" id="wheelie" type="button" title="Wheelie">
-        <svg width="28" height="22" viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="2.1">
-          <circle cx="7" cy="17" r="3.2"/><circle cx="22" cy="13" r="3.2"/><path d="M7 17L14 7l8 6"/>
-        </svg>
-      </button>
+      <button class="wheelie-btn" id="wheelie" type="button">WHEELIE</button>
       <div class="arrow-row">
-        <button class="arrow-btn" id="left" type="button">&lt;</button>
-        <button class="arrow-btn" id="right" type="button">&gt;</button>
+        <button class="arrow-btn" id="left" type="button">L</button>
+        <button class="arrow-btn" id="right" type="button">R</button>
       </div>
     </div>
     <div id="joyWrap"><div id="joyKnob"></div></div>
@@ -112,7 +108,7 @@
     </div>
 
     <!-- Center Analog Tachometer -->
-    <button class="light-btn hideable" id="lightBtn" type="button" title="Headlight">💡</button>
+    <button class="light-btn active hideable" id="lightBtn" type="button">BEAM</button>
     <div class="tach-wrap hideable">
       <canvas id="tachCanvas" width="154" height="118"></canvas>
       <div class="tach-readout">
@@ -124,9 +120,9 @@
 
     <!-- Right Pedals -->
     <div class="pedal-row hideable">
-      <button class="pedal-btn" id="brake" type="button">BRK</button>
-      <button class="pedal-btn nitro" id="nitro" type="button">NO₂</button>
-      <button class="pedal-btn" id="gas" type="button">GAS</button>
+      <button class="pedal-btn" id="brake" type="button"><span>BRK</span><small>STOP</small></button>
+      <button class="pedal-btn nitro" id="nitro" type="button"><span>NO₂</span><small>BOOST</small></button>
+      <button class="pedal-btn" id="gas" type="button"><span>GAS</span><small>THROTTLE</small></button>
     </div>
   </div>
 
@@ -208,7 +204,7 @@
           headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Prefer": "resolution=merge-duplicates" },
           body: JSON.stringify({ player_id: playerId, cash: Math.floor(state.cash), eng_level: state.eng, dmp_level: state.dmp, best_kmh: state.bestKmh })
         });
-        syncTxt.textContent = res.ok ? "Synced ✓" : "Local";
+        syncTxt.textContent = res.ok ? "Synced" : "Local";
       } catch { syncTxt.textContent = "Local"; }
     }
     document.getElementById("syncBtn").onclick = saveCloud;
@@ -285,7 +281,7 @@
       colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 });
     }
 
-    // Bike + Articulated Human Rider (scaled so camera never clips inside)
+    // Bike + Articulated Human Rider
     const bikeRoot = new THREE.Group();
     const bikePitchGroup = new THREE.Group();
     const bikeHolder = new THREE.Group();
@@ -298,7 +294,6 @@
     const helmetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.35 });
     const visorMat = new THREE.MeshStandardMaterial({ color: 0x05080f, metalness: 0.95, roughness: 0.08 });
 
-    // Pelvis & tapered jacket torso
     const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.16, 12), jacketMat);
     pelvis.position.set(0, 0.96, 0.12);
     const torsoLower = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.26, 12), jacketMat);
@@ -308,7 +303,6 @@
     const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 8, 16), stripeMat);
     collar.rotation.x = Math.PI / 2 - 0.35; collar.position.set(0, 1.33, -0.11);
 
-    // Arms + forearms + gloves to handlebars
     const makeArm = (side) => {
       const g = new THREE.Group();
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.32, 10), jacketMat);
@@ -321,7 +315,6 @@
       return g;
     };
 
-    // Legs + knee pads + boots on pegs
     const makeLeg = (side) => {
       const g = new THREE.Group();
       const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.34, 10), jacketMat);
@@ -334,7 +327,6 @@
       return g;
     };
 
-    // Sculpted helmet + visor
     const headPivot = new THREE.Group();
     headPivot.position.set(0, 1.44, -0.15);
     const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 16), helmetMat);
@@ -438,7 +430,7 @@
     const lobby = document.getElementById("lobby");
     document.getElementById("playBtn").onclick = () => { initEngineAudio(); lobby.classList.add("hidden"); };
     document.getElementById("lobbyOpenBtn").onclick = () => lobby.classList.remove("hidden");
-    document.getElementById("lobbyMuteBtn").onclick = (e) => { muted = !muted; e.currentTarget.textContent = muted ? "Muted" : "Sound On"; };
+    document.getElementById("lobbyMuteBtn").onclick = (e) => { muted = !muted; e.currentTarget.textContent = muted ? "Muted" : "Audio On"; };
 
     const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false };
     const hold = (id, k) => {
@@ -451,7 +443,13 @@
     hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right"); hold("nitro", "nitro"); hold("wheelie", "wheelie");
 
     let headlightsOn = true, manualGear = false, gearIdx = 1;
-    document.getElementById("lightBtn").onclick = () => { headlightsOn = !headlightsOn; beamMesh.visible = headlightsOn; showToast(headlightsOn ? "HEADLIGHT ON" : "HEADLIGHT OFF", "#fde047"); };
+    const lightBtn = document.getElementById("lightBtn");
+    lightBtn.onclick = () => {
+      headlightsOn = !headlightsOn;
+      beamMesh.visible = headlightsOn;
+      lightBtn.classList.toggle("active", headlightsOn);
+      showToast(headlightsOn ? "BEAM ON" : "BEAM OFF", "#fde047");
+    };
     document.getElementById("gearModeBtn").onclick = (e) => { manualGear = !manualGear; e.currentTarget.classList.toggle("active", manualGear); document.getElementById("gearModeLbl").textContent = manualGear ? "MAN" : "AUTO"; };
 
     const steerBtn = document.getElementById("steerBtn"), steerLbl = document.getElementById("steerLbl");
@@ -491,9 +489,10 @@
     ["pointerup", "pointercancel"].forEach((ev) => joyWrap.addEventListener(ev, () => { joyId = null; joySteer = 0; joyKnob.style.transform = "translate(0,0)"; }));
     applySteerModeUI();
 
-    document.getElementById("hideUiBtn").onclick = () => {
-      const h = document.body.classList.toggle("hud-hidden");
-      document.getElementById("hideUiBtn").textContent = h ? "Show UI" : "Hide UI";
+    const hideUiBtn = document.getElementById("hideUiBtn");
+    hideUiBtn.onclick = () => {
+      const hidden = document.body.classList.toggle("hud-hidden");
+      hideUiBtn.textContent = hidden ? "Show UI" : "Hide UI";
     };
     document.getElementById("fsBtn").onclick = async () => {
       try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {}
