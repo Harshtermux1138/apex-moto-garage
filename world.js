@@ -71,8 +71,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const track = { cx: 185, cz: -340, r: 95 };
   const traffic = [];
   const streetLamps = [];
+  const groundMeshes = [];
   let isRaining = false;
   let lastClockCheck = 0;
+  let customMapLoaded = false;
 
   const fallbackGroup = new THREE.Group();
   scene.add(fallbackGroup);
@@ -84,6 +86,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   cityFloor.rotation.x = -Math.PI / 2;
   cityFloor.receiveShadow = true;
   fallbackGroup.add(cityFloor);
+  groundMeshes.push(cityFloor);
 
   const roadMat = new THREE.MeshStandardMaterial({
     map: makeRoadTexture(),
@@ -95,6 +98,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   highway.position.set(0, 0.02, -260);
   highway.receiveShadow = true;
   fallbackGroup.add(highway);
+  groundMeshes.push(highway);
 
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9, metalness: 0.05 });
   for (const side of [-18.5, 18.5]) {
@@ -102,6 +106,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     sw.position.set(side, 0.14, -260);
     sw.receiveShadow = true;
     fallbackGroup.add(sw);
+    groundMeshes.push(sw);
   }
 
   const crossGeo = new THREE.PlaneGeometry(360, 22);
@@ -111,6 +116,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     cross.position.set(0, 0.015, cz);
     cross.receiveShadow = true;
     fallbackGroup.add(cross);
+    groundMeshes.push(cross);
   }
 
   const ringMat = new THREE.MeshStandardMaterial({
@@ -124,6 +130,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   ring.position.set(track.cx, 0.03, track.cz);
   ring.receiveShadow = true;
   fallbackGroup.add(ring);
+  groundMeshes.push(ring);
 
   const bldgTexA = makeBuildingTexture(0.5);
   const bldgTexB = makeBuildingTexture(0.32);
@@ -156,7 +163,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const bulb = new THREE.Mesh(bulbGeo, bulbMat);
       bulb.position.set(side > 0 ? -1.1 : 1.1, 4.2, 0);
       pole.add(bulb);
-      scene.add(pole);
+      fallbackGroup.add(pole);
       streetLamps.push(bulb);
     }
   }
@@ -171,11 +178,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
     car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
     car.castShadow = true;
     car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
-    scene.add(car);
+    fallbackGroup.add(car);
     traffic.push(car);
   }
 
-  // Supabase map.glb loader
   const customMapGroup = new THREE.Group();
   scene.add(customMapGroup);
 
@@ -188,35 +194,36 @@ export function createApexWorld(scene, dirLight, options = {}) {
       mapUrl,
       (gltf) => {
         const root = gltf.scene;
+        const mapMeshes = [];
         root.traverse((ch) => {
           if (ch.isMesh) {
             ch.castShadow = true;
             ch.receiveShadow = true;
+            if (ch.material) {
+              ch.material.side = THREE.DoubleSide;
+            }
+            mapMeshes.push(ch);
           }
         });
 
         const box = new THREE.Box3().setFromObject(root);
         if (!box.isEmpty()) {
           root.position.y -= box.min.y;
-          const size = new THREE.Vector3();
-          box.getSize(size);
-          const maxSpan = Math.max(size.x, size.z);
-          if (maxSpan > 0 && maxSpan < 120) {
-            const scale = 600 / maxSpan;
-            root.scale.setScalar(scale);
-            const scaledBox = new THREE.Box3().setFromObject(root);
-            root.position.y -= scaledBox.min.y;
-          }
+          root.updateMatrixWorld(true);
         }
 
         customMapGroup.clear();
         customMapGroup.add(root);
         fallbackGroup.visible = false;
-        options.onMapLoaded?.(root);
+        customMapLoaded = true;
+        groundMeshes.length = 0;
+        groundMeshes.push(...mapMeshes);
+        options.onMapLoaded?.(root, new THREE.Box3().setFromObject(root));
       },
       undefined,
       () => {
         fallbackGroup.visible = true;
+        customMapLoaded = false;
       }
     );
   }
@@ -281,9 +288,34 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fetchLiveWeather(DEFAULT_LAT, DEFAULT_LON);
   }
 
+  const raycaster = new THREE.Raycaster();
+  const downDir = new THREE.Vector3(0, -1, 0);
+
+  function getGroundHeight(x, z, currentY = 0) {
+    if (!groundMeshes.length) return 0;
+    const originY = Math.max(currentY + 12, 180);
+    raycaster.set(new THREE.Vector3(x, originY, z), downDir);
+    raycaster.far = originY + 250;
+    const hits = raycaster.intersectObjects(groundMeshes, true);
+    if (!hits.length) return null;
+
+    // Pick the highest surface at or just above the bike so it doesn't snap to a roof 60m up
+    let best = hits[0].point.y;
+    for (const h of hits) {
+      if (h.point.y <= currentY + 3.2 && h.point.y > best) {
+        best = h.point.y;
+      } else if (h.point.y < best && best > currentY + 4) {
+        best = h.point.y;
+      }
+    }
+    return best;
+  }
+
   return {
     track,
     traffic,
+    isCustomMapLoaded: () => customMapLoaded,
+    getGroundHeight,
     update(pos) {
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
