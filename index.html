@@ -208,8 +208,8 @@
           headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Prefer": "resolution=merge-duplicates" },
           body: JSON.stringify({ player_id: playerId, cash: Math.floor(state.cash), eng_level: state.eng, dmp_level: state.dmp, best_kmh: state.bestKmh })
         });
-        syncTxt.textContent = res.ok ? "Synced ✓" : `Err ${res.status}`;
-      } catch { syncTxt.textContent = "Offline"; }
+        syncTxt.textContent = res.ok ? "Synced ✓" : "Local";
+      } catch { syncTxt.textContent = "Local"; }
     }
     document.getElementById("syncBtn").onclick = saveCloud;
 
@@ -285,36 +285,72 @@
       colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 });
     }
 
-    // Bike + Sculpted Racing Rider
+    // Bike + Articulated Human Rider (scaled so camera never clips inside)
     const bikeRoot = new THREE.Group();
     const bikePitchGroup = new THREE.Group();
     const bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
 
     const riderGroup = new THREE.Group();
-    const suitMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.36, metalness: 0.15 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.2 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.25 });
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+    const helmetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.35 });
     const visorMat = new THREE.MeshStandardMaterial({ color: 0x05080f, metalness: 0.95, roughness: 0.08 });
 
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.28), suitMat);
-    chest.position.set(0, 1.24, 0.04); chest.rotation.x = 0.55; chest.castShadow = true;
-    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.24), suitMat);
-    shoulders.position.set(0, 1.36, -0.04); shoulders.rotation.x = 0.35; shoulders.castShadow = true;
-    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.46, 10), trimMat);
-    armL.position.set(-0.29, 1.18, -0.22); armL.rotation.set(1.05, 0, -0.25);
-    const armR = armL.clone(); armR.position.x = 0.29; armR.rotation.z = 0.25;
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.065, 0.48, 10), trimMat);
-    legL.position.set(-0.21, 0.84, 0.16); legL.rotation.set(-0.55, 0, -0.18);
-    const legR = legL.clone(); legR.position.x = 0.21; legR.rotation.z = 0.18;
-    const helmetShell = new THREE.Mesh(new THREE.SphereGeometry(0.185, 18, 18), suitMat);
-    helmetShell.scale.set(0.95, 1.0, 1.14); helmetShell.position.set(0, 1.51, -0.15); helmetShell.castShadow = true;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.11), visorMat);
-    visor.position.set(0, 1.51, -0.31);
-    riderGroup.add(chest, shoulders, armL, armR, legL, legR, helmetShell, visor);
+    // Pelvis & tapered jacket torso
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.16, 12), jacketMat);
+    pelvis.position.set(0, 0.96, 0.12);
+    const torsoLower = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.26, 12), jacketMat);
+    torsoLower.position.set(0, 1.12, 0.07); torsoLower.rotation.x = 0.42;
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.22), stripeMat);
+    chestPlate.position.set(0, 1.24, -0.02); chestPlate.rotation.x = 0.55;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 8, 16), stripeMat);
+    collar.rotation.x = Math.PI / 2 - 0.35; collar.position.set(0, 1.33, -0.11);
+
+    // Arms + forearms + gloves to handlebars
+    const makeArm = (side) => {
+      const g = new THREE.Group();
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.32, 10), jacketMat);
+      upper.position.set(side * 0.23, 1.18, -0.11); upper.rotation.set(0.85, 0, -side * 0.22);
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.3, 10), stripeMat);
+      forearm.position.set(side * 0.27, 1.03, -0.34); forearm.rotation.set(1.48, 0, -side * 0.12);
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), gloveMat);
+      glove.position.set(side * 0.29, 0.98, -0.48);
+      g.add(upper, forearm, glove);
+      return g;
+    };
+
+    // Legs + knee pads + boots on pegs
+    const makeLeg = (side) => {
+      const g = new THREE.Group();
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.34, 10), jacketMat);
+      thigh.position.set(side * 0.16, 0.84, 0.14); thigh.rotation.set(-0.62, 0, -side * 0.18);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 10), stripeMat);
+      knee.position.set(side * 0.21, 0.72, -0.04);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.045, 0.36, 10), gloveMat);
+      shin.position.set(side * 0.22, 0.54, 0.05); shin.rotation.set(0.32, 0, -side * 0.08);
+      g.add(thigh, knee, shin);
+      return g;
+    };
+
+    // Sculpted helmet + visor
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.44, -0.15);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 16), helmetMat);
+    skull.scale.set(0.94, 1.02, 1.15);
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.12), stripeMat);
+    spoiler.position.set(0, 0.04, 0.15);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.08), visorMat);
+    visor.position.set(0, 0.01, -0.14);
+    headPivot.add(skull, spoiler, visor);
+
+    riderGroup.add(pelvis, torsoLower, chestPlate, collar, makeArm(-1), makeArm(1), makeLeg(-1), makeLeg(1), headPivot);
+    riderGroup.scale.setScalar(0.92);
     bikePitchGroup.add(riderGroup);
 
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
-    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.5, 16, 16, 1, true), beamMat);
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.4, 15, 16, 1, true), beamMat);
     beamMesh.rotation.x = Math.PI / 2; beamMesh.position.set(0, 0.82, -8.5);
     bikePitchGroup.add(beamMesh);
 
@@ -463,14 +499,19 @@
       try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {}
     };
 
-    let camMode = "chase", lookYaw = 0, lookPitch = 0.22, dragging = false, lastX = 0, lastY = 0;
-    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8"); };
+    let camMode = "chase", lookYaw = 0, lookPitch = 0.24, dragging = false, lastX = 0, lastY = 0;
+    document.getElementById("camBtn").onclick = () => {
+      camMode = camMode === "chase" ? "helmet" : "chase";
+      lookYaw = 0;
+      lookPitch = camMode === "chase" ? 0.24 : 0.04;
+      showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8");
+    };
     const lookZone = document.getElementById("lookZone");
     lookZone.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
     lookZone.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       lookYaw -= (e.clientX - lastX) * 0.008;
-      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.1, 0.85);
+      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.08, 0.85);
       lastX = e.clientX; lastY = e.clientY;
     });
     ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => lookZone.addEventListener(ev, () => (dragging = false)));
@@ -621,7 +662,8 @@
 
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
-        riderGroup.rotation.x = THREE.MathUtils.lerp(riderGroup.rotation.x, Math.min(0.32, Math.abs(speed) / 90) - pitch * 0.35, 1 - Math.exp(-8 * dt));
+        riderGroup.rotation.x = THREE.MathUtils.lerp(riderGroup.rotation.x, Math.min(0.28, Math.abs(speed) / 95) - pitch * 0.3, 1 - Math.exp(-8 * dt));
+        headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
 
         const spin = (speed * dt) / 0.36;
         for (const wp of wheelParts) wp.obj.rotation.x += spin * wp.dir;
@@ -666,15 +708,32 @@
         if (!dragging && Math.abs(speed) > 8) lookYaw = THREE.MathUtils.lerp(lookYaw, 0, 1 - Math.exp(-1.8 * dt));
         const totalYaw = yaw + lookYaw;
         if (!lobby.classList.contains("hidden")) {
+          riderGroup.visible = true;
           const a = now * 0.00025;
           cam.position.set(bikeRoot.position.x + Math.sin(a) * 6.5, bikeRoot.position.y + 2.2, bikeRoot.position.z + Math.cos(a) * 6.5);
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.1, bikeRoot.position.z);
         } else if (camMode === "helmet") {
-          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(yaw) * 0.12, bikeRoot.position.y + 1.58 + pitch * 0.3, bikeRoot.position.z + Math.cos(yaw) * 0.12), 1 - Math.exp(-20 * dt));
-          cam.lookAt(cam.position.x - Math.sin(totalYaw) * 24, cam.position.y + Math.sin(lookPitch) * 24, cam.position.z - Math.cos(totalYaw) * 24);
+          riderGroup.visible = false;
+          const headPos = new THREE.Vector3(
+            bikeRoot.position.x - Math.sin(yaw) * 0.28,
+            bikeRoot.position.y + 1.62 + Math.max(0, pitch) * 0.45,
+            bikeRoot.position.z - Math.cos(yaw) * 0.28
+          );
+          cam.position.lerp(headPos, 1 - Math.exp(-22 * dt));
+          cam.lookAt(
+            cam.position.x - Math.sin(totalYaw) * 28,
+            cam.position.y + Math.sin(lookPitch) * 28 - 0.8,
+            cam.position.z - Math.cos(totalYaw) * 28
+          );
         } else {
-          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * 4.1 * Math.cos(lookPitch), bikeRoot.position.y + 1.25 + Math.sin(lookPitch) * 4.1, bikeRoot.position.z + Math.cos(totalYaw) * 4.1 * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
-          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.0, bikeRoot.position.z);
+          riderGroup.visible = true;
+          const dist = 4.35;
+          cam.position.lerp(new THREE.Vector3(
+            bikeRoot.position.x + Math.sin(totalYaw) * dist * Math.cos(lookPitch),
+            bikeRoot.position.y + 1.38 + Math.sin(lookPitch) * dist,
+            bikeRoot.position.z + Math.cos(totalYaw) * dist * Math.cos(lookPitch)
+          ), 1 - Math.exp(-12 * dt));
+          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.05, bikeRoot.position.z);
         }
 
         if (speed > 1 && lobby.classList.contains("hidden")) { state.cash += speed * dt * 2.0 * stuntSystem.getBoostMultiplier(); state.xp += speed * dt * 0.4; }
