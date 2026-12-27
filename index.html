@@ -29,7 +29,7 @@
 
   <div id="lobby">
     <div class="lobby-top">
-      <div class="event-pill">Night Highway Event</div>
+      <div class="event-pill">Live World Event</div>
       <button class="pill-btn" id="lobbyMuteBtn" type="button">Audio On</button>
     </div>
     <div class="lobby-center">
@@ -37,7 +37,7 @@
       <button class="play-btn" id="playBtn" type="button">Play</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage &amp; DNA</button>
     </div>
-    <div class="lobby-ver">V2.0 DNA · <span id="zoneLobbyTag">DOWNTOWN</span></div>
+    <div class="lobby-ver">V2.1 MAP.GLB · <span id="zoneLobbyTag">DOWNTOWN</span></div>
   </div>
 
   <div id="hud">
@@ -193,24 +193,6 @@
       [0.46, 0.74, 0.95, 1.26], [0.62, 0.88, 0.82, 1.09], [0.76, 1.00, 0.72, 0.96]
     ];
 
-    // Procedural asphalt texture for richer ground contrast
-    function makeAsphaltTexture() {
-      const c = document.createElement("canvas");
-      c.width = 512; c.height = 512;
-      const g = c.getContext("2d");
-      g.fillStyle = "#1b2028"; g.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 18000; i++) {
-        const v = 22 + Math.floor(Math.random() * 24);
-        g.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
-        g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(90, 90);
-      return tex;
-    }
-
-    // Audio Synth
     let audioCtx = null, oscSub = null, oscFire = null, oscHarm = null, pipeFilter = null, subFilter = null, masterGain = null, noiseGain = null;
     let audioUnlocked = false, muted = false, appBackgrounded = false, shiftDipTimer = 0, shiftCooldown = 0, smoothedRpm = 0.14;
     function ensureAudioSynth() {
@@ -303,21 +285,12 @@
     scene.fog = new THREE.FogExp2(0x132238, 0.0012);
 
     const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1400);
+    cam.up.set(0, 1, 0);
     scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 1.35));
     const dirLight = new THREE.DirectionalLight(0xfef3c7, 2.6);
     dirLight.position.set(90, 150, 70); dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
     scene.add(dirLight); scene.add(dirLight.target);
-
-    const world = createApexWorld(scene, dirLight);
-    const { traffic, track } = world;
-    const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
-
-    // Ground asphalt layer for richer contrast
-    const groundTex = makeAsphaltTexture();
-    const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.78, metalness: 0.12 }));
-    groundPlane.rotation.x = -Math.PI / 2; groundPlane.position.y = -0.05; groundPlane.receiveShadow = true;
-    scene.add(groundPlane);
 
     const toastEl = document.getElementById("toast");
     let toastTimer = null;
@@ -325,6 +298,13 @@
       toastEl.textContent = msg; toastEl.style.color = col; toastEl.classList.add("show");
       clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 950);
     }
+
+    const world = createApexWorld(scene, dirLight, {
+      supabaseUrl: SUPABASE_URL,
+      onMapLoaded: () => showToast("MAP.GLB LOADED", "#38bdf8")
+    });
+    const { traffic, track } = world;
+    const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
     const raceHud = document.getElementById("raceHud"), comboHud = document.getElementById("comboHud"), gpsHud = document.getElementById("gpsHud");
     const stuntSystem = createStuntSystem({ onToast: showToast, onGrantCash: (amt) => { state.cash += amt; state.xp += amt * 0.25; saveLocal(); } });
