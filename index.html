@@ -170,18 +170,19 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 0.98;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.fog = new THREE.FogExp2(0xd48c6a, 0.00145);
+    scene.environmentIntensity = 0.45;
+    scene.fog = new THREE.FogExp2(0x8e6b72, 0.00115);
 
     const cam = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 1400);
-    scene.add(new THREE.HemisphereLight(0xfde68a, 0x2b3a4a, 1.45));
-    const dirLight = new THREE.DirectionalLight(0xffedd5, 2.35);
+    scene.add(new THREE.HemisphereLight(0xfbd38d, 0x1e293b, 0.95));
+    const dirLight = new THREE.DirectionalLight(0xffe4c4, 1.85);
     dirLight.position.set(90, 150, 70);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
@@ -193,22 +194,50 @@
     scene.add(dirLight);
     scene.add(dirLight.target);
 
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.7);
+    rimLight.position.set(-70, 45, -80);
+    scene.add(rimLight);
+
     const world = createApexWorld(scene, dirLight);
     const { traffic, track } = world;
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
-    // Building & Prop Collision Boxes (XZ half-extents + center)
+    // Darken road & building materials slightly inside world group so sunset contrast pops
+    world.group.traverse((obj) => {
+      if (obj.isMesh && obj.material && obj.material.map && obj.geometry?.type === "PlaneGeometry") {
+        obj.material.color.setHex(0x8b95a5);
+        obj.material.roughness = 0.62;
+        obj.material.metalness = 0.18;
+      }
+      if (obj.isMesh && obj.geometry?.type === "ConeGeometry") {
+        obj.visible = false;
+      }
+    });
+
+    // Layered distant ridge silhouettes (replaces cone spikes)
+    const ridgeMat = new THREE.MeshBasicMaterial({ color: 0x2b2944, fog: true });
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const w = 155 + (i % 3) * 45;
+      const h = 42 + Math.abs(Math.sin(i * 1.7)) * 58;
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(w, h, 24), ridgeMat);
+      ridge.position.set(Math.cos(a) * 780, h / 2 - 4, Math.sin(a) * 780);
+      ridge.lookAt(0, h / 2 - 4, 0);
+      scene.add(ridge);
+    }
+
+    // Exact building colliders (36x36 buildings -> half 17.5, no early invisible wall)
     const colliders = [];
     const blockStep = 82;
     for (let gx = -2; gx <= 2; gx++) {
       for (let gz = -2; gz <= 2; gz++) {
         if (gx === 0 && gz === 0) continue;
-        colliders.push({ x: gx * blockStep, z: gz * blockStep, halfX: 20.5, halfZ: 20.5 });
+        colliders.push({ x: gx * blockStep, z: gz * blockStep, halfX: 17.5, halfZ: 17.5 });
       }
     }
     for (let z = -220; z >= -690; z -= 36) {
-      colliders.push({ x: -13.6, z, halfX: 1.4, halfZ: 17.5 });
-      colliders.push({ x: 13.6, z, halfX: 1.4, halfZ: 17.5 });
+      colliders.push({ x: -14.8, z, halfX: 0.55, halfZ: 16.5 });
+      colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 });
     }
 
     const bikeRoot = new THREE.Group();
@@ -219,7 +248,7 @@
       const sc = document.createElement("canvas"); sc.width = 64; sc.height = 128;
       const ctx = sc.getContext("2d");
       const g = ctx.createRadialGradient(32, 64, 4, 32, 64, 32);
-      g.addColorStop(0, "rgba(0,0,0,.62)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      g.addColorStop(0, "rgba(0,0,0,.68)"); g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 128);
       return new THREE.CanvasTexture(sc);
     })();
@@ -311,7 +340,7 @@
     let toastTimer = null;
     function showToast(msg, col = "#fde047") {
       toastEl.textContent = msg; toastEl.style.color = col; toastEl.classList.add("show");
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1100);
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 900);
     }
     bikeRoot.position.set(SPAWNS[0].x, 0.08, SPAWNS[0].z);
     document.getElementById("tpBtn").onclick = () => {
@@ -392,7 +421,7 @@
     const cashEl = document.getElementById("cash"), bestEl = document.getElementById("best"), spdEl = document.getElementById("spd"), gearEl = document.getElementById("gear"), rpmEl = document.getElementById("rpm");
     let last = performance.now(), bonusCD = 0, hitCD = 0;
 
-    function resolveColliders(pos, radius = 1.25) {
+    function resolveColliders(pos, radius = 0.7) {
       let collided = false;
       for (let i = 0; i < colliders.length; i++) {
         const c = colliders[i];
@@ -438,21 +467,22 @@
         bikeRoot.position.y = 0.08;
 
         hitCD = Math.max(0, hitCD - dt);
-        if (resolveColliders(bikeRoot.position, 1.35)) {
+        if (resolveColliders(bikeRoot.position, 0.7)) {
           speed *= -0.25;
-          if (hitCD <= 0) { hitCD = 0.8; showToast("BLOCKED!", "#f87171"); }
+          if (hitCD <= 0) { hitCD = 1.2; showToast("BLOCKED!", "#f87171"); }
         }
 
         world.update(bikeRoot.position);
+        rimLight.position.set(bikeRoot.position.x - 50, 35, bikeRoot.position.z - 60);
 
         for (const car of traffic) {
           car.position.z -= car.userData.spd * dt;
           if (car.position.z < -690) { car.position.z = -210; car.userData.passed = false; }
           const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
-          if (Math.abs(dx) < 1.9 && Math.abs(dz) < 3.3) {
+          if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) {
             speed *= -0.3;
             bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8;
-            if (hitCD <= 0) { hitCD = 0.8; showToast("CRASH!", "#f87171"); }
+            if (hitCD <= 0) { hitCD = 1.2; showToast("CRASH!", "#f87171"); }
           } else if (!car.userData.passed && dz > 3.5 && speed > 16) {
             car.userData.passed = true;
             if (Math.abs(dx) < 4.8) { state.cash += 150; showToast("NEAR MISS +$150", "#fde047"); }
