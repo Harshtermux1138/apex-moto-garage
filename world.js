@@ -1,6 +1,7 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-const DEFAULT_LAT = 23.0225;
+const DEFAULT_LAT = 23.0225; // Ahmedabad fallback
 const DEFAULT_LON = 72.5714;
 
 function makeRoadTexture() {
@@ -16,7 +17,6 @@ function makeRoadTexture() {
     g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
     g.fillRect((i * 73) % 512, (i * 139) % 512, 2, 2);
   }
-  // Edge lines + dashed center lane
   g.fillStyle = "rgba(226,232,240,0.55)";
   g.fillRect(18, 0, 6, 512);
   g.fillRect(488, 0, 6, 512);
@@ -67,23 +67,25 @@ function getSkyPaletteByHour(hour) {
   return { sky: 0x060b16, fog: 0x0b1324, sun: 0x93c5fd, sunInt: 0.6, isNight: true };
 }
 
-export function createApexWorld(scene, dirLight) {
+export function createApexWorld(scene, dirLight, options = {}) {
   const track = { cx: 185, cz: -340, r: 95 };
   const traffic = [];
   const streetLamps = [];
   let isRaining = false;
   let lastClockCheck = 0;
 
-  // Darker matte ground so it never turns into a bright white slab
+  // Fallback / base world group (hidden automatically once map.glb loads)
+  const fallbackGroup = new THREE.Group();
+  scene.add(fallbackGroup);
+
   const cityFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(1600, 1600),
     new THREE.MeshStandardMaterial({ color: 0x0d121a, roughness: 0.96, metalness: 0.04 })
   );
   cityFloor.rotation.x = -Math.PI / 2;
   cityFloor.receiveShadow = true;
-  scene.add(cityFloor);
+  fallbackGroup.add(cityFloor);
 
-  // Main avenue running directly under the spawn (z: 180 to -700)
   const roadMat = new THREE.MeshStandardMaterial({
     map: makeRoadTexture(),
     roughness: 0.72,
@@ -93,28 +95,25 @@ export function createApexWorld(scene, dirLight) {
   highway.rotation.x = -Math.PI / 2;
   highway.position.set(0, 0.02, -260);
   highway.receiveShadow = true;
-  scene.add(highway);
+  fallbackGroup.add(highway);
 
-  // Sidewalks flanking the avenue
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9, metalness: 0.05 });
   for (const side of [-18.5, 18.5]) {
     const sw = new THREE.Mesh(new THREE.BoxGeometry(7, 0.28, 880), curbMat);
     sw.position.set(side, 0.14, -260);
     sw.receiveShadow = true;
-    scene.add(sw);
+    fallbackGroup.add(sw);
   }
 
-  // Cross-streets for downtown grid feel
   const crossGeo = new THREE.PlaneGeometry(360, 22);
   for (const cz of [40, -80, -200]) {
     const cross = new THREE.Mesh(crossGeo, roadMat);
     cross.rotation.x = -Math.PI / 2;
     cross.position.set(0, 0.015, cz);
     cross.receiveShadow = true;
-    scene.add(cross);
+    fallbackGroup.add(cross);
   }
 
-  // Circuit ring
   const ringMat = new THREE.MeshStandardMaterial({
     color: 0x1e2530,
     roughness: 0.7,
@@ -125,9 +124,8 @@ export function createApexWorld(scene, dirLight) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(track.cx, 0.03, track.cz);
   ring.receiveShadow = true;
-  scene.add(ring);
+  fallbackGroup.add(ring);
 
-  // Textured buildings with lit windows
   const bldgTexA = makeBuildingTexture(0.5);
   const bldgTexB = makeBuildingTexture(0.32);
   const matA = new THREE.MeshStandardMaterial({ map: bldgTexA, roughness: 0.55, metalness: 0.25 });
@@ -143,11 +141,11 @@ export function createApexWorld(scene, dirLight) {
       b.position.set(gx * 82, h / 2, gz * 82);
       b.castShadow = true;
       b.receiveShadow = true;
-      scene.add(b);
+      fallbackGroup.add(b);
     }
   }
 
-  // Streetlights along both sides of the spawn & highway
+  // Streetlights
   const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 9, 6);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
   const bulbGeo = new THREE.SphereGeometry(0.38, 8, 8);
@@ -178,6 +176,55 @@ export function createApexWorld(scene, dirLight) {
     car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
     scene.add(car);
     traffic.push(car);
+  }
+
+  // Supabase map.glb loader
+  const customMapGroup = new THREE.Group();
+  scene.add(customMapGroup);
+
+  const mapUrl = options.mapUrl
+    || (options.supabaseUrl ? `${options.supabaseUrl}/storage/v1/object/public/models/map.glb` : "");
+
+  if (mapUrl) {
+    const loader = new GLTFLoader();
+    loader.load(
+      mapUrl,
+      (gltf) => {
+        const root = gltf.scene;
+        root.traverse((ch) => {
+          if (ch.isMesh) {
+            ch.castShadow = true;
+            ch.receiveShadow = true;
+          }
+        });
+
+        // Ground the GLB so its lowest point sits at y = 0
+        const box = new THREE.Box3().setFromObject(root);
+        if (!box.isEmpty()) {
+          root.position.y -= box.min.y;
+          // Auto-scale only if the map is tiny (e.g., exported in cm/dm)
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const maxSpan = Math.max(size.x, size.z);
+          if (maxSpan > 0 && maxSpan < 120) {
+            const scale = 600 / maxSpan;
+            root.scale.setScalar(scale);
+            const scaledBox = new THREE.Box3().setFromObject(root);
+            root.position.y -= scaledBox.min.y;
+          }
+        }
+
+        customMapGroup.clear();
+        customMapGroup.add(root);
+        fallbackGroup.visible = false;
+        options.onMapLoaded?.(root);
+      },
+      undefined,
+      () => {
+        // Keep fallback city visible if map.glb fails to load or isn't public
+        fallbackGroup.visible = true;
+      }
+    );
   }
 
   // Rain particles
@@ -217,7 +264,9 @@ export function createApexWorld(scene, dirLight) {
 
   async function fetchLiveWeather(lat, lon) {
     try {
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,rain,weather_code`);
+      const res = await fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,rain,weather_code`
+      );
       if (!res.ok) return;
       const data = await res.json();
       const code = data?.current?.weather_code ?? 0;
