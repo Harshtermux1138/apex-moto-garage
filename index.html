@@ -153,6 +153,7 @@
     scene.fog = new THREE.FogExp2(0x7c5a68, 0.00145);
 
     const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 1400);
+    cam.up.set(0, 1, 0);
     scene.add(new THREE.HemisphereLight(0xfbd38d, 0x1e293b, 1.05));
     const dirLight = new THREE.DirectionalLight(0xffe4c4, 2.05);
     dirLight.position.set(90, 150, 70);
@@ -191,7 +192,7 @@
     const bikeHolder = new THREE.Group();
     bikeRoot.add(bikeHolder);
 
-    // Cockpit handlebar assembly (visible in HELMET mode)
+    // Fallback-only cockpit bar (hidden when .glb model is loaded)
     const cockpitGroup = new THREE.Group();
     const barMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 });
     const gripMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.9 });
@@ -200,11 +201,7 @@
     const gripL = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.16, 10), gripMat);
     gripL.rotation.z = Math.PI / 2; gripL.position.set(-0.34, 1.02, -0.45);
     const gripR = gripL.clone(); gripR.position.x = 0.34;
-    const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0ea5e9, emissiveIntensity: 0.45 }));
-    cluster.position.set(0, 1.09, -0.53);
-    const mirrorL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.03), barMat); mirrorL.position.set(-0.38, 1.22, -0.42);
-    const mirrorR = mirrorL.clone(); mirrorR.position.x = 0.38;
-    cockpitGroup.add(bar, gripL, gripR, cluster, mirrorL, mirrorR);
+    cockpitGroup.add(bar, gripL, gripR);
     cockpitGroup.visible = false;
     bikeRoot.add(cockpitGroup);
 
@@ -227,12 +224,14 @@
     scene.add(bikeRoot);
 
     let wheels = [];
+    let hasGlbModel = false;
+
     function collectWheels(obj) {
       const found = [];
       obj.traverse((ch) => {
-        if (!ch.isMesh) return;
-        const n = (ch.name || "").toLowerCase();
-        if (n.includes("wheel") || n.includes("tire") || n.includes("tyre") || n.includes("rim")) {
+        let p = ch, path = "";
+        while (p) { path += " " + (p.name || "").toLowerCase(); p = p.parent; }
+        if (ch.isMesh && (path.includes("wheel") || path.includes("tire") || path.includes("tyre") || path.includes("rim"))) {
           found.push(ch);
         }
       });
@@ -269,7 +268,8 @@
     function equipBike(id) {
       const spec = BIKES[id] || BIKES[0];
       document.getElementById("bikeName").textContent = spec.name;
-      const mount = (tpl) => {
+      const mount = (tpl, isGlb) => {
+        hasGlbModel = isGlb;
         bikeHolder.clear();
         const c = tpl.clone(true);
         c.rotation.y = spec.yawFix || 0;
@@ -277,8 +277,8 @@
         bikeHolder.add(c);
         wheels = collectWheels(c);
       };
-      if (bikeCache.has(id)) { mount(bikeCache.get(id)); return; }
-      mount(buildFallbackBike(state.color));
+      if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
+      mount(buildFallbackBike(state.color), false);
       if (!BUCKET_BASE) return;
       loader.load(`${BUCKET_BASE}/${spec.file}`, (gltf) => {
         const box = new THREE.Box3().setFromObject(gltf.scene);
@@ -288,7 +288,7 @@
         box.setFromObject(gltf.scene);
         gltf.scene.position.y -= box.min.y;
         bikeCache.set(id, gltf.scene);
-        mount(gltf.scene);
+        mount(gltf.scene, true);
       });
     }
     equipBike(state.bike);
@@ -316,7 +316,7 @@
       camMode = camMode === "chase" ? "helmet" : "chase";
       camLbl.textContent = camMode === "chase" ? "CHASE" : "HELMET";
       lookYaw = 0;
-      lookPitch = camMode === "chase" ? 0.22 : 0.04;
+      lookPitch = camMode === "chase" ? 0.22 : 0.06;
     };
 
     const SPAWNS = [
@@ -346,7 +346,7 @@
     lookZone.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       lookYaw -= (e.clientX - lastX) * 0.008;
-      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, camMode === "helmet" ? -0.25 : 0.05, 0.9);
+      lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, camMode === "helmet" ? -0.15 : 0.05, 0.9);
       lastX = e.clientX; lastY = e.clientY;
     });
     ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => lookZone.addEventListener(ev, () => (dragging = false)));
@@ -448,10 +448,9 @@
         const turnRate = (1.68 + state.dmp * 0.12) * Math.min(1, Math.abs(speed) / 6 + 0.25);
         yaw += steer * turnRate * dt * (speed >= -0.5 ? 1 : -1);
 
-        // Rotate bike tyres smoothly with road speed
         const spin = -(speed * dt) / 0.36;
         for (let i = 0; i < wheels.length; i++) wheels[i].rotation.x += spin;
-        cockpitGroup.rotation.y = steer * 0.22;
+        cockpitGroup.rotation.y = steer * 0.2;
 
         bikeRoot.rotation.y = yaw;
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
@@ -498,20 +497,19 @@
 
         if (camMode === "helmet") {
           bikeHolder.visible = true;
-          cockpitGroup.visible = true;
+          cockpitGroup.visible = !hasGlbModel;
           const headPos = new THREE.Vector3(
-            bikeRoot.position.x - Math.sin(yaw) * 0.05,
-            bikeRoot.position.y + 1.32,
-            bikeRoot.position.z - Math.cos(yaw) * 0.05
+            bikeRoot.position.x + Math.sin(yaw) * 0.12,
+            bikeRoot.position.y + 1.36,
+            bikeRoot.position.z + Math.cos(yaw) * 0.12
           );
           cam.position.lerp(headPos, 1 - Math.exp(-20 * dt));
           const lookTarget = new THREE.Vector3(
-            cam.position.x - Math.sin(totalYaw) * 18,
-            cam.position.y - Math.sin(lookPitch) * 18,
-            cam.position.z - Math.cos(totalYaw) * 18
+            cam.position.x - Math.sin(totalYaw) * 24,
+            cam.position.y + Math.sin(lookPitch) * 24,
+            cam.position.z - Math.cos(totalYaw) * 24
           );
           cam.lookAt(lookTarget);
-          cam.rotation.z = bikeRoot.rotation.z * 0.4;
         } else {
           bikeHolder.visible = true;
           cockpitGroup.visible = false;
