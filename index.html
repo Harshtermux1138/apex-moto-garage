@@ -38,18 +38,18 @@
       <button class="play-btn" id="playBtn" type="button">Play</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage</button>
     </div>
-    <div class="lobby-ver">V1.29 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
+    <div class="lobby-ver">V1.30 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
   </div>
 
   <!-- Active HUD -->
   <div id="hud">
-    <button class="pill-btn" id="stealthDriveBtn" type="button">Drive: ON</button>
     <div class="top-bar">
       <div class="top-group">
         <button class="pill-btn icon-only" id="menuBtn" type="button" title="Menu">☰</button>
         <button class="pill-btn hideable" id="questsBtn" type="button">Quests</button>
         <button class="pill-btn hideable" id="steerBtn" type="button"><span id="steerLbl">BUTTONS</span></button>
         <button class="pill-btn" id="hideUiBtn" type="button">Hide UI</button>
+        <button class="pill-btn active" id="stealthDriveBtn" type="button" style="display:none">Drive: ON</button>
       </div>
       <div class="top-group">
         <button class="pill-btn hideable" id="tpBtn" type="button">TP</button>
@@ -168,7 +168,7 @@
     ];
     const PAINTS = [0x0ea5e9, 0xef4444, 0x22c55e, 0xf97316, 0xeab308, 0xa855f7, 0xf8fafc, 0x111827];
 
-    // Gear ratios: [minSpd, maxSpdRatio, torqueMult]
+    // Gear ratios: [minSpdRatio, maxSpdRatio, torqueMult]
     const GEAR_TABLE = [
       [0.00, 0.22, 1.45], // G1
       [0.14, 0.40, 1.25], // G2
@@ -579,18 +579,23 @@
     const hideUiBtn = document.getElementById("hideUiBtn");
     const stealthDriveBtn = document.getElementById("stealthDriveBtn");
     let stealthDrive = true;
-    document.body.classList.add("stealth-drive");
+
+    function syncHideUiState() {
+      const hidden = document.body.classList.contains("hud-hidden");
+      hideUiBtn.textContent = hidden ? "Show UI" : "Hide UI";
+      stealthDriveBtn.style.display = hidden ? "inline-flex" : "none";
+      stealthDriveBtn.textContent = stealthDrive ? "Drive: ON" : "Drive: OFF";
+      stealthDriveBtn.classList.toggle("active", stealthDrive);
+      document.body.classList.toggle("stealth-drive", hidden && stealthDrive);
+    }
 
     hideUiBtn.onclick = () => {
-      const hidden = document.body.classList.toggle("hud-hidden");
-      hideUiBtn.textContent = hidden ? "Show UI" : "Hide UI";
-      document.body.classList.toggle("stealth-drive", hidden && stealthDrive);
+      document.body.classList.toggle("hud-hidden");
+      syncHideUiState();
     };
     stealthDriveBtn.onclick = () => {
       stealthDrive = !stealthDrive;
-      stealthDriveBtn.textContent = stealthDrive ? "Drive: ON" : "Drive: OFF";
-      stealthDriveBtn.classList.toggle("active", stealthDrive);
-      document.body.classList.toggle("stealth-drive", stealthDrive);
+      syncHideUiState();
     };
 
     document.getElementById("fsBtn").onclick = async () => {
@@ -849,7 +854,8 @@
 
         if (!manualGear) {
           const ratio = speed / Math.max(1, bikeMaxSpd);
-          const nextAuto = kmh < 3 ? 1 : THREE.MathUtils.clamp(GEAR_TABLE.findIndex((g) => ratio <= g[1]) + 1 || 6, 1, 6);
+          const idx = GEAR_TABLE.findIndex((g) => ratio <= g[1]);
+          const nextAuto = kmh < 3 ? 1 : THREE.MathUtils.clamp(idx === -1 ? 6 : idx + 1, 1, 6);
           if (nextAuto !== prevGear && kmh > 6) shiftDipTimer = 0.14;
           gearIdx = nextAuto;
         }
