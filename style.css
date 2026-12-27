@@ -45,14 +45,18 @@ body.hud-hidden #joyWrap{opacity:0;pointer-events:none}
 #toast.show{opacity:1}
 #raceHud{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(2,6,23,.86);border:1px solid rgba(56,189,248,.5);color:#e0f2fe;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:900;letter-spacing:.6px;z-index:6;display:none;white-space:nowrap;pointer-events:none}
 #raceHud.show{display:block}
+#comboHud{position:fixed;top:44px;left:50%;transform:translateX(-50%);background:rgba(234,179,8,.18);border:1px solid rgba(250,204,21,.65);color:#fef08a;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.6px;z-index:6;display:none;white-space:nowrap;pointer-events:none}
+#comboHud.show{display:block}
 #modal{position:fixed;inset:0;background:rgba(2,6,23,.8);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:14px;z-index:25}
 #modal.open{display:flex}
 .card{width:100%;max-width:380px;max-height:86vh;overflow-y:auto;background:#0f172a;border:1px solid #334155;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
-.tabs{display:flex;gap:6px}
-.tab{flex:1;text-align:center;padding:8px;border-radius:10px;background:#1e293b;font-size:12px;font-weight:800;border:1px solid transparent;cursor:pointer}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{flex:1;min-width:72px;text-align:center;padding:8px;border-radius:10px;background:#1e293b;font-size:12px;font-weight:800;border:1px solid transparent;cursor:pointer}
 .tab.active{background:#2563eb;border-color:#60a5fa}
 .item{display:flex;justify-content:space-between;align-items:center;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px 12px;gap:8px}
 .item b{font-size:13px}.item small{display:block;color:#94a3b8;font-size:11px;margin-top:2px}
+.code-row{display:flex;gap:8px}
+.code-in{flex:1;background:#020617;color:#f8fafc;border:1px solid #475569;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:800;text-transform:uppercase;user-select:text;touch-action:manipulation}
 .swatches{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:6px 0}
 .sw{width:38px;height:38px;border-radius:50%;border:2px solid #fff;cursor:pointer}
