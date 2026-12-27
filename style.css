@@ -122,3 +122,45 @@ body.hud-hidden.stealth-drive .steer-stack,body.hud-hidden.stealth-drive .pedal-
 .code-in{flex:1;background:#06090f;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:9px 10px;font-size:11px;font-weight:800;text-transform:uppercase;user-select:text}
 .swatches{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:6px 0}
 .sw{width:36px;height:36px;border-radius:999px;border:1px solid #cbd5e1;cursor:pointer}
+
+/* ===== Riding HUD v2 ===== */
+.top-bar .pill-btn{height:34px;background:rgba(18,19,23,.9);border:0;text-transform:none;letter-spacing:.2px;font-size:11px;font-weight:700}
+.top-bar .pill-btn.icon-only{width:34px}
+.top-bar .pill-btn.active{background:#e2e8f0;color:#070a10}
+.left-rail{top:54px;gap:5px}
+.rail-btn{width:44px;height:44px;border-radius:8px;border:2px solid #0b0c0f;background:linear-gradient(135deg,#555a63,#2a2d33)}
+.right-rail{border-radius:12px;top:58px;gap:5px;background:rgba(30,32,38,.55);border:0}
+.r-btn{width:36px;height:36px;border-radius:6px;border:2px solid #0b0c0f;background:rgba(20,21,25,.85);color:#fff}
+.r-btn svg{width:19px;height:19px}
+.steer-stack{left:66px;bottom:58px;gap:2px}
+.arrow-row{gap:18px}
+.arrow-btn{width:62px;height:78px;border:0;background:transparent;border-radius:12px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+.arrow-btn svg{width:74px;height:74px;stroke-width:2.6}
+.arrow-btn.pressed{background:rgba(255,255,255,.14);border:0}
+.wheelie-btn{background:transparent;border:0;color:#fff;width:60px;height:46px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+.wheelie-btn svg{width:46px;height:46px}
+.wallet-row{bottom:10px}
+.cash-pill{border-radius:7px;border:2px solid #0b0c0f;background:linear-gradient(90deg,#3d8b3d,#24402a);color:#fff;min-width:170px;justify-content:space-between;height:40px;font-size:18px}
+.lvl-box{position:relative;border-radius:7px;border:2px solid #0b0c0f;background:linear-gradient(180deg,#2c5f96,#173152);width:46px;height:40px}
+.lvl-box b{font-size:17px}
+.xp-bar{width:32px;height:4px;background:#0b1220;border-radius:9px;overflow:hidden}
+.xp-bar i{display:block;height:100%;width:0;background:#60a5fa}
+#xpPop{position:fixed;left:236px;bottom:56px;color:#93c5fd;font-weight:900;font-size:15px;text-shadow:0 2px 4px #000;opacity:0;transition:opacity .25s}
+#xpPop.show{opacity:1}
+.tach-wrap{width:190px;height:180px;bottom:2px}
+#tachCanvas{width:190px;height:180px}
+.tach-readout{bottom:4px}
+.tach-gear{font-size:28px;color:#ff2d2d;font-style:italic;text-shadow:0 0 8px rgba(255,45,45,.7)}
+.tach-spd{font:700 18px ui-monospace,monospace;background:rgba(10,12,16,.85);border-radius:4px;padding:0 8px;min-width:58px;text-align:right}
+.light-btn{left:calc(50% - 108px);bottom:8px;border:0;background:rgba(15,16,20,.6)}
+.pedal-row{right:14px;bottom:18px;max-height:none}
+.handlebar-spine{flex-direction:row;align-items:flex-end;gap:10px;background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0}
+.grip-btn{filter:drop-shadow(0 2px 5px rgba(0,0,0,.75))}
+.grip-btn.brake,.grip-btn.gas{width:96px;height:68px;border:0;border-radius:14px;background:transparent;color:#fff}
+.grip-btn.brake svg,.grip-btn.gas svg{width:92px;height:60px;stroke:none;fill:currentColor}
+.grip-btn.brake.pressed{background:rgba(239,68,68,.45);color:#fff}
+.grip-btn.gas.pressed{background:rgba(16,185,129,.45);color:#fff}
+.grip-btn.nitro{margin-bottom:10px;background:rgba(15,16,20,.7)}
+.shift-pads{right:70px;bottom:96px;flex-direction:row}
+#riderTag{position:fixed;left:0;top:0;transform:translate(-50%,-100%);padding:1px 8px;border-radius:5px;background:linear-gradient(180deg,#0ea5e9,#1d4ed8);color:#fff;font:italic 900 10px system-ui,sans-serif;letter-spacing:.6px;pointer-events:none;z-index:4;display:none;white-space:nowrap}
+body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
