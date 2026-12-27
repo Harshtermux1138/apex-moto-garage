@@ -21,6 +21,7 @@
   <div id="vignette"></div>
   <div id="lines"></div>
   <canvas id="radar" width="94" height="94"></canvas>
+  <div id="gpsHud"></div>
   <div id="joyWrap" aria-label="Steering joystick">
     <div id="joyKnob"></div>
   </div>
@@ -45,6 +46,10 @@
         <button class="btn btn-ghost" id="steerBtn" type="button">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9m0 0-7 5m7-5 7 5"/></svg>
           <span id="steerLbl">BUTTONS</span>
+        </button>
+        <button class="btn btn-ghost" id="gpsBtn" type="button">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+          <span id="gpsLbl">GPS OFF</span>
         </button>
         <button class="btn btn-ghost" id="hudBtn" type="button">
           <svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -117,6 +122,7 @@
     import { createApexWorld } from "./world.js";
     import { createRaceSystem } from "./game/races.js";
     import { createStuntSystem } from "./game/stunts.js";
+    import { createPhoneGps } from "./game/phone-gps.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -240,6 +246,7 @@
 
     const raceHud = document.getElementById("raceHud");
     const comboHud = document.getElementById("comboHud");
+    const gpsHud = document.getElementById("gpsHud");
     const stuntSystem = createStuntSystem({
       onToast: showToast,
       onGrantCash: (amt) => { state.cash += amt; saveLocal(); }
@@ -249,6 +256,15 @@
       onToast: showToast,
       onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); saveLocal(); }
     });
+    const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
+
+    const gpsBtn = document.getElementById("gpsBtn");
+    const gpsLbl = document.getElementById("gpsLbl");
+    gpsBtn.onclick = () => {
+      initEngineAudio();
+      const active = phoneGps.cycleWaypoint();
+      gpsLbl.textContent = active ? active.label.split(" ")[0] : "GPS OFF";
+    };
 
     const colliders = [];
     const blockStep = 82;
@@ -613,7 +629,7 @@
     addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
     const radar = document.getElementById("radar"), rctx = radar.getContext("2d");
-    function drawRadar() {
+    function drawRadar(gpsState) {
       rctx.clearRect(0, 0, 94, 94);
       rctx.strokeStyle = "rgba(226,232,240,.45)"; rctx.lineWidth = 2;
       rctx.strokeRect(24, 24, 26, 26);
@@ -623,6 +639,20 @@
       const px = THREE.MathUtils.clamp(37 + bikeRoot.position.x * 0.13, 6, 88);
       const py = THREE.MathUtils.clamp(47 + bikeRoot.position.z * 0.13, 6, 88);
       rctx.fillStyle = "#4ade80"; rctx.beginPath(); rctx.arc(px, py, 3.5, 0, Math.PI * 2); rctx.fill();
+
+      if (gpsState?.active) {
+        rctx.save();
+        rctx.translate(47, 47);
+        rctx.rotate(-gpsState.angleDiff);
+        rctx.fillStyle = "#38bdf8";
+        rctx.beginPath();
+        rctx.moveTo(0, -38);
+        rctx.lineTo(-6, -26);
+        rctx.lineTo(6, -26);
+        rctx.closePath();
+        rctx.fill();
+        rctx.restore();
+      }
     }
 
     const linesEl = document.getElementById("lines");
@@ -706,6 +736,10 @@
         comboHud.textContent = stuntState.hudText;
         comboHud.classList.toggle("show", stuntState.active);
 
+        const gpsState = phoneGps.update(bikeRoot.position, yaw);
+        gpsHud.textContent = gpsState.hudText;
+        gpsHud.classList.toggle("show", gpsState.active);
+
         rimLight.position.set(bikeRoot.position.x - 50, 35, bikeRoot.position.z - 60);
 
         for (const car of traffic) {
@@ -785,7 +819,7 @@
         spdEl.textContent = kmh;
         gearEl.textContent = speed < -1 ? "R" : kmh < 3 ? "N" : Math.min(6, Math.max(1, Math.ceil(kmh / 36)));
         rpmEl.style.width = `${rpmPct}%`;
-        drawRadar();
+        drawRadar(gpsState);
       }
       renderer.render(scene, cam);
       requestAnimationFrame(tick);
