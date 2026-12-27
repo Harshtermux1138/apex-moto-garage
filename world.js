@@ -74,7 +74,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   let isRaining = false;
   let lastClockCheck = 0;
 
-  // Fallback / base world group (hidden automatically once map.glb loads)
   const fallbackGroup = new THREE.Group();
   scene.add(fallbackGroup);
 
@@ -145,7 +144,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
   }
 
-  // Streetlights
   const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 9, 6);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
   const bulbGeo = new THREE.SphereGeometry(0.38, 8, 8);
@@ -163,7 +161,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
   }
 
-  // Traffic cars
   const carGeo = new THREE.BoxGeometry(2.1, 1.45, 4.4);
   const colors = [0x334155, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
   for (let i = 0; i < 10; i++) {
@@ -198,11 +195,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
           }
         });
 
-        // Ground the GLB so its lowest point sits at y = 0
         const box = new THREE.Box3().setFromObject(root);
         if (!box.isEmpty()) {
           root.position.y -= box.min.y;
-          // Auto-scale only if the map is tiny (e.g., exported in cm/dm)
           const size = new THREE.Vector3();
           box.getSize(size);
           const maxSpan = Math.max(size.x, size.z);
@@ -221,13 +216,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
       },
       undefined,
       () => {
-        // Keep fallback city visible if map.glb fails to load or isn't public
         fallbackGroup.visible = true;
       }
     );
   }
 
-  // Rain particles
   const rainCount = 800;
   const rainPos = new Float32Array(rainCount * 3);
   for (let i = 0; i < rainCount; i++) {
