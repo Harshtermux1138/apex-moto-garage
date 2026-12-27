@@ -38,7 +38,7 @@
       <button class="play-btn" id="playBtn" type="button">Play</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage</button>
     </div>
-    <div class="lobby-ver">V1.32 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
+    <div class="lobby-ver">V1.33 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
   </div>
 
   <!-- Active HUD -->
@@ -178,11 +178,11 @@
       [0.76, 1.00, 0.72, 0.96]
     ];
 
-    // Bassy Exhaust Synth: Sub-pulse + Firing Saw + Bandpass Pipe Resonance + Noise Roar
+    // Bassy Exhaust Synth scaled to spec.baseHz per bike
     let audioCtx = null, oscSub = null, oscFire = null, oscHarm = null;
     let pipeFilter = null, subFilter = null, shaper = null, masterGain = null, noiseGain = null;
     let audioUnlocked = false, muted = false, appBackgrounded = false;
-    let shiftDipTimer = 0, shiftCooldown = 0, prevGear = 1, smoothedRpm = 0.14, prevRpm = 0.14;
+    let shiftDipTimer = 0, shiftCooldown = 0, prevGear = 1, smoothedRpm = 0.14;
 
     function makeExhaustCurve() {
       const n = 256, curve = new Float32Array(n);
@@ -208,7 +208,7 @@
 
       subFilter = audioCtx.createBiquadFilter();
       subFilter.type = "lowpass";
-      subFilter.frequency.value = 155;
+      subFilter.frequency.value = 160;
       subFilter.Q.value = 3.2;
 
       shaper = audioCtx.createWaveShaper();
@@ -217,14 +217,13 @@
 
       pipeFilter = audioCtx.createBiquadFilter();
       pipeFilter.type = "bandpass";
-      pipeFilter.frequency.value = 260;
+      pipeFilter.frequency.value = 280;
       pipeFilter.Q.value = 1.35;
 
       const subGain = audioCtx.createGain(); subGain.gain.value = 0.95;
       const fireGain = audioCtx.createGain(); fireGain.gain.value = 0.55;
       const harmGain = audioCtx.createGain(); harmGain.gain.value = 0.25;
 
-      // Filtered exhaust roar / crackle buffer
       const bufLen = audioCtx.sampleRate * 1.5;
       const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
       const data = noiseBuf.getChannelData(0);
@@ -235,7 +234,7 @@
 
       const noiseFilter = audioCtx.createBiquadFilter();
       noiseFilter.type = "lowpass";
-      noiseFilter.frequency.value = 720;
+      noiseFilter.frequency.value = 750;
 
       noiseGain = audioCtx.createGain();
       noiseGain.gain.value = 0.04;
@@ -272,6 +271,7 @@
       if (!appBackgrounded && !muted && audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     }
 
+    // Bike-differentiated sound synth scaled by spec.baseHz
     function updateEngineSynth(spec, speedAbs, rpmRatio, gearIdx, isRevving, nitro, decel, dt) {
       if (!audioUnlocked || muted || appBackgrounded || paused || !lobby.classList.contains("hidden") || !audioCtx) {
         stopEngineAudioHard();
@@ -282,21 +282,23 @@
       shiftDipTimer = Math.max(0, shiftDipTimer - dt);
       shiftCooldown = Math.max(0, shiftCooldown - dt);
 
+      const baseHz = spec.baseHz || 42;
       const gearRatio = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)][3];
       const shiftCut = shiftDipTimer > 0 ? 0.68 : 1.0;
       const limiterJitter = rpmRatio > 0.93 && isRevving ? Math.sin(performance.now() * 0.085) * 0.05 : 0;
 
-      const baseHz = spec.baseHz || 42;
-      const subHz = THREE.MathUtils.clamp((baseHz * 0.85 + rpmRatio * 42) * shiftCut, 26, 115);
-      const fireHz = THREE.MathUtils.clamp((baseHz + rpmRatio * 108) * (0.76 + gearRatio * 0.12) * shiftCut + limiterJitter * 90, 32, 260);
+      // Scale fundamental frequencies by bike baseHz so heavy bikes sound punchier
+      const subHz = THREE.MathUtils.clamp((baseHz * 0.85 + rpmRatio * 44) * shiftCut, baseHz * 0.7, baseHz * 2.8);
+      const fireHz = THREE.MathUtils.clamp((baseHz + rpmRatio * 115) * (0.76 + gearRatio * 0.12) * shiftCut + limiterJitter * 95, baseHz * 0.8, baseHz * 5.2);
       const t = audioCtx.currentTime;
 
       oscSub.frequency.setTargetAtTime(subHz, t, 0.025);
       oscFire.frequency.setTargetAtTime(fireHz, t, 0.025);
       oscHarm.frequency.setTargetAtTime(fireHz * (nitro ? 1.52 : 1.48), t, 0.025);
 
-      subFilter.frequency.setTargetAtTime(115 + rpmRatio * 140, t, 0.03);
-      pipeFilter.frequency.setTargetAtTime((isRevving ? 340 : 170) + rpmRatio * (nitro ? 1150 : 720) * shiftCut, t, 0.03);
+      // Bike-proportional filter cutoffs for throatier overrun
+      subFilter.frequency.setTargetAtTime(baseHz * 3.6 + rpmRatio * 140, t, 0.03);
+      pipeFilter.frequency.setTargetAtTime((isRevving ? baseHz * 8 : baseHz * 4) + rpmRatio * (nitro ? 1200 : 750) * shiftCut, t, 0.03);
 
       const popBoost = decel && speedAbs > 8 ? 0.12 : 0;
       noiseGain.gain.setTargetAtTime((isRevving ? 0.07 : 0.02) + rpmRatio * 0.08 + popBoost, t, 0.04);
@@ -305,7 +307,6 @@
         ? 0.09
         : (isRevving || speedAbs > 0.6 ? 0.24 + rpmRatio * 0.24 + (nitro ? 0.08 : 0) : 0.09);
       masterGain.gain.setTargetAtTime(dbTarget, t, 0.03);
-      prevRpm = rpmRatio;
     }
 
     function handleBackgroundState() {
@@ -549,9 +550,8 @@
     document.getElementById("lobbyOpenBtn").onclick = () => { lobby.classList.remove("hidden"); stopEngineAudioHard(); };
     document.getElementById("lobbyMuteBtn").onclick = (e) => { muted = !muted; e.currentTarget.textContent = muted ? "Muted" : "Audio On"; if (muted) stopEngineAudioHard(); else initEngineAudio(); };
 
-    // Multi-touch pointer tracking so GAS/NO2 never lock out steering/wheelie/brakes/gears
     const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false };
-    const activePointers = new Map(); // pointerId -> { id, key }
+    const activePointers = new Map();
     const controlEls = {};
 
     function syncInputFromPointers() {
@@ -807,11 +807,16 @@
       for (let i = 0; i <= 12; i++) {
         const a = Math.PI * 0.78 + (i / 12) * Math.PI * 1.44;
         const inner = i % 2 === 0 ? r - 11 : r - 7;
-        tctx.beginPath(); tctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner); tctx.lineTo(cx + Math.cos(a) * (r + 1), cy + Math.sin(a) * (r + 1));
-        tctx.strokeStyle = i >= 10 ? "#ef4444" : "rgba(226,232,240,.75)"; tctx.lineWidth = i % 2 === 0 ? 2 : 1.2; tctx.stroke();
+        tctx.beginPath();
+        tctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        tctx.lineTo(cx + Math.cos(a) * (r + 1), cy + Math.sin(a) * (r + 1));
+        tctx.strokeStyle = i >= 10 ? "#ef4444" : "rgba(226,232,240,.75)";
+        tctx.lineWidth = i % 2 === 0 ? 2 : 1.2;
+        tctx.stroke();
       }
       const ang = Math.PI * 0.78 + rpmRatio * Math.PI * 1.44;
-      tctx.beginPath(); tctx.moveTo(cx, cy); tctx.lineTo(cx + Math.cos(ang) * (r - 4), cy + Math.sin(ang) * (r - 4));
+      tctx.beginPath(); tctx.moveTo(cx, cy);
+      tctx.lineTo(cx + Math.cos(ang) * (r - 4), cy + Math.sin(ang) * (r - 4));
       tctx.strokeStyle = "#f97316"; tctx.lineWidth = 3; tctx.stroke();
       document.getElementById("spd").textContent = kmh;
       document.getElementById("gear").textContent = speed < -0.5 ? "R" : kmh < 3 ? "N" : gearIdx;
