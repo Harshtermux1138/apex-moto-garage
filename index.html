@@ -249,10 +249,15 @@
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
     localStorage.setItem("apex_pid", playerId);
     const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, dna: "apex", steerMode: "buttons", giftNextAt: 0 };
-    const state = { ...defState, ...JSON.parse(localStorage.getItem("apex_save") || "{}") };
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
+    const state = { ...defState, ...saved };
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
     const STEER_MODES = ["buttons", "joystick", "gyro"];
     const saveLocal = () => localStorage.setItem("apex_save", JSON.stringify(state));
+
+    setInterval(saveLocal, 5000);
+    addEventListener("pagehide", saveLocal);
 
     const syncTxt = document.getElementById("syncTxt");
     document.getElementById("syncBtn").onclick = async () => {
@@ -378,7 +383,7 @@
         const box = new THREE.Box3().setFromObject(gltf.scene), sz = new THREE.Vector3(); box.getSize(sz);
         gltf.scene.scale.multiplyScalar(2.3 / (Math.max(sz.x, sz.y, sz.z) || 1));
         box.setFromObject(gltf.scene); gltf.scene.position.y -= box.min.y;
-        bikeCache.set(id, gltf.scene); mount(gltf.scene, true);
+        bikeCache.set(id, gltf.scene); if (state.bike === id) mount(gltf.scene, true);
       });
     }
     equipBike(state.bike);
@@ -423,6 +428,8 @@
       if (e.code === "Space") input.wheelie = false;
     });
 
+    addEventListener("blur", () => { activePointers.clear(); syncInputFromPointers(); });
+
     let headlightsOn = true, manualGear = false, gearIdx = 1;
     const lightBtn = document.getElementById("lightBtn");
     lightBtn.onclick = () => { headlightsOn = !headlightsOn; beamMesh.visible = headlightsOn; lightBtn.classList.toggle("active", headlightsOn); showToast(headlightsOn ? "BEAM ON" : "BEAM OFF", "#fde047"); };
@@ -434,16 +441,33 @@
     const steerBtn = document.getElementById("steerBtn"), steerLbl = document.getElementById("steerLbl"), joyWrap = document.getElementById("joyWrap"), joyKnob = document.getElementById("joyKnob");
     let joySteer = 0, gyroSteer = 0, gyroEnabled = false, gyroNeutralBeta = null, joyId = null;
     function applySteerUI() { document.body.classList.remove("steer-buttons", "steer-joystick", "steer-gyro"); document.body.classList.add(`steer-${state.steerMode}`); steerLbl.textContent = state.steerMode.toUpperCase(); }
+    function enableGyro() {
+      if (gyroEnabled) return;
+      gyroEnabled = true;
+      window.addEventListener("deviceorientation", (e) => {
+        if (state.steerMode !== "gyro" || typeof e.beta !== "number") return;
+        if (gyroNeutralBeta === null) gyroNeutralBeta = e.beta;
+        const angle = screen.orientation?.angle ?? window.orientation ?? 90;
+        const flip = angle === 270 || angle === -90 ? -1 : 1;
+        gyroSteer = THREE.MathUtils.clamp(flip * (e.beta - gyroNeutralBeta) / 28, -1, 1);
+      }, { passive: true });
+    }
     steerBtn.onclick = async () => {
       initEngineAudio(); const next = STEER_MODES[(STEER_MODES.indexOf(state.steerMode) + 1) % STEER_MODES.length];
       if (next === "gyro" && typeof DeviceOrientationEvent?.requestPermission === "function") { try { if ((await DeviceOrientationEvent.requestPermission()) !== "granted") return; } catch { return; } }
-      if (next === "gyro" && !gyroEnabled) { gyroEnabled = true; window.addEventListener("deviceorientation", (e) => { if (state.steerMode !== "gyro" || typeof e.beta !== "number") return; if (gyroNeutralBeta === null) gyroNeutralBeta = e.beta; gyroSteer = THREE.MathUtils.clamp((e.beta - gyroNeutralBeta) / 28, -1, 1); }, { passive: true }); }
+      if (next === "gyro") { gyroNeutralBeta = null; enableGyro(); }
       state.steerMode = next; saveLocal(); applySteerUI();
     };
     joyWrap.addEventListener("pointerdown", (e) => { e.preventDefault(); joyId = e.pointerId; });
     window.addEventListener("pointermove", (e) => { if (e.pointerId !== joyId) return; const r = joyWrap.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy); if (d > 34) { dx = dx / d * 34; dy = dy / d * 34; } joyKnob.style.transform = `translate(${dx}px,${dy}px)`; joySteer = dx / 34; });
-    window.addEventListener("pointerup", (e) => { if (e.pointerId === joyId) { joyId = null; joySteer = 0; joyKnob.style.transform = "translate(0,0)"; } });
+    const releaseJoy = (e) => { if (e.pointerId === joyId) { joyId = null; joySteer = 0; joyKnob.style.transform = "translate(0,0)"; } };
+    window.addEventListener("pointerup", releaseJoy); window.addEventListener("pointercancel", releaseJoy);
     applySteerUI();
+    if (state.steerMode === "gyro") {
+      enableGyro();
+      // iOS only grants motion access from a tap
+      document.getElementById("playBtn").addEventListener("click", () => { DeviceOrientationEvent?.requestPermission?.().catch(() => {}); });
+    }
 
     const hideUiBtn = document.getElementById("hideUiBtn"), stealthDriveBtn = document.getElementById("stealthDriveBtn");
     let stealthDrive = true;
@@ -456,7 +480,8 @@
     document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04; showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8"); };
     document.getElementById("lookZone").addEventListener("pointerdown", (e) => { if (lookPid === null) { lookPid = e.pointerId; lastX = e.clientX; lastY = e.clientY; } });
     window.addEventListener("pointermove", (e) => { if (e.pointerId !== lookPid) return; lookYaw -= (e.clientX - lastX) * 0.008; lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.08, 0.85); lastX = e.clientX; lastY = e.clientY; });
-    window.addEventListener("pointerup", (e) => { if (e.pointerId === lookPid) lookPid = null; });
+    const releaseLook = (e) => { if (e.pointerId === lookPid) lookPid = null; };
+    window.addEventListener("pointerup", releaseLook); window.addEventListener("pointercancel", releaseLook);
 
     bikeRoot.position.set(SPAWNS[0].x, 0.08, SPAWNS[0].z);
     document.getElementById("tpBtn").onclick = () => {
@@ -495,7 +520,7 @@
       } else {
         const rem = stuntSystem.getRemainingBoost();
         tabBody.innerHTML = `<div class="code-row"><input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" /><button class="pill-btn" id="codeBtn" type="button">CLAIM</button></div><div class="item"><div><b>2X Cash Boost</b><small>${rem > 0 ? rem + "s remaining" : "Inactive"}</small></div></div><div id="codeMsg"></div>`;
-        document.getElementById("codeBtn").onclick = () => { const r = stuntSystem.redeemCode(document.getElementById("codeInput").value); document.getElementById("codeMsg").textContent = r.msg; renderTab(); };
+        document.getElementById("codeBtn").onclick = () => { const r = stuntSystem.redeemCode(document.getElementById("codeInput").value); renderTab(); document.getElementById("codeMsg").textContent = r.msg; };
       }
     }
     document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => openModal(t.dataset.tab)));
@@ -517,7 +542,7 @@
     }
 
     addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-    document.addEventListener("visibilitychange", () => { appBackgrounded = document.hidden; if (appBackgrounded) stopEngineAudioHard(); });
+    document.addEventListener("visibilitychange", () => { appBackgrounded = document.hidden; if (appBackgrounded) { saveLocal(); stopEngineAudioHard(); } });
 
     let last = performance.now(), bonusCD = 0, hitCD = 0;
     function tick(now) {

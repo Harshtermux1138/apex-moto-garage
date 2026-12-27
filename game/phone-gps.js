@@ -31,6 +31,7 @@ export function createPhoneGps(scene, { track, onToast }) {
     pointerEvents: "none",
     display: "block"
   });
+  mapCanvas.id = "minimap";
   document.body.appendChild(mapCanvas);
   const ctx = mapCanvas.getContext("2d");
 

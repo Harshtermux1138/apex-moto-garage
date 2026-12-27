@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v7";
+const CACHE = "apex-moto-v8";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,10 +8,7 @@ const ASSETS = [
   "./world.js",
   "./game/races.js",
   "./game/stunts.js",
-  "./game/phone-gps.js",
-  "./sounds/bikeS-1.wav",
-  "./sounds/bikeS-2.wav",
-  "./sounds/bikeS-3.wav"
+  "./game/phone-gps.js"
 ];
 
 self.addEventListener("install", (e) => {
@@ -30,9 +27,26 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
+function save(req, res) {
+  if (res.ok) {
+    const copy = res.clone();
+    caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+  }
+  return res;
+}
+
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
-  e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request).catch(() => cached))
-  );
+  const url = new URL(e.request.url);
+  if (url.origin === self.location.origin) {
+    // Network first so new deploys show up; cache is the offline fallback
+    e.respondWith(
+      fetch(e.request).then((res) => save(e.request, res)).catch(() => caches.match(e.request))
+    );
+  } else if (url.hostname === "cdn.jsdelivr.net") {
+    // Versioned files never change
+    e.respondWith(
+      caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => save(e.request, res)))
+    );
+  }
 });

@@ -110,7 +110,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   }
 
   const crossGeo = new THREE.PlaneGeometry(360, 22);
-  for (const cz of [40, -80, -200]) {
+  for (const cz of [40, -41, -200]) {
     const cross = new THREE.Mesh(crossGeo, roadMat);
     cross.rotation.x = -Math.PI / 2;
     cross.position.set(0, 0.015, cz);

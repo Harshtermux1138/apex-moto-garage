@@ -96,7 +96,7 @@ body.steer-gyro .arrow-row,#joyWrap{display:none}
 #raceHud{top:52px}#comboHud{top:80px;border-color:rgba(250,204,21,.65);color:#fef08a}#gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
 #raceHud.show,#comboHud.show,#gpsHud.show{display:block}
 
-body.hud-hidden .left-rail,body.hud-hidden .right-rail,body.hud-hidden .wallet-row,body.hud-hidden .light-btn,body.hud-hidden .tach-wrap,body.hud-hidden #raceHud,body.hud-hidden #comboHud,body.hud-hidden #gpsHud,body.hud-hidden #toast,body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),body.hud-hidden .top-group:last-child{display:none!important}
+body.hud-hidden .left-rail,body.hud-hidden .right-rail,body.hud-hidden .wallet-row,body.hud-hidden .light-btn,body.hud-hidden .tach-wrap,body.hud-hidden #raceHud,body.hud-hidden #comboHud,body.hud-hidden #gpsHud,body.hud-hidden #toast,body.hud-hidden #minimap,body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),body.hud-hidden .top-group:last-child{display:none!important}
 body.hud-hidden .top-bar{pointer-events:none!important}
 body.hud-hidden .top-group:first-child{pointer-events:auto!important}
 body.hud-hidden.stealth-drive .steer-stack,body.hud-hidden.stealth-drive .pedal-row,body.hud-hidden.stealth-drive .shift-pads{display:flex!important;opacity:.34!important;visibility:visible!important;pointer-events:auto!important}
