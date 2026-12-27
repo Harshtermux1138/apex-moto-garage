@@ -192,7 +192,6 @@
     const bikeHolder = new THREE.Group();
     bikeRoot.add(bikeHolder);
 
-    // Fallback-only cockpit bar (hidden when .glb model is loaded)
     const cockpitGroup = new THREE.Group();
     const barMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 });
     const gripMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.9 });
@@ -223,19 +222,47 @@
     bikeRoot.add(flame);
     scene.add(bikeRoot);
 
-    let wheels = [];
+    let wheelEntries = [];
     let hasGlbModel = false;
 
+    function detectSpinAxis(obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const s = new THREE.Vector3();
+      box.getSize(s);
+      if (s.x <= s.y && s.x <= s.z) return "x";
+      if (s.z <= s.x && s.z <= s.y) return "z";
+      return "x";
+    }
+
     function collectWheels(obj) {
-      const found = [];
+      const named = [];
+      const candidates = [];
+      const rootBox = new THREE.Box3().setFromObject(obj);
+      const rootSize = new THREE.Vector3();
+      rootBox.getSize(rootSize);
+
       obj.traverse((ch) => {
+        if (!ch.isMesh) return;
         let p = ch, path = "";
         while (p) { path += " " + (p.name || "").toLowerCase(); p = p.parent; }
-        if (ch.isMesh && (path.includes("wheel") || path.includes("tire") || path.includes("tyre") || path.includes("rim"))) {
-          found.push(ch);
+        if (/\b(wheel|tire|tyre|rim|front_wheel|rear_wheel)\b/.test(path)) {
+          named.push({ obj: ch, axis: detectSpinAxis(ch) });
+          return;
+        }
+        const b = new THREE.Box3().setFromObject(ch);
+        const sz = new THREE.Vector3();
+        b.getSize(sz);
+        const dims = [sz.x, sz.y, sz.z].sort((a, c) => a - c);
+        const isDisc = dims[0] > 0.03 && dims[2] > 0.35 && dims[2] < 1.1 && dims[0] < dims[2] * 0.65;
+        const isLow = b.min.y < rootBox.min.y + rootSize.y * 0.55;
+        if (isDisc && isLow) {
+          candidates.push({ obj: ch, axis: detectSpinAxis(ch), centerZ: (b.min.z + b.max.z) * 0.5 });
         }
       });
-      return found;
+
+      if (named.length) return named;
+      candidates.sort((a, b) => a.centerZ - b.centerZ);
+      return candidates.length >= 2 ? [candidates[0], candidates[candidates.length - 1]] : candidates;
     }
 
     function buildFallbackBike(colorHex) {
@@ -275,7 +302,7 @@
         c.rotation.y = spec.yawFix || 0;
         applyTint(c, state.color);
         bikeHolder.add(c);
-        wheels = collectWheels(c);
+        wheelEntries = collectWheels(c);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
       mount(buildFallbackBike(state.color), false);
@@ -449,7 +476,10 @@
         yaw += steer * turnRate * dt * (speed >= -0.5 ? 1 : -1);
 
         const spin = -(speed * dt) / 0.36;
-        for (let i = 0; i < wheels.length; i++) wheels[i].rotation.x += spin;
+        for (let i = 0; i < wheelEntries.length; i++) {
+          const w = wheelEntries[i];
+          w.obj.rotation[w.axis] += spin;
+        }
         cockpitGroup.rotation.y = steer * 0.2;
 
         bikeRoot.rotation.y = yaw;
