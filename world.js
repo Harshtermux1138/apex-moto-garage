@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-const DEFAULT_LAT = 23.0225; // Ahmedabad fallback
+const DEFAULT_LAT = 23.0225;
 const DEFAULT_LON = 72.5714;
 
 function makeRoadTexture() {
@@ -8,34 +8,63 @@ function makeRoadTexture() {
   c.width = 512;
   c.height = 512;
   const g = c.getContext("2d");
-  g.fillStyle = "#171c24";
+  g.fillStyle = "#14181f";
   g.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 9000; i++) {
-    const v = 20 + ((i * 37) % 22);
+  for (let i = 0; i < 12000; i++) {
+    const v = 18 + ((i * 37) % 24);
     g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
     g.fillRect((i * 73) % 512, (i * 139) % 512, 2, 2);
   }
-  g.fillStyle = "rgba(226,232,240,0.45)";
-  g.fillRect(16, 0, 6, 512);
-  g.fillRect(490, 0, 6, 512);
-  g.fillStyle = "rgba(250,204,21,0.75)";
-  g.fillRect(252, 0, 8, 512);
-  return new THREE.CanvasTexture(c);
+  // Edge lines + dashed center lane
+  g.fillStyle = "rgba(226,232,240,0.55)";
+  g.fillRect(18, 0, 6, 512);
+  g.fillRect(488, 0, 6, 512);
+  g.fillStyle = "rgba(250,204,21,0.85)";
+  for (let y = 0; y < 512; y += 64) {
+    g.fillRect(252, y + 8, 8, 36);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 36);
+  return tex;
+}
+
+function makeBuildingTexture(litRatio = 0.45) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#121824";
+  g.fillRect(0, 0, 256, 512);
+
+  for (let y = 14; y < 498; y += 22) {
+    for (let x = 14; x < 242; x += 26) {
+      const r = Math.random();
+      if (r < litRatio) {
+        g.fillStyle = r < litRatio * 0.65 ? "#fde68a" : "#bae6fd";
+      } else {
+        g.fillStyle = "#1e293b";
+      }
+      g.fillRect(x, y, 16, 12);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
 }
 
 function getSkyPaletteByHour(hour) {
-  // Smooth presets for Dawn / Day / Sunset / Night
   if (hour >= 6 && hour < 8.5) {
-    return { sky: 0xf59e0b, fog: 0xd97706, sun: 0xffe4b5, sunInt: 1.7, hemi: 1.1, isNight: false };
+    return { sky: 0xf59e0b, fog: 0xd97706, sun: 0xffe4b5, sunInt: 1.5, isNight: false };
   }
   if (hour >= 8.5 && hour < 17) {
-    return { sky: 0x7db3e6, fog: 0xb6d0e8, sun: 0xfff8e7, sunInt: 2.35, hemi: 1.35, isNight: false };
+    return { sky: 0x7db3e6, fog: 0xb6d0e8, sun: 0xfff8e7, sunInt: 2.0, isNight: false };
   }
   if (hour >= 17 && hour < 19.5) {
-    return { sky: 0x3b2f5c, fog: 0x7c3aed, sun: 0xffa07a, sunInt: 1.5, hemi: 0.9, isNight: false };
+    return { sky: 0x1e1b3a, fog: 0x2e254f, sun: 0xffb38a, sunInt: 1.15, isNight: true };
   }
-  return { sky: 0x070d1a, fog: 0x0d172a, sun: 0x93c5fd, sunInt: 0.65, hemi: 0.45, isNight: true };
+  return { sky: 0x060b16, fog: 0x0b1324, sun: 0x93c5fd, sunInt: 0.6, isNight: true };
 }
 
 export function createApexWorld(scene, dirLight) {
@@ -45,40 +74,71 @@ export function createApexWorld(scene, dirLight) {
   let isRaining = false;
   let lastClockCheck = 0;
 
-  // Base city ground
-  const cityFloorMat = new THREE.MeshStandardMaterial({ color: 0x101620, roughness: 0.92, metalness: 0.08 });
-  const cityFloor = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), cityFloorMat);
+  // Darker matte ground so it never turns into a bright white slab
+  const cityFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1600, 1600),
+    new THREE.MeshStandardMaterial({ color: 0x0d121a, roughness: 0.96, metalness: 0.04 })
+  );
   cityFloor.rotation.x = -Math.PI / 2;
   cityFloor.receiveShadow = true;
   scene.add(cityFloor);
 
-  // Highway strip
-  const roadTex = makeRoadTexture();
-  roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
-  roadTex.repeat.set(1, 28);
-  const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.72, metalness: 0.14 });
-  const highway = new THREE.Mesh(new THREE.PlaneGeometry(30, 620), roadMat);
+  // Main avenue running directly under the spawn (z: 180 to -700)
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: makeRoadTexture(),
+    roughness: 0.72,
+    metalness: 0.14
+  });
+  const highway = new THREE.Mesh(new THREE.PlaneGeometry(30, 880), roadMat);
   highway.rotation.x = -Math.PI / 2;
-  highway.position.set(0, 0.02, -390);
+  highway.position.set(0, 0.02, -260);
   highway.receiveShadow = true;
   scene.add(highway);
 
+  // Sidewalks flanking the avenue
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9, metalness: 0.05 });
+  for (const side of [-18.5, 18.5]) {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(7, 0.28, 880), curbMat);
+    sw.position.set(side, 0.14, -260);
+    sw.receiveShadow = true;
+    scene.add(sw);
+  }
+
+  // Cross-streets for downtown grid feel
+  const crossGeo = new THREE.PlaneGeometry(360, 22);
+  for (const cz of [40, -80, -200]) {
+    const cross = new THREE.Mesh(crossGeo, roadMat);
+    cross.rotation.x = -Math.PI / 2;
+    cross.position.set(0, 0.015, cz);
+    cross.receiveShadow = true;
+    scene.add(cross);
+  }
+
   // Circuit ring
-  const ringMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.7, metalness: 0.18, side: THREE.DoubleSide });
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: 0x1e2530,
+    roughness: 0.7,
+    metalness: 0.18,
+    side: THREE.DoubleSide
+  });
   const ring = new THREE.Mesh(new THREE.RingGeometry(track.r - 13, track.r + 13, 72), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(track.cx, 0.03, track.cz);
   ring.receiveShadow = true;
   scene.add(ring);
 
-  // Buildings
+  // Textured buildings with lit windows
+  const bldgTexA = makeBuildingTexture(0.5);
+  const bldgTexB = makeBuildingTexture(0.32);
+  const matA = new THREE.MeshStandardMaterial({ map: bldgTexA, roughness: 0.55, metalness: 0.25 });
+  const matB = new THREE.MeshStandardMaterial({ map: bldgTexB, roughness: 0.6, metalness: 0.2 });
   const bldgGeo = new THREE.BoxGeometry(24, 1, 24);
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
+
   for (let gx = -2; gx <= 2; gx++) {
     for (let gz = -2; gz <= 2; gz++) {
       if (gx === 0 && gz === 0) continue;
-      const h = 18 + ((Math.abs(gx * 17 + gz * 31) % 6) * 9);
-      const b = new THREE.Mesh(bldgGeo, glassMat);
+      const h = 22 + ((Math.abs(gx * 17 + gz * 31) % 6) * 11);
+      const b = new THREE.Mesh(bldgGeo, (gx + gz) % 2 === 0 ? matA : matB);
       b.scale.set(1, h, 1);
       b.position.set(gx * 82, h / 2, gz * 82);
       b.castShadow = true;
@@ -87,13 +147,13 @@ export function createApexWorld(scene, dirLight) {
     }
   }
 
-  // Highway Streetlights (auto-glow at night)
+  // Streetlights along both sides of the spawn & highway
   const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 9, 6);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
-  const bulbGeo = new THREE.SphereGeometry(0.35, 8, 8);
+  const bulbGeo = new THREE.SphereGeometry(0.38, 8, 8);
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-  for (let z = -220; z >= -640; z -= 60) {
+  for (let z = 140; z >= -640; z -= 55) {
     for (const side of [-16, 16]) {
       const pole = new THREE.Mesh(poleGeo, poleMat);
       pole.position.set(side, 4.5, z);
@@ -111,17 +171,16 @@ export function createApexWorld(scene, dirLight) {
   for (let i = 0; i < 10; i++) {
     const car = new THREE.Mesh(
       carGeo,
-      new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.3, metalness: 0.7 })
+      new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.35, metalness: 0.6 })
     );
-    const lane = i % 2 === 0 ? -6.5 : 6.5;
-    car.position.set(lane, 0.75, -230 - i * 44);
+    car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
     car.castShadow = true;
     car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
     scene.add(car);
     traffic.push(car);
   }
 
-  // Live Rain Particle System
+  // Rain particles
   const rainCount = 800;
   const rainPos = new Float32Array(rainCount * 3);
   for (let i = 0; i < rainCount; i++) {
@@ -158,8 +217,7 @@ export function createApexWorld(scene, dirLight) {
 
   async function fetchLiveWeather(lat, lon) {
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,rain,weather_code`;
-      const res = await fetch(url);
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,rain,weather_code`);
       if (!res.ok) return;
       const data = await res.json();
       const code = data?.current?.weather_code ?? 0;
@@ -167,9 +225,7 @@ export function createApexWorld(scene, dirLight) {
       isRaining = rain > 0 || (code >= 51 && code <= 67) || (code >= 80 && code <= 99);
       rainPoints.visible = isRaining;
       applyTimeOfDay();
-    } catch {
-      // Fail silently if offline
-    }
+    } catch {}
   }
 
   applyTimeOfDay();
