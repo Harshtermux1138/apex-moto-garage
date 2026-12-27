@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <meta name="theme-color" content="#0b1320" />
+  <meta name="theme-color" content="#090d16" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
   <title>Moto Empire — Apex Edition</title>
@@ -27,14 +27,14 @@
   <div id="comboHud"></div>
   <div id="gpsHud"></div>
 
-  <!-- Lobby Overlay matching Moto Empire start screen -->
+  <!-- Lobby Overlay -->
   <div id="lobby">
     <div class="lobby-top">
-      <div class="event-pill">WINTER HIGHWAY EVENT</div>
-      <button class="pill-btn" id="lobbyMuteBtn" type="button">SOUND ON</button>
+      <div class="event-pill">Winter Highway Event</div>
+      <button class="pill-btn" id="lobbyMuteBtn" type="button">Sound On</button>
     </div>
     <div class="lobby-center">
-      <div class="logo-title">MOTO EMPIRE</div>
+      <div class="logo-title">Moto Empire</div>
       <button class="play-btn" id="playBtn" type="button">Play</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Shop</button>
     </div>
@@ -88,8 +88,8 @@
     <!-- Left Steering + Wheelie -->
     <div class="steer-stack hideable">
       <button class="wheelie-btn" id="wheelie" type="button" title="Wheelie">
-        <svg width="28" height="22" viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="2.2">
-          <circle cx="7" cy="17" r="3.5"/><circle cx="22" cy="13" r="3.5"/><path d="M7 17L14 7l8 6"/>
+        <svg width="28" height="22" viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="2.1">
+          <circle cx="7" cy="17" r="3.2"/><circle cx="22" cy="13" r="3.2"/><path d="M7 17L14 7l8 6"/>
         </svg>
       </button>
       <div class="arrow-row">
@@ -130,18 +130,18 @@
     </div>
   </div>
 
-  <!-- Garage / Shop / Quests Modal -->
+  <!-- Garage / Shop / Codes Modal -->
   <div id="modal">
     <div class="card">
       <h2>
-        <span id="modalTitle">MOTO GARAGE</span>
-        <button class="pill-btn" id="gClose" type="button">RESUME</button>
+        <span id="modalTitle">Moto Garage</span>
+        <button class="pill-btn" id="gClose" type="button">Resume</button>
       </h2>
       <div class="tabs">
-        <div class="tab active" data-tab="tune">TUNE</div>
-        <div class="tab" data-tab="bikes">BIKES</div>
-        <div class="tab" data-tab="paint">PAINT</div>
-        <div class="tab" data-tab="codes">CODES</div>
+        <div class="tab active" data-tab="tune">Tune</div>
+        <div class="tab" data-tab="bikes">Bikes</div>
+        <div class="tab" data-tab="paint">Paint</div>
+        <div class="tab" data-tab="codes">Codes</div>
       </div>
       <div id="tabBody"></div>
     </div>
@@ -179,15 +179,9 @@
       }
       if (audioUnlocked && !muted) engineAudio.play().catch(() => {});
     }
-    function initEngineAudio() {
-      audioUnlocked = true;
-      setBikeSound(BIKES[state.bike] || BIKES[0]);
-    }
+    function initEngineAudio() { audioUnlocked = true; setBikeSound(BIKES[state.bike] || BIKES[0]); }
     function updateEngineAudio(spec, speedAbs, rpmRatio, isRevving) {
-      if (!audioUnlocked || muted || paused || !lobby.classList.contains("hidden")) {
-        engineAudio.volume = 0;
-        return;
-      }
+      if (!audioUnlocked || muted || paused || !lobby.classList.contains("hidden")) { engineAudio.volume = 0; return; }
       if (currentSoundSrc !== spec.soundFile) setBikeSound(spec);
       if (engineAudio.paused) engineAudio.play().catch(() => {});
       const targetRate = 0.72 + rpmRatio * 0.95 + (speedAbs / 52) * 0.35 + (isRevving ? 0.25 : 0);
@@ -224,21 +218,21 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9ec5e8);
+    scene.background = new THREE.Color(0x8bb6dc);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.65;
-    scene.fog = new THREE.FogExp2(0xc8d9ea, 0.0011);
+    scene.environmentIntensity = 0.72;
+    scene.fog = new THREE.FogExp2(0xbfd4e8, 0.00105);
 
     const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 1400);
     cam.up.set(0, 1, 0);
-    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.25));
-    const dirLight = new THREE.DirectionalLight(0xfff7ed, 2.2);
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.25));
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 2.35);
     dirLight.position.set(90, 150, 70);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
@@ -252,8 +246,7 @@
     const { traffic, track } = world;
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
-    // Winter / Highway particle snow
-    const snowCount = 700;
+    const snowCount = 550;
     const snowPos = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
       snowPos[i * 3] = (Math.random() - 0.5) * 140;
@@ -262,7 +255,7 @@
     }
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
-    const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, transparent: true, opacity: 0.72 }));
+    const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.36, transparent: true, opacity: 0.55 }));
     scene.add(snowPoints);
 
     const toastEl = document.getElementById("toast");
@@ -275,16 +268,8 @@
     const raceHud = document.getElementById("raceHud");
     const comboHud = document.getElementById("comboHud");
     const gpsHud = document.getElementById("gpsHud");
-
-    const stuntSystem = createStuntSystem({
-      onToast: showToast,
-      onGrantCash: (amt) => { state.cash += amt; state.xp += amt * 0.25; saveLocal(); }
-    });
-    const raceSystem = createRaceSystem(scene, {
-      track,
-      onToast: showToast,
-      onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); state.xp += 120; saveLocal(); }
-    });
+    const stuntSystem = createStuntSystem({ onToast: showToast, onGrantCash: (amt) => { state.cash += amt; state.xp += amt * 0.25; saveLocal(); } });
+    const raceSystem = createRaceSystem(scene, { track, onToast: showToast, onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); state.xp += 120; saveLocal(); } });
     const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
 
     const colliders = [];
@@ -300,27 +285,36 @@
       colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 });
     }
 
-    // Bike + Rider silhouette
+    // Bike + Sculpted Racing Rider
     const bikeRoot = new THREE.Group();
     const bikePitchGroup = new THREE.Group();
     const bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
 
     const riderGroup = new THREE.Group();
-    const suitMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
-    const visorMat = new THREE.MeshStandardMaterial({ color: 0x090d14, metalness: 0.85, roughness: 0.15 });
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 4, 8), suitMat);
-    torso.position.set(0, 1.18, 0.12); torso.rotation.x = 0.65;
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), suitMat);
-    helmet.position.set(0, 1.52, -0.14);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.14), visorMat);
-    visor.position.set(0, 1.52, -0.27);
-    riderGroup.add(torso, helmet, visor);
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.36, metalness: 0.15 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 });
+    const visorMat = new THREE.MeshStandardMaterial({ color: 0x05080f, metalness: 0.95, roughness: 0.08 });
+
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.28), suitMat);
+    chest.position.set(0, 1.24, 0.04); chest.rotation.x = 0.55; chest.castShadow = true;
+    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.24), suitMat);
+    shoulders.position.set(0, 1.36, -0.04); shoulders.rotation.x = 0.35; shoulders.castShadow = true;
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.46, 10), trimMat);
+    armL.position.set(-0.29, 1.18, -0.22); armL.rotation.set(1.05, 0, -0.25);
+    const armR = armL.clone(); armR.position.x = 0.29; armR.rotation.z = 0.25;
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.065, 0.48, 10), trimMat);
+    legL.position.set(-0.21, 0.84, 0.16); legL.rotation.set(-0.55, 0, -0.18);
+    const legR = legL.clone(); legR.position.x = 0.21; legR.rotation.z = 0.18;
+    const helmetShell = new THREE.Mesh(new THREE.SphereGeometry(0.185, 18, 18), suitMat);
+    helmetShell.scale.set(0.95, 1.0, 1.14); helmetShell.position.set(0, 1.51, -0.15); helmetShell.castShadow = true;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.11), visorMat);
+    visor.position.set(0, 1.51, -0.31);
+    riderGroup.add(chest, shoulders, armL, armR, legL, legR, helmetShell, visor);
     bikePitchGroup.add(riderGroup);
 
-    // Headlight cone
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
-    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 16, 16, 1, true), beamMat);
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.5, 16, 16, 1, true), beamMat);
     beamMesh.rotation.x = Math.PI / 2; beamMesh.position.set(0, 0.82, -8.5);
     bikePitchGroup.add(beamMesh);
 
@@ -405,14 +399,10 @@
     }
     equipBike(state.bike);
 
-    // Lobby & UI controls
     const lobby = document.getElementById("lobby");
     document.getElementById("playBtn").onclick = () => { initEngineAudio(); lobby.classList.add("hidden"); };
     document.getElementById("lobbyOpenBtn").onclick = () => lobby.classList.remove("hidden");
-    document.getElementById("lobbyMuteBtn").onclick = (e) => {
-      muted = !muted;
-      e.currentTarget.textContent = muted ? "MUTED" : "SOUND ON";
-    };
+    document.getElementById("lobbyMuteBtn").onclick = (e) => { muted = !muted; e.currentTarget.textContent = muted ? "Muted" : "Sound On"; };
 
     const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false };
     const hold = (id, k) => {
@@ -425,20 +415,10 @@
     hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right"); hold("nitro", "nitro"); hold("wheelie", "wheelie");
 
     let headlightsOn = true, manualGear = false, gearIdx = 1;
-    document.getElementById("lightBtn").onclick = () => {
-      headlightsOn = !headlightsOn;
-      beamMesh.visible = headlightsOn;
-      showToast(headlightsOn ? "HEADLIGHT ON" : "HEADLIGHT OFF", "#fde047");
-    };
-    document.getElementById("gearModeBtn").onclick = (e) => {
-      manualGear = !manualGear;
-      e.currentTarget.classList.toggle("active", manualGear);
-      document.getElementById("gearModeLbl").textContent = manualGear ? "MAN" : "AUTO";
-      showToast(manualGear ? "MANUAL GEAR" : "AUTO GEAR", "#38bdf8");
-    };
+    document.getElementById("lightBtn").onclick = () => { headlightsOn = !headlightsOn; beamMesh.visible = headlightsOn; showToast(headlightsOn ? "HEADLIGHT ON" : "HEADLIGHT OFF", "#fde047"); };
+    document.getElementById("gearModeBtn").onclick = (e) => { manualGear = !manualGear; e.currentTarget.classList.toggle("active", manualGear); document.getElementById("gearModeLbl").textContent = manualGear ? "MAN" : "AUTO"; };
 
-    const steerBtn = document.getElementById("steerBtn");
-    const steerLbl = document.getElementById("steerLbl");
+    const steerBtn = document.getElementById("steerBtn"), steerLbl = document.getElementById("steerLbl");
     const joyWrap = document.getElementById("joyWrap"), joyKnob = document.getElementById("joyKnob");
     let joySteer = 0, gyroSteer = 0, gyroEnabled = false, gyroNeutralBeta = null;
     function applySteerModeUI() {
@@ -484,10 +464,7 @@
     };
 
     let camMode = "chase", lookYaw = 0, lookPitch = 0.22, dragging = false, lastX = 0, lastY = 0;
-    document.getElementById("camBtn").onclick = () => {
-      camMode = camMode === "chase" ? "helmet" : "chase";
-      showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8");
-    };
+    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8"); };
     const lookZone = document.getElementById("lookZone");
     lookZone.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
     lookZone.addEventListener("pointermove", (e) => {
@@ -519,7 +496,6 @@
       gpsLbl.textContent = wp ? wp.label.split(" ")[0] : "GPS";
     };
 
-    // Gift Claim
     const giftTimerEl = document.getElementById("giftTimer"), giftBadgeEl = document.getElementById("giftBadge");
     document.getElementById("giftBtn").onclick = () => {
       const now = Date.now();
@@ -528,7 +504,6 @@
       saveLocal(); showToast("DAILY GIFT +$2,500", "#4ade80");
     };
 
-    // Modal
     const modal = document.getElementById("modal"), tabBody = document.getElementById("tabBody");
     let activeTab = "tune", paused = false;
     function openModal(tab = "tune") {
@@ -583,19 +558,26 @@
     document.getElementById("questsBtn").onclick = () => showToast("QUEST: FINISH 1 RACE OR 5X COMBO", "#38bdf8");
     document.getElementById("menuBtn").onclick = () => openModal("tune");
 
-    // Analog Tachometer Canvas
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
     function drawTach(rpmRatio, kmh) {
       tctx.clearRect(0, 0, 154, 118);
       const cx = 77, cy = 70, r = 52;
       tctx.beginPath(); tctx.arc(cx, cy, r, Math.PI * 0.78, Math.PI * 2.22);
-      tctx.strokeStyle = "rgba(15,23,42,.82)"; tctx.lineWidth = 14; tctx.stroke();
-      tctx.beginPath(); tctx.arc(cx, cy, r, Math.PI * 1.92, Math.PI * 2.22);
-      tctx.strokeStyle = "#ef4444"; tctx.lineWidth = 5; tctx.stroke();
+      tctx.strokeStyle = "rgba(15,23,42,.92)"; tctx.lineWidth = 14; tctx.stroke();
+      for (let i = 0; i <= 12; i++) {
+        const a = Math.PI * 0.78 + (i / 12) * Math.PI * 1.44;
+        const inner = i % 2 === 0 ? r - 11 : r - 7;
+        tctx.beginPath();
+        tctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        tctx.lineTo(cx + Math.cos(a) * (r + 1), cy + Math.sin(a) * (r + 1));
+        tctx.strokeStyle = i >= 10 ? "#ef4444" : "rgba(226,232,240,.75)";
+        tctx.lineWidth = i % 2 === 0 ? 2 : 1.2;
+        tctx.stroke();
+      }
       const ang = Math.PI * 0.78 + rpmRatio * Math.PI * 1.44;
       tctx.beginPath(); tctx.moveTo(cx, cy);
-      tctx.lineTo(cx + Math.cos(ang) * (r - 6), cy + Math.sin(ang) * (r - 6));
-      tctx.strokeStyle = "#ef4444"; tctx.lineWidth = 3; tctx.stroke();
+      tctx.lineTo(cx + Math.cos(ang) * (r - 4), cy + Math.sin(ang) * (r - 4));
+      tctx.strokeStyle = "#f97316"; tctx.lineWidth = 3; tctx.stroke();
       document.getElementById("spd").textContent = kmh;
       document.getElementById("gear").textContent = speed < -0.5 ? "R" : kmh < 3 ? "N" : gearIdx;
     }
@@ -639,6 +621,8 @@
 
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
+        riderGroup.rotation.x = THREE.MathUtils.lerp(riderGroup.rotation.x, Math.min(0.32, Math.abs(speed) / 90) - pitch * 0.35, 1 - Math.exp(-8 * dt));
+
         const spin = (speed * dt) / 0.36;
         for (const wp of wheelParts) wp.obj.rotation.x += spin * wp.dir;
 
@@ -686,7 +670,7 @@
           cam.position.set(bikeRoot.position.x + Math.sin(a) * 6.5, bikeRoot.position.y + 2.2, bikeRoot.position.z + Math.cos(a) * 6.5);
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.1, bikeRoot.position.z);
         } else if (camMode === "helmet") {
-          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(yaw) * 0.12, bikeRoot.position.y + 1.56 + pitch * 0.3, bikeRoot.position.z + Math.cos(yaw) * 0.12), 1 - Math.exp(-20 * dt));
+          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(yaw) * 0.12, bikeRoot.position.y + 1.58 + pitch * 0.3, bikeRoot.position.z + Math.cos(yaw) * 0.12), 1 - Math.exp(-20 * dt));
           cam.lookAt(cam.position.x - Math.sin(totalYaw) * 24, cam.position.y + Math.sin(lookPitch) * 24, cam.position.z - Math.cos(totalYaw) * 24);
         } else {
           cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * 4.1 * Math.cos(lookPitch), bikeRoot.position.y + 1.25 + Math.sin(lookPitch) * 4.1, bikeRoot.position.z + Math.cos(totalYaw) * 4.1 * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
