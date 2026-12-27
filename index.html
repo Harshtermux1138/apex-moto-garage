@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>Apex Moto Garage</title>
+  <style>
+    *{box-sizing:border-box;touch-action:none;user-select:none}
+    html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0f17;color:#f8fafc;font-family:system-ui,sans-serif}
+    #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px}
+    .bar{display:flex;gap:12px;align-items:center;background:rgba(15,23,42,.78);padding:8px 12px;border-radius:10px;width:fit-content;pointer-events:auto}
+    .row{display:flex;justify-content:space-between;align-items:flex-end}
+    .grp{display:flex;gap:8px;pointer-events:auto}
+    button{background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:10px;padding:12px 16px;font-weight:700}
+    #garage{pointer-events:auto;align-self:center;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:18px;display:none;flex-direction:column;gap:10px}
+    #garage.open{display:flex}
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div class="bar">
+      <span>$<b id="cash">1000</b></span>
+      <span><b id="spd">0</b> km/h</span>
+      <button id="gOpen" type="button">Garage</button>
+    </div>
+    <div id="garage">
+      <strong>Tuning Garage</strong>
+      <button id="upEng" type="button">Engine +1 ($500)</button>
+      <button id="upDmp" type="button">Damper +1 ($400)</button>
+      <button id="gClose" type="button">Resume</button>
+    </div>
+    <div class="row">
+      <div class="grp">
+        <button id="left" type="button">◀</button>
+        <button id="right" type="button">▶</button>
+      </div>
+      <div class="grp">
+        <button id="brake" type="button">BRAKE</button>
+        <button id="gas" type="button">GAS</button>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from "three";
+    const state = JSON.parse(localStorage.getItem("apex_save") || '{"cash":1000,"eng":1,"dmp":1}');
+    const save = () => localStorage.setItem("apex_save", JSON.stringify(state));
+
+    const canvas = document.getElementById("c");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setSize(innerWidth, innerHeight);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f17);
+    scene.fog = new THREE.FogExp2(0x0b0f17, 0.008);
+    const cam = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 400);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.2));
+    const road = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 600), new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
+    road.position.set(0, -0.1, -200);
+    scene.add(road);
+
+    const bike = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 2.0), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6, roughness: 0.25 }));
+    bike.position.y = 0.75;
+    scene.add(bike);
+
+    const input = { gas: false, brake: false, left: false, right: false };
+    const hold = (id, k) => {
+      const el = document.getElementById(id);
+      el.addEventListener("pointerdown", () => (input[k] = true));
+      ["pointerup", "pointerleave", "pointercancel"].forEach(e => el.addEventListener(e, () => (input[k] = false)));
+    };
+    hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right");
+
+    let paused = false, speed = 0, laneX = 0, phase = 0, last = performance.now();
+    const garage = document.getElementById("garage");
+    document.getElementById("gOpen").onclick = () => { paused = true; garage.classList.add("open"); };
+    document.getElementById("gClose").onclick = () => { garage.classList.remove("open"); paused = false; save(); };
+    document.getElementById("upEng").onclick = () => { if (state.cash >= 500) { state.cash -= 500; state.eng++; save(); } };
+    document.getElementById("upDmp").onclick = () => { if (state.cash >= 400) { state.cash -= 400; state.dmp++; save(); } };
+
+    addEventListener("resize", () => {
+      cam.aspect = innerWidth / innerHeight;
+      cam.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    const cashEl = document.getElementById("cash"), spdEl = document.getElementById("spd");
+    function tick(now) {
+      const dt = Math.min((now - last) / 1000, 0.05); last = now;
+      if (!paused) {
+        const maxSpd = 52 + (state.eng - 1) * 7;
+        if (input.gas) speed += 22 * (1 + (state.eng - 1) * 0.14) * dt;
+        else if (input.brake) speed -= 38 * dt;
+        else speed -= 8 * dt;
+        speed = THREE.MathUtils.clamp(speed, 0, maxSpd);
+
+        const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        laneX = THREE.MathUtils.clamp(laneX + dir * 10 * dt, -6.5, 6.5);
+        const damp = Math.max(0.15, 1 - (state.dmp - 1) * 0.18);
+        const wob = speed > 38 ? ((speed - 38) / 30) * 0.14 * damp : 0;
+        phase += dt * 26;
+
+        bike.position.x = laneX;
+        bike.rotation.z = -dir * 0.32;
+        bike.rotation.y = Math.sin(phase) * wob;
+        state.cash += speed * dt * 1.4;
+
+        cam.position.lerp(new THREE.Vector3(laneX * 0.75, 3.2, 7.5), 1 - Math.exp(-8 * dt));
+        cam.lookAt(laneX * 0.85, 1.1, -18);
+        cashEl.textContent = Math.floor(state.cash);
+        spdEl.textContent = Math.round(speed * 3.6);
+      }
+      renderer.render(scene, cam);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
