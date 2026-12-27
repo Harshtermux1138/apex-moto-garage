@@ -107,99 +107,45 @@
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
     const BIKES = [
-      {
-        id: 0, name: "Apex 400R", file: "bike-1.glb", price: 0, maxSpd: 36, accel: 17, yawFix: 0, wheelDir: -1,
-        sound: { pulses: 2, baseHz: 58, topHz: 210, bpFreq: 780, bpQ: 1.8, grit: 0.35 }
-      },
-      {
-        id: 1, name: "Vortex 600RR", file: "bike-2.glb", price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, wheelDir: 1,
-        sound: { pulses: 4, baseHz: 95, topHz: 420, bpFreq: 1950, bpQ: 2.6, grit: 0.25 }
-      },
-      {
-        id: 2, name: "Phantom 1000X", file: "bike-3.glb", price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, wheelDir: 1,
-        sound: { pulses: 4, baseHz: 72, topHz: 315, bpFreq: 1320, bpQ: 2.1, grit: 0.42 }
-      }
+      { id: 0, name: "Apex 400R", file: "bike-1.glb", soundFile: "./sounds/bikeS-1.wav", price: 0, maxSpd: 36, accel: 17, yawFix: 0, wheelDir: -1 },
+      { id: 1, name: "Vortex 600RR", file: "bike-2.glb", soundFile: "./sounds/bikeS-2.wav", price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, wheelDir: 1 },
+      { id: 2, name: "Phantom 1000X", file: "bike-3.glb", soundFile: "./sounds/bikeS-3.wav", price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, wheelDir: 1 }
     ];
     const PAINTS = [0x0ea5e9, 0xef4444, 0x22c55e, 0xf97316, 0xeab308, 0xa855f7, 0xf8fafc, 0x111827];
 
-    // Sportbike exhaust synthesizer (firing-pulse AM + exhaust noise + resonant bandpass)
-    let audioCtx = null, masterGain = null, pulseOsc = null, pulseGain = null, exhaustFilter = null, subOsc = null, subGain = null;
-    function initEngineAudio() {
-      if (audioCtx) {
-        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-        return;
+    // WAV loop engine player (switches per bike and scales pitch with RPM)
+    const engineAudio = new Audio();
+    engineAudio.loop = true;
+    engineAudio.preload = "auto";
+    let audioUnlocked = false;
+    let currentSoundSrc = "";
+
+    function setBikeSound(spec) {
+      if (!spec?.soundFile) return;
+      if (currentSoundSrc !== spec.soundFile) {
+        currentSoundSrc = spec.soundFile;
+        engineAudio.src = spec.soundFile;
+        engineAudio.load();
       }
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      audioCtx = new Ctx();
+      if (audioUnlocked) engineAudio.play().catch(() => {});
+    }
 
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.0001;
-      masterGain.connect(audioCtx.destination);
-
-      // Exhaust crackle noise buffer
-      const bufLen = audioCtx.sampleRate * 1.5;
-      const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-(i % 1200) / 900);
-
-      const noiseSrc = audioCtx.createBufferSource();
-      noiseSrc.buffer = noiseBuf;
-      noiseSrc.loop = true;
-
-      exhaustFilter = audioCtx.createBiquadFilter();
-      exhaustFilter.type = "bandpass";
-      exhaustFilter.frequency.value = 1200;
-      exhaustFilter.Q.value = 2.0;
-
-      // Amplitude modulation for cylinder firing pulses
-      pulseGain = audioCtx.createGain();
-      pulseGain.gain.value = 0.35;
-
-      pulseOsc = audioCtx.createOscillator();
-      pulseOsc.type = "sawtooth";
-      pulseOsc.frequency.value = 90;
-
-      const pulseDepth = audioCtx.createGain();
-      pulseDepth.gain.value = 0.35;
-      pulseOsc.connect(pulseDepth);
-      pulseDepth.connect(pulseGain.gain);
-
-      // Deep exhaust rumble
-      subOsc = audioCtx.createOscillator();
-      subOsc.type = "triangle";
-      subOsc.frequency.value = 65;
-      subGain = audioCtx.createGain();
-      subGain.gain.value = 0.28;
-
-      noiseSrc.connect(exhaustFilter);
-      exhaustFilter.connect(pulseGain);
-      pulseGain.connect(masterGain);
-
-      subOsc.connect(subGain);
-      subGain.connect(masterGain);
-
-      noiseSrc.start();
-      pulseOsc.start();
-      subOsc.start();
+    function initEngineAudio() {
+      audioUnlocked = true;
+      setBikeSound(BIKES[state.bike] || BIKES[0]);
     }
 
     function updateEngineAudio(spec, speedAbs, rpmRatio, isRevving) {
-      if (!audioCtx || audioCtx.state !== "running") return;
-      const now = audioCtx.currentTime;
-      const s = spec.sound || BIKES[0].sound;
-      const load = isRevving ? 1.0 : 0.35;
-      const rpmNorm = Math.min(1, rpmRatio * 0.72 + (speedAbs / 52) * 0.45 + (isRevving ? 0.22 : 0));
+      if (!audioUnlocked || paused) {
+        engineAudio.volume = 0;
+        return;
+      }
+      if (currentSoundSrc !== spec.soundFile) setBikeSound(spec);
+      if (engineAudio.paused) engineAudio.play().catch(() => {});
 
-      const fireHz = (s.baseHz + (s.topHz - s.baseHz) * rpmNorm) * (s.pulses / 4);
-      pulseOsc.frequency.setTargetAtTime(fireHz, now, 0.04);
-      subOsc.frequency.setTargetAtTime(s.baseHz * (0.85 + rpmNorm * 1.4), now, 0.05);
-      exhaustFilter.frequency.setTargetAtTime(s.bpFreq * (0.55 + rpmNorm * 1.85), now, 0.05);
-      exhaustFilter.Q.setTargetAtTime(s.bpQ, now, 0.08);
-      subGain.gain.setTargetAtTime(0.18 + s.grit * 0.25, now, 0.08);
-
-      const targetVol = isRevving || speedAbs > 0.6 ? (0.14 + load * 0.14) : 0.045;
-      masterGain.gain.setTargetAtTime(targetVol, now, 0.07);
+      const targetRate = 0.72 + rpmRatio * 0.95 + (speedAbs / 52) * 0.35 + (isRevving ? 0.25 : 0);
+      engineAudio.playbackRate = THREE.MathUtils.clamp(targetRate, 0.65, 2.2);
+      engineAudio.volume = isRevving || speedAbs > 0.6 ? 0.85 : 0.28;
     }
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
@@ -322,7 +268,6 @@
     let wheelParts = [];
     let hasGlbModel = false;
 
-    // Group wheel/rim/tyre meshes by axle hub so each wheel spins strictly around its X axle
     function buildWheelAxlePivots(root, spec, isGlb) {
       root.updateMatrixWorld(true);
       const rootBox = new THREE.Box3().setFromObject(root);
@@ -347,7 +292,6 @@
 
       if (!meshes.length) return [];
 
-      // Cluster into front/rear axle hubs by Z distance
       const clusters = [];
       for (const m of meshes) {
         let cluster = clusters.find((cl) => Math.abs(cl.z - m.z) < 0.32);
@@ -421,6 +365,7 @@
     function equipBike(id) {
       const spec = BIKES[id] || BIKES[0];
       document.getElementById("bikeName").textContent = spec.name;
+      setBikeSound(spec);
       const mount = (tpl, isGlb) => {
         hasGlbModel = isGlb;
         bikeHolder.clear();
