@@ -1,30 +1,9 @@
-import * as THREE from "three";
-
-export function createPhoneGps(scene, { track, onToast }) {
-  const waypoints = [
-    { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
-    { label: "CIRCUIT", pos: new THREE.Vector3(track.cx, 0.5, track.cz) },
-    { label: "DOWNTOWN", pos: new THREE.Vector3(0, 0.5, 45) }
-  ];
-
-  let activeIdx = -1;
-  const beacon = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.4, 1.4, 24, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
-  );
-  beacon.visible = false;
-  scene.add(beacon);
-
-  // Floating real-time minimap canvas
-  const mapCanvas = document.createElement("canvas");
-  mapCanvas.width = 116;
-  mapCanvas.height = 116;
   Object.assign(mapCanvas.style, {
     position: "fixed",
-    right: "14px",
-    top: "14px",
-    width: "92px",
-    height: "92px",
+    right: "168px",
+    top: "12px",
+    width: "74px",
+    height: "74px",
     borderRadius: "50%",
     border: "1.5px solid rgba(56,189,248,0.6)",
     background: "rgba(7,12,22,0.82)",
@@ -32,82 +11,3 @@ export function createPhoneGps(scene, { track, onToast }) {
     pointerEvents: "none",
     display: "block"
   });
-  document.body.appendChild(mapCanvas);
-  const ctx = mapCanvas.getContext("2d");
-
-  function drawMinimap(pos, yaw = 0) {
-    const cx = 58, cy = 58, scale = 0.085;
-    ctx.clearRect(0, 0, 116, 116);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 56, 0, Math.PI * 2);
-    ctx.clip();
-
-    // Rotate relative to player heading
-    ctx.translate(cx, cy);
-    ctx.rotate(yaw);
-
-    // Highway line
-    const hx = (0 - pos.x) * scale;
-    const hz1 = (-690 - pos.z) * scale;
-    const hz2 = (80 - pos.z) * scale;
-    ctx.strokeStyle = "rgba(148,163,184,0.55)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(hx, hz1);
-    ctx.lineTo(hx, hz2);
-    ctx.stroke();
-
-    // Circuit ring
-    ctx.strokeStyle = "rgba(56,189,248,0.65)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc((track.cx - pos.x) * scale, (track.cz - pos.z) * scale, track.r * scale, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Active waypoint dot
-    if (activeIdx >= 0) {
-      const wp = waypoints[activeIdx];
-      ctx.fillStyle = "#34d399";
-      ctx.beginPath();
-      ctx.arc((wp.pos.x - pos.x) * scale, (wp.pos.z - pos.z) * scale, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Player arrow
-    ctx.fillStyle = "#f97316";
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 6);
-    ctx.lineTo(cx - 4.5, cy + 5);
-    ctx.lineTo(cx + 4.5, cy + 5);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  function cycleWaypoint() {
-    activeIdx = (activeIdx + 1) % (waypoints.length + 1);
-    if (activeIdx === waypoints.length) {
-      activeIdx = -1;
-      beacon.visible = false;
-      onToast("GPS OFF", "#94a3b8");
-      return null;
-    }
-    const wp = waypoints[activeIdx];
-    beacon.visible = true;
-    beacon.position.set(wp.pos.x, 12, wp.pos.z);
-    onToast(`GPS: ${wp.label}`, "#34d399");
-    return wp;
-  }
-
-  function update(pos, yaw = 0) {
-    drawMinimap(pos, yaw);
-    if (activeIdx < 0) return { active: false, hudText: "" };
-    const wp = waypoints[activeIdx];
-    const dist = Math.round(Math.hypot(pos.x - wp.pos.x, pos.z - wp.pos.z));
-    return { active: true, hudText: `GPS ${wp.label}: ${dist}m` };
-  }
-
-  return { update, cycleWaypoint };
-}
