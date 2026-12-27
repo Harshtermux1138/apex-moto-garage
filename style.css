@@ -47,13 +47,17 @@ html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#070a10;
 .arrow-btn{width:58px;height:56px;border-radius:4px;background:rgba(10,14,22,.86);border:1px solid rgba(148,163,184,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);color:#f8fafc;font-size:18px;font-weight:800;cursor:pointer}
 .arrow-btn:active{background:rgba(56,189,248,.22);border-color:#38bdf8}
 
-/* Center Analog Tachometer */
+/* Center Analog Tachometer + Manual Shift Pads */
 .tach-wrap{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:154px;height:130px;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 #tachCanvas{width:154px;height:118px}
 .tach-readout{position:absolute;bottom:7px;display:flex;flex-direction:column;align-items:center;line-height:1.05}
 .tach-gear{font-size:15px;font-weight:900;color:#ef4444;letter-spacing:.5px}
 .tach-spd{font-size:16px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
 .tach-unit{font-size:7px;color:#94a3b8;font-weight:800;letter-spacing:1.4px}
+.shift-pads{position:fixed;left:50%;bottom:144px;transform:translateX(-50%);display:none;gap:8px;pointer-events:auto;z-index:8}
+body.manual-mode .shift-pads{display:flex}
+.shift-btn{width:46px;height:30px;border-radius:4px;background:rgba(10,14,22,.92);border:1px solid rgba(249,115,22,.65);color:#fed7aa;font-size:10px;font-weight:900;letter-spacing:1px;cursor:pointer}
+.shift-btn:active{background:#f97316;color:#070a10}
 .light-btn{position:fixed;left:calc(50% - 92px);bottom:18px;width:42px;height:34px;border-radius:4px;background:rgba(10,14,22,.9);border:1px solid rgba(148,163,184,.32);color:#e2e8f0;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto}
 .light-btn.active{border-color:#fde047;color:#fde047}
 
@@ -74,7 +78,7 @@ body.steer-joystick .arrow-row{display:none}
 body.steer-joystick #joyWrap{display:flex}
 body.steer-gyro .arrow-row,#joyWrap{display:none}
 
-/* Banners & Complete Hide UI */
+/* Banners & Hide UI (with Stealth Drive Support) */
 #toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-weight:900;font-size:17px;letter-spacing:1.2px;text-transform:uppercase;color:#fde047;text-shadow:0 3px 16px rgba(0,0,0,.95);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap;z-index:20}
 #toast.show{opacity:1}
 #raceHud,#comboHud,#gpsHud{position:fixed;left:50%;transform:translateX(-50%);background:rgba(10,14,22,.92);border:1px solid rgba(56,189,248,.5);color:#e0f2fe;padding:5px 14px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:1px;display:none;white-space:nowrap;pointer-events:none;z-index:12}
@@ -83,29 +87,19 @@ body.steer-gyro .arrow-row,#joyWrap{display:none}
 #gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
 #raceHud.show,#comboHud.show,#gpsHud.show{display:block}
 
-body.hud-hidden #hud .top-bar .top-group:first-child > :not(#hideUiBtn),
-body.hud-hidden #hud .top-bar .top-group:last-child,
-body.hud-hidden .left-rail,
-body.hud-hidden .right-rail,
-body.hud-hidden .steer-stack,
-body.hud-hidden #joyWrap,
-body.hud-hidden .wallet-row,
-body.hud-hidden .light-btn,
-body.hud-hidden .tach-wrap,
-body.hud-hidden .pedal-row,
-body.hud-hidden #raceHud,
-body.hud-hidden #comboHud,
-body.hud-hidden #gpsHud,
-body.hud-hidden #toast,
-body.hud-hidden .hideable{
-  opacity:0 !important;
-  pointer-events:none !important;
-  visibility:hidden !important;
-}
-body.hud-hidden #hideUiBtn{
-  opacity:1 !important;
-  pointer-events:auto !important;
-  visibility:visible !important;
+#stealthDriveBtn{display:none;position:fixed;top:10px;left:96px;z-index:25}
+body.hud-hidden #stealthDriveBtn{display:inline-flex}
+body.hud-hidden #hud > :not(#stealthDriveBtn){opacity:0 !important;pointer-events:none !important;visibility:hidden !important}
+body.hud-hidden #hud .top-bar{opacity:1 !important;visibility:visible !important;pointer-events:none !important}
+body.hud-hidden #hud .top-bar .top-group:first-child > :not(#hideUiBtn){display:none !important}
+body.hud-hidden #hud .top-bar .top-group:last-child{display:none !important}
+body.hud-hidden #hideUiBtn{opacity:1 !important;visibility:visible !important;pointer-events:auto !important}
+
+/* Invisible touch drive zones while in Stealth Drive mode */
+body.hud-hidden.stealth-drive .steer-stack,
+body.hud-hidden.stealth-drive .pedal-row,
+body.hud-hidden.stealth-drive .shift-pads{
+  display:flex !important;opacity:0 !important;visibility:visible !important;pointer-events:auto !important
 }
 
 /* Modal */
