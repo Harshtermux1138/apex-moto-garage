@@ -15,7 +15,6 @@ export function createPhoneGps(scene, { track, onToast }) {
   beacon.visible = false;
   scene.add(beacon);
 
-  // Floating real-time minimap canvas (positioned clear of top-bar and right-rail buttons)
   const mapCanvas = document.createElement("canvas");
   mapCanvas.width = 116;
   mapCanvas.height = 116;
@@ -44,11 +43,9 @@ export function createPhoneGps(scene, { track, onToast }) {
     ctx.arc(cx, cy, 56, 0, Math.PI * 2);
     ctx.clip();
 
-    // Rotate relative to player heading
     ctx.translate(cx, cy);
     ctx.rotate(yaw);
 
-    // Highway line
     const hx = (0 - pos.x) * scale;
     const hz1 = (-690 - pos.z) * scale;
     const hz2 = (180 - pos.z) * scale;
@@ -59,14 +56,12 @@ export function createPhoneGps(scene, { track, onToast }) {
     ctx.lineTo(hx, hz2);
     ctx.stroke();
 
-    // Circuit ring
     ctx.strokeStyle = "rgba(56,189,248,0.65)";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc((track.cx - pos.x) * scale, (track.cz - pos.z) * scale, track.r * scale, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Active waypoint dot
     if (activeIdx >= 0) {
       const wp = waypoints[activeIdx];
       ctx.fillStyle = "#34d399";
@@ -76,7 +71,6 @@ export function createPhoneGps(scene, { track, onToast }) {
     }
     ctx.restore();
 
-    // Player arrow
     ctx.fillStyle = "#f97316";
     ctx.beginPath();
     ctx.moveTo(cx, cy - 6);
