@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { buildCar } from "./game/models.js";
 
 const DEFAULT_LAT = 23.0225; // Ahmedabad fallback
 const DEFAULT_LON = 72.5714;
@@ -54,6 +55,75 @@ function makeBuildingTexture(litRatio = 0.45) {
   return tex;
 }
 
+function makeSky(top, horizon) {
+  const c = document.createElement("canvas");
+  c.width = 2;
+  c.height = 256;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  const hex = (n) => `#${n.toString(16).padStart(6, "0")}`;
+  grad.addColorStop(0, hex(top));
+  grad.addColorStop(0.55, hex(horizon));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 2, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeGrassTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#3f5433";
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 7000; i++) {
+    g.fillStyle = ["#34472a", "#4d6340", "#5a6b3e", "#4a4a34"][i % 4];
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(100, 100);
+  return tex;
+}
+
+function addScenery(group) {
+  const count = 260;
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3, 7), new THREE.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 }), count);
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), count);
+  const o = new THREE.Object3D(), tint = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = side * (23 + Math.random() * 45);
+    let z = -218 - Math.random() * 480;
+    if (side > 0 && z < -310 && z > -385) z -= 90; // keep the circuit exit clear
+    const s = 0.7 + Math.random() * 0.8;
+    o.position.set(x, 1.5 * s, z);
+    o.scale.setScalar(s);
+    o.rotation.y = Math.random() * 6.28;
+    o.updateMatrix();
+    trunks.setMatrixAt(i, o.matrix);
+    o.position.y = 4.2 * s;
+    o.scale.set(s, s * 1.15, s);
+    o.updateMatrix();
+    crowns.setMatrixAt(i, o.matrix);
+    crowns.setColorAt(i, tint.setHSL(0.26 + Math.random() * 0.07, 0.4, 0.2 + Math.random() * 0.12));
+  }
+  trunks.castShadow = crowns.castShadow = true;
+  group.add(trunks, crowns);
+
+  const rock = new THREE.MeshStandardMaterial({ color: 0x3b4a63, roughness: 1, flatShading: true });
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2;
+    const h = 90 + ((i * 53) % 110);
+    const m = new THREE.Mesh(new THREE.ConeGeometry(130 + ((i * 29) % 70), h, 7), rock);
+    m.position.set(Math.cos(a) * 850, h / 2 - 4, -260 + Math.sin(a) * 850);
+    m.rotation.y = i;
+    group.add(m);
+  }
+}
+
 function getSkyPaletteByHour(hour) {
   if (hour >= 6 && hour < 8.5) {
     return { sky: 0xf59e0b, fog: 0xd97706, sun: 0xffe4b5, sunInt: 1.5, isNight: false };
@@ -81,7 +151,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   const cityFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(1600, 1600),
-    new THREE.MeshStandardMaterial({ color: 0x0d121a, roughness: 0.96, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.96, metalness: 0 })
   );
   cityFloor.rotation.x = -Math.PI / 2;
   cityFloor.receiveShadow = true;
@@ -179,19 +249,15 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
   }
 
-  const carGeo = new THREE.BoxGeometry(2.1, 1.45, 4.4);
-  const colors = [0x334155, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
+  const colors = [0xe5e7eb, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
   for (let i = 0; i < 10; i++) {
-    const car = new THREE.Mesh(
-      carGeo,
-      new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.35, metalness: 0.6 })
-    );
+    const car = buildCar(colors[i % colors.length]);
     car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
-    car.castShadow = true;
     car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
     fallbackGroup.add(car);
     traffic.push(car);
   }
+  addScenery(fallbackGroup);
 
   const customMapGroup = new THREE.Group();
   scene.add(customMapGroup);
@@ -259,7 +325,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const now = new Date();
     const hour = now.getHours() + now.getMinutes() / 60;
     const p = getSkyPaletteByHour(hour);
-    scene.background = new THREE.Color(p.sky);
+    if (scene.background?.userData?.key !== p.sky) {
+      scene.background?.dispose?.();
+      scene.background = makeSky(new THREE.Color(p.sky).multiplyScalar(0.55).getHex(), p.fog);
+      scene.background.userData.key = p.sky;
+    }
     if (scene.fog) {
       scene.fog.color.setHex(p.fog);
       scene.fog.density = isRaining ? 0.0028 : p.isNight ? 0.0014 : 0.001;

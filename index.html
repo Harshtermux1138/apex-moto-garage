@@ -177,6 +177,7 @@
     import { createStuntSystem } from "./game/stunts.js";
     import { createPhoneGps } from "./game/phone-gps.js";
     import { createQuestSystem } from "./game/quests.js";
+    import { buildBike, buildRider } from "./game/models.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -333,13 +334,7 @@
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
-    const riderGroup = new THREE.Group();
-    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.25 });
-    const helmetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.4 });
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.44, 12), jacketMat); torso.position.set(0, 1.15, 0.04); torso.rotation.x = 0.52;
-    const headPivot = new THREE.Group(); headPivot.position.set(0, 1.44, -0.15);
-    headPivot.add(new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 16), helmetMat));
-    riderGroup.add(torso, headPivot); riderGroup.scale.setScalar(0.92);
+    const { rider: riderGroup, head: headPivot } = buildRider();
     bikePitchGroup.add(riderGroup);
 
     const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 17, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }));
@@ -389,27 +384,19 @@
 
     let wheelParts = [];
     const loader = new GLTFLoader(), bikeCache = new Map();
-    function buildFallbackBike(hex) {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 1.95), new THREE.MeshStandardMaterial({ color: hex, metalness: 0.86, roughness: 0.18 }));
-      body.position.y = 0.78;
-      const wMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.9 });
-      const wf = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), wMat); wf.name = "front_tire"; wf.rotation.z = Math.PI / 2; wf.position.set(0, 0.38, -0.75);
-      const wr = wf.clone(); wr.name = "rear_tire"; wr.position.z = 0.75;
-      g.add(body, wf, wr); return g;
-    }
     function equipBike(id) {
       const spec = BIKES[id] || BIKES[0];
       const mount = (tpl, isGlb) => {
-        bikeHolder.clear(); const c = tpl.clone(true); c.rotation.y = spec.yawFix || 0;
-        c.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; if (ch.material?.color && ch.material.metalness > 0.45) { ch.material = ch.material.clone(); ch.material.color.setHex(state.color); } } });
+        bikeHolder.clear(); const c = tpl.clone(true); c.rotation.y = isGlb ? spec.yawFix || 0 : 0;
+        c.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; if (ch.material?.color && (isGlb ? ch.material.metalness > 0.45 : ch.userData.paint)) { ch.material = ch.material.clone(); ch.material.color.setHex(state.color); } } });
         bikeHolder.add(c);
         wheelParts = [];
-        c.traverse((ch) => { if (ch.isMesh && /wheel|tire|tyre|rim/i.test(ch.name || "")) wheelParts.push({ obj: ch, dir: spec.wheelDir || -1 }); });
-        if (!wheelParts.length && !isGlb) c.traverse((ch) => { if (ch.isMesh && /tire/i.test(ch.name || "")) wheelParts.push({ obj: ch, dir: spec.wheelDir || -1 }); });
+        c.traverse((ch) => {
+          if (isGlb ? ch.isMesh && /wheel|tire|tyre|rim/i.test(ch.name || "") : ch.userData.spin) wheelParts.push({ obj: ch, dir: isGlb ? spec.wheelDir || -1 : -1 });
+        });
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
-      mount(buildFallbackBike(state.color), false);
+      mount(buildBike(state.color), false);
       if (!BUCKET_BASE) return;
       loader.load(`${BUCKET_BASE}/${spec.file}`, (gltf) => {
         const box = new THREE.Box3().setFromObject(gltf.scene), sz = new THREE.Vector3(); box.getSize(sz);
