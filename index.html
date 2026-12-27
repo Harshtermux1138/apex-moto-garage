@@ -222,7 +222,7 @@
     bikeRoot.add(flame);
     scene.add(bikeRoot);
 
-    let wheelEntries = [];
+    let wheelParts = []; // { pivot, axis }
     let hasGlbModel = false;
 
     function detectSpinAxis(obj) {
@@ -234,70 +234,82 @@
       return "x";
     }
 
-    // Re-center each wheel mesh's pivot onto its own axle hub so it spins in place
-    function recenterWheelPivot(mesh, root) {
+    // Wrap each individual tyre and rim mesh in its own axle-centered pivot so both spin together cleanly
+    function buildIndividualWheelPivots(root, isGlb) {
       root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(mesh);
-      const centerWorld = new THREE.Vector3();
-      box.getCenter(centerWorld);
-
-      const parent = mesh.parent;
-      if (!parent || !mesh.geometry) return;
-
-      const centerLocal = parent.worldToLocal(centerWorld.clone());
-      const geo = mesh.geometry.clone();
-      geo.translate(-centerLocal.x, -centerLocal.y, -centerLocal.z);
-      mesh.geometry = geo;
-      mesh.position.add(centerLocal);
-    }
-
-    function collectWheels(obj, isGlb) {
-      const named = [];
-      const candidates = [];
-      const rootBox = new THREE.Box3().setFromObject(obj);
+      const rootBox = new THREE.Box3().setFromObject(root);
       const rootSize = new THREE.Vector3();
       rootBox.getSize(rootSize);
 
-      obj.traverse((ch) => {
+      const tyres = [];
+      const rims = [];
+      const fallbackDiscs = [];
+
+      root.traverse((ch) => {
         if (!ch.isMesh) return;
         let p = ch, path = "";
         while (p) { path += " " + (p.name || "").toLowerCase(); p = p.parent; }
-        if (/\b(wheel|tire|tyre|rim|front_wheel|rear_wheel)\b/.test(path)) {
-          named.push({ obj: ch, axis: detectSpinAxis(ch) });
+
+        if (/\b(tire|tyre)\b/.test(path)) {
+          tyres.push(ch);
           return;
         }
+        if (/\b(rim|spoke|disc|rotor)\b/.test(path)) {
+          rims.push(ch);
+          return;
+        }
+        if (/\b(wheel|front_wheel|rear_wheel)\b/.test(path)) {
+          tyres.push(ch);
+          return;
+        }
+
         const b = new THREE.Box3().setFromObject(ch);
         const sz = new THREE.Vector3();
         b.getSize(sz);
         const dims = [sz.x, sz.y, sz.z].sort((a, c) => a - c);
         const isDisc = dims[0] > 0.03 && dims[2] > 0.35 && dims[2] < 1.1 && dims[0] < dims[2] * 0.65;
         const isLow = b.min.y < rootBox.min.y + rootSize.y * 0.55;
-        if (isDisc && isLow) {
-          candidates.push({ obj: ch, axis: detectSpinAxis(ch), centerZ: (b.min.z + b.max.z) * 0.5 });
-        }
+        if (isDisc && isLow) fallbackDiscs.push({ mesh: ch, centerZ: (b.min.z + b.max.z) * 0.5 });
       });
 
-      let picked = named;
-      if (!picked.length) {
-        candidates.sort((a, b) => a.centerZ - b.centerZ);
-        picked = candidates.length >= 2 ? [candidates[0], candidates[candidates.length - 1]] : candidates;
+      let parts = [...tyres, ...rims];
+      if (!parts.length && fallbackDiscs.length) {
+        fallbackDiscs.sort((a, b) => a.centerZ - b.centerZ);
+        parts = fallbackDiscs.length >= 2
+          ? [fallbackDiscs[0].mesh, fallbackDiscs[fallbackDiscs.length - 1].mesh]
+          : [fallbackDiscs[0].mesh];
       }
 
-      if (isGlb) {
-        // Only spin if the GLB has distinct front/rear wheel hubs (avoid spinning fused meshes)
-        const unique = [];
-        for (const entry of picked) {
-          const b = new THREE.Box3().setFromObject(entry.obj);
-          const sz = new THREE.Vector3();
-          b.getSize(sz);
-          if (sz.z < rootSize.z * 0.72) {
-            recenterWheelPivot(entry.obj, obj);
-            unique.push(entry);
-          }
-        }
-        return unique;
+      const pivots = [];
+      for (const mesh of parts) {
+        const parent = mesh.parent;
+        if (!parent || !mesh.geometry) continue;
+
+        const box = new THREE.Box3().setFromObject(mesh);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        if (isGlb && size.z >= rootSize.z * 0.78) continue;
+
+        const centerWorld = new THREE.Vector3();
+        box.getCenter(centerWorld);
+        const centerLocal = parent.worldToLocal(centerWorld.clone());
+
+        const axis = detectSpinAxis(mesh);
+        const pivot = new THREE.Group();
+        pivot.position.copy(centerLocal);
+        parent.add(pivot);
+
+        const geo = mesh.geometry.clone();
+        geo.translate(-centerLocal.x, -centerLocal.y, -centerLocal.z);
+        mesh.geometry = geo;
+        mesh.position.set(0, 0, 0);
+
+        parent.remove(mesh);
+        pivot.add(mesh);
+
+        pivots.push({ pivot, axis });
       }
-      return picked;
+      return pivots;
     }
 
     function buildFallbackBike(colorHex) {
@@ -305,10 +317,17 @@
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 1.9), new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.85, roughness: 0.18 }));
       body.position.y = 0.78;
       const wMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.9 });
-      const wf = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), wMat);
-      wf.name = "wheel_front"; wf.rotation.z = Math.PI / 2; wf.position.set(0, 0.38, -0.75);
-      const wr = wf.clone(); wr.name = "wheel_rear"; wr.position.z = 0.75;
-      g.add(body, wf, wr);
+      const rMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
+
+      const wfTire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), wMat);
+      wfTire.name = "front_tire"; wfTire.rotation.z = Math.PI / 2; wfTire.position.set(0, 0.38, -0.75);
+      const wfRim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.23, 12), rMat);
+      wfRim.name = "front_rim"; wfRim.rotation.z = Math.PI / 2; wfRim.position.set(0, 0.38, -0.75);
+
+      const wrTire = wfTire.clone(); wrTire.name = "rear_tire"; wrTire.position.z = 0.75;
+      const wrRim = wfRim.clone(); wrRim.name = "rear_rim"; wrRim.position.z = 0.75;
+
+      g.add(body, wfTire, wfRim, wrTire, wrRim);
       return g;
     }
 
@@ -337,7 +356,7 @@
         c.rotation.y = spec.yawFix || 0;
         applyTint(c, state.color);
         bikeHolder.add(c);
-        wheelEntries = collectWheels(c, isGlb);
+        wheelParts = buildIndividualWheelPivots(c, isGlb);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
       mount(buildFallbackBike(state.color), false);
@@ -511,9 +530,9 @@
         yaw += steer * turnRate * dt * (speed >= -0.5 ? 1 : -1);
 
         const spin = -(speed * dt) / 0.36;
-        for (let i = 0; i < wheelEntries.length; i++) {
-          const w = wheelEntries[i];
-          w.obj.rotation[w.axis] += spin;
+        for (let i = 0; i < wheelParts.length; i++) {
+          const wp = wheelParts[i];
+          wp.pivot.rotation[wp.axis] += spin;
         }
         cockpitGroup.rotation.y = steer * 0.2;
 
