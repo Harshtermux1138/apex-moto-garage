@@ -97,7 +97,7 @@ body.hud-hidden #raceHud,
 body.hud-hidden #comboHud,
 body.hud-hidden #gpsHud,
 body.hud-hidden #toast,
-body.hud-hidden .top-group:first-child > :not(#hideUiBtn),
+body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),
 body.hud-hidden .top-group:last-child{
   display:none !important;
 }
