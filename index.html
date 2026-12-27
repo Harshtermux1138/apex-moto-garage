@@ -38,7 +38,7 @@
       <button class="play-btn" id="playBtn" type="button">Play</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage</button>
     </div>
-    <div class="lobby-ver">V1.30 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
+    <div class="lobby-ver">V1.31 · <span id="zoneLobbyTag">DOWNTOWN</span></div>
   </div>
 
   <!-- Active HUD -->
@@ -162,60 +162,103 @@
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
     const BIKES = [
-      { id: 0, name: "Apex 400R", file: "bike-1.glb", soundFile: "./sounds/bikeS-1.wav", price: 0, maxSpd: 36, accel: 17, yawFix: 0, wheelDir: -1 },
-      { id: 1, name: "Vortex 600RR", file: "bike-2.glb", soundFile: "./sounds/bikeS-2.wav", price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, wheelDir: 1 },
-      { id: 2, name: "Phantom 1000X", file: "bike-3.glb", soundFile: "./sounds/bikeS-3.wav", price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, wheelDir: 1 }
+      { id: 0, name: "Apex 400R", file: "bike-1.glb", baseHz: 52, price: 0, maxSpd: 36, accel: 17, yawFix: 0, wheelDir: -1 },
+      { id: 1, name: "Vortex 600RR", file: "bike-2.glb", baseHz: 64, price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, wheelDir: 1 },
+      { id: 2, name: "Phantom 1000X", file: "bike-3.glb", baseHz: 76, price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, wheelDir: 1 }
     ];
     const PAINTS = [0x0ea5e9, 0xef4444, 0x22c55e, 0xf97316, 0xeab308, 0xa855f7, 0xf8fafc, 0x111827];
 
-    // Gear ratios: [minSpdRatio, maxSpdRatio, torqueMult]
+    // [minSpdRatio, maxSpdRatio, torqueMult, ratioScale]
     const GEAR_TABLE = [
-      [0.00, 0.22, 1.45], // G1
-      [0.14, 0.40, 1.25], // G2
-      [0.30, 0.58, 1.08], // G3
-      [0.46, 0.76, 0.94], // G4
-      [0.62, 0.90, 0.82], // G5
-      [0.76, 1.00, 0.72]  // G6
+      [0.00, 0.22, 1.48, 2.35],
+      [0.14, 0.39, 1.28, 1.85],
+      [0.30, 0.57, 1.10, 1.50],
+      [0.46, 0.74, 0.95, 1.26],
+      [0.62, 0.88, 0.82, 1.09],
+      [0.76, 1.00, 0.72, 0.96]
     ];
 
-    const engineAudio = new Audio();
-    engineAudio.loop = true;
-    engineAudio.preload = "auto";
-    let audioUnlocked = false, muted = false, appBackgrounded = false, currentSoundSrc = "";
-    let shiftDipTimer = 0, prevGear = 1;
+    // Web Audio API Gear-Matched Engine Synth
+    let audioCtx = null, oscPrimary = null, oscHarm = null, exhaustFilter = null, masterGain = null;
+    let audioUnlocked = false, muted = false, appBackgrounded = false;
+    let shiftDipTimer = 0, shiftCooldown = 0, prevGear = 1, smoothedRpm = 0.14;
 
-    function stopEngineAudioHard() {
-      engineAudio.volume = 0;
-      try { engineAudio.pause(); } catch {}
+    function ensureAudioSynth() {
+      if (audioCtx) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+      oscPrimary = audioCtx.createOscillator();
+      oscHarm = audioCtx.createOscillator();
+      oscPrimary.type = "sawtooth";
+      oscHarm.type = "triangle";
+
+      const harmGain = audioCtx.createGain();
+      harmGain.gain.value = 0.45;
+
+      exhaustFilter = audioCtx.createBiquadFilter();
+      exhaustFilter.type = "lowpass";
+      exhaustFilter.frequency.value = 420;
+      exhaustFilter.Q.value = 2.2;
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0;
+
+      oscPrimary.connect(exhaustFilter);
+      oscHarm.connect(harmGain);
+      harmGain.connect(exhaustFilter);
+      exhaustFilter.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      oscPrimary.start();
+      oscHarm.start();
     }
 
-    function setBikeSound(spec) {
-      if (!spec?.soundFile) return;
-      if (currentSoundSrc !== spec.soundFile) {
-        currentSoundSrc = spec.soundFile;
-        engineAudio.src = spec.soundFile;
-        engineAudio.load();
+    function stopEngineAudioHard() {
+      if (masterGain && audioCtx) {
+        masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
       }
-      if (audioUnlocked && !muted && !appBackgrounded) engineAudio.play().catch(() => {});
+      if (audioCtx && audioCtx.state === "running") {
+        audioCtx.suspend().catch(() => {});
+      }
     }
 
     function initEngineAudio() {
       audioUnlocked = true;
-      if (!appBackgrounded) setBikeSound(BIKES[state.bike] || BIKES[0]);
+      ensureAudioSynth();
+      if (!appBackgrounded && !muted && audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
     }
 
-    function updateEngineAudio(spec, speedAbs, rpmRatio, isRevving, dt) {
-      if (!audioUnlocked || muted || appBackgrounded || paused || !lobby.classList.contains("hidden")) {
+    function updateEngineSynth(spec, speedAbs, rpmRatio, gearIdx, isRevving, nitro, dt) {
+      if (!audioUnlocked || muted || appBackgrounded || paused || !lobby.classList.contains("hidden") || !audioCtx) {
         stopEngineAudioHard();
         return;
       }
-      if (currentSoundSrc !== spec.soundFile) setBikeSound(spec);
-      if (engineAudio.paused) engineAudio.play().catch(() => {});
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+
       shiftDipTimer = Math.max(0, shiftDipTimer - dt);
-      const dip = shiftDipTimer > 0 ? -0.24 : 0;
-      const targetRate = 0.62 + rpmRatio * 1.18 + dip + (isRevving ? 0.14 : 0);
-      engineAudio.playbackRate = THREE.MathUtils.clamp(targetRate, 0.52, 2.25);
-      engineAudio.volume = isRevving || speedAbs > 0.6 ? 0.88 : 0.24;
+      shiftCooldown = Math.max(0, shiftCooldown - dt);
+
+      const gearRatio = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)][3];
+      const shiftCut = shiftDipTimer > 0 ? 0.72 : 1.0;
+      const limiterJitter = rpmRatio > 0.94 && isRevving ? Math.sin(performance.now() * 0.09) * 0.06 : 0;
+
+      const baseHz = spec.baseHz || 56;
+      const fundamental = THREE.MathUtils.clamp((baseHz + rpmRatio * 145) * (0.72 + gearRatio * 0.16) * shiftCut + limiterJitter * 120, 36, 360);
+      const t = audioCtx.currentTime;
+
+      oscPrimary.frequency.setTargetAtTime(fundamental, t, 0.025);
+      oscHarm.frequency.setTargetAtTime(fundamental * (nitro ? 2.02 : 1.98), t, 0.025);
+
+      const targetCutoff = (isRevving ? 680 : 280) + rpmRatio * (nitro ? 2400 : 1650) * shiftCut;
+      exhaustFilter.frequency.setTargetAtTime(targetCutoff, t, 0.03);
+
+      const dbTarget = shiftDipTimer > 0
+        ? 0.06
+        : (isRevving || speedAbs > 0.6 ? 0.14 + rpmRatio * 0.18 + (nitro ? 0.06 : 0) : 0.05);
+      masterGain.gain.setTargetAtTime(dbTarget, t, 0.03);
     }
 
     function handleBackgroundState() {
@@ -225,7 +268,7 @@
         stopEngineAudioHard();
         input.gas = input.brake = input.left = input.right = input.nitro = input.wheelie = false;
       } else if (audioUnlocked && !muted && !paused && lobby.classList.contains("hidden")) {
-        engineAudio.play().catch(() => {});
+        audioCtx?.resume().catch(() => {});
       }
     }
     document.addEventListener("visibilitychange", handleBackgroundState);
@@ -455,7 +498,6 @@
     }
     function equipBike(id) {
       const spec = BIKES[id] || BIKES[0];
-      setBikeSound(spec);
       const mount = (tpl, isGlb) => {
         hasGlbModel = isGlb; bikeHolder.clear();
         const c = tpl.clone(true); c.rotation.y = spec.yawFix || 0;
@@ -478,7 +520,7 @@
     const lobby = document.getElementById("lobby");
     document.getElementById("playBtn").onclick = () => { initEngineAudio(); lobby.classList.add("hidden"); };
     document.getElementById("lobbyOpenBtn").onclick = () => { lobby.classList.remove("hidden"); stopEngineAudioHard(); };
-    document.getElementById("lobbyMuteBtn").onclick = (e) => { muted = !muted; e.currentTarget.textContent = muted ? "Muted" : "Audio On"; if (muted) stopEngineAudioHard(); };
+    document.getElementById("lobbyMuteBtn").onclick = (e) => { muted = !muted; e.currentTarget.textContent = muted ? "Muted" : "Audio On"; if (muted) stopEngineAudioHard(); else initEngineAudio(); };
 
     const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false };
     const hold = (id, k) => {
@@ -490,7 +532,6 @@
     };
     hold("gas", "gas"); hold("brake", "brake"); hold("left", "left"); hold("right", "right"); hold("nitro", "nitro"); hold("wheelie", "wheelie");
 
-    // Keyboard support for desktop testing
     addEventListener("keydown", (e) => {
       if (document.activeElement?.tagName === "INPUT") return;
       initEngineAudio();
@@ -526,6 +567,8 @@
       if (next !== gearIdx) {
         gearIdx = next;
         shiftDipTimer = 0.16;
+        shiftCooldown = 0.35;
+        smoothedRpm = Math.max(0.26, smoothedRpm - 0.32);
         showToast(`GEAR ${gearIdx}`, "#38bdf8");
       }
     }
@@ -589,14 +632,8 @@
       document.body.classList.toggle("stealth-drive", hidden && stealthDrive);
     }
 
-    hideUiBtn.onclick = () => {
-      document.body.classList.toggle("hud-hidden");
-      syncHideUiState();
-    };
-    stealthDriveBtn.onclick = () => {
-      stealthDrive = !stealthDrive;
-      syncHideUiState();
-    };
+    hideUiBtn.onclick = () => { document.body.classList.toggle("hud-hidden"); syncHideUiState(); };
+    stealthDriveBtn.onclick = () => { stealthDrive = !stealthDrive; syncHideUiState(); };
 
     document.getElementById("fsBtn").onclick = async () => {
       try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {}
@@ -605,8 +642,7 @@
     let camMode = "chase", lookYaw = 0, lookPitch = 0.24, dragging = false, lastX = 0, lastY = 0;
     document.getElementById("camBtn").onclick = () => {
       camMode = camMode === "chase" ? "helmet" : "chase";
-      lookYaw = 0;
-      lookPitch = camMode === "chase" ? 0.24 : 0.04;
+      lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04;
       showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8");
     };
     const lookZone = document.getElementById("lookZone");
@@ -852,25 +888,27 @@
         const kmh = Math.round(Math.abs(speed) * 3.6);
         if (kmh > state.bestKmh) state.bestKmh = kmh;
 
-        if (!manualGear) {
-          const ratio = speed / Math.max(1, bikeMaxSpd);
-          const idx = GEAR_TABLE.findIndex((g) => ratio <= g[1]);
-          const nextAuto = kmh < 3 ? 1 : THREE.MathUtils.clamp(idx === -1 ? 6 : idx + 1, 1, 6);
-          if (nextAuto !== prevGear && kmh > 6) shiftDipTimer = 0.14;
-          gearIdx = nextAuto;
-        }
-        prevGear = gearIdx;
-
-        // Gear-matched RPM calculation
+        // Gear-matched RPM + DB-upshift logic
+        const isRevving = input.gas || nitro || input.wheelie;
         const curGear = GEAR_TABLE[gearIdx - 1];
         const minSpdG = bikeMaxSpd * curGear[0];
         const maxSpdG = bikeMaxSpd * curGear[1];
-        const gearSpan = Math.max(1, maxSpdG - minSpdG);
-        const gearLoad = THREE.MathUtils.clamp((Math.abs(speed) - minSpdG) / gearSpan, 0, 1);
-        const revBoost = (input.gas || nitro) ? (gearLoad > 0.92 ? 0.12 : 0.06) : 0;
-        const rpmRatio = THREE.MathUtils.clamp(0.16 + gearLoad * 0.78 + revBoost, 0.14, 1);
+        const gearLoad = THREE.MathUtils.clamp((Math.abs(speed) - minSpdG) / Math.max(1, maxSpdG - minSpdG), 0, 1);
+        const targetRpm = THREE.MathUtils.clamp(0.14 + gearLoad * 0.78 + (isRevving ? 0.12 : 0), 0.12, 1);
+        smoothedRpm = THREE.MathUtils.lerp(smoothedRpm, targetRpm, 1 - Math.exp(-11 * dt));
 
-        updateEngineAudio(spec, Math.abs(speed), rpmRatio, input.gas || nitro || input.wheelie, dt);
+        if (!manualGear && shiftCooldown <= 0) {
+          if (kmh < 3) {
+            gearIdx = 1;
+          } else if (gearIdx < 6 && (smoothedRpm > 0.88 || speed > maxSpdG * 0.98)) {
+            shiftGear(1);
+          } else if (gearIdx > 1 && speed < minSpdG * 0.82) {
+            shiftGear(-1);
+          }
+        }
+        prevGear = gearIdx;
+
+        updateEngineSynth(spec, Math.abs(speed), smoothedRpm, gearIdx, isRevving, nitro, dt);
         linesEl.style.opacity = nitro || kmh > 175 ? "1" : "0";
 
         const giftRem = Math.max(0, Math.ceil((state.giftNextAt - Date.now()) / 1000));
@@ -879,7 +917,7 @@
 
         cashEl.textContent = Math.floor(state.cash).toLocaleString();
         lvlVal.textContent = Math.max(1, Math.floor(1 + state.xp / 500));
-        drawTach(rpmRatio, kmh);
+        drawTach(smoothedRpm, kmh);
       }
       renderer.render(scene, cam);
       requestAnimationFrame(tick);
