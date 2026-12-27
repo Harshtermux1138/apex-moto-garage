@@ -37,7 +37,7 @@
       <button class="play-btn" id="playBtn" type="button">Play</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage &amp; DNA</button>
     </div>
-    <div class="lobby-ver">V2.1 MAP.GLB · <span id="zoneLobbyTag">DOWNTOWN</span></div>
+    <div class="lobby-ver">V2.2 GROUND-LOCK · <span id="zoneLobbyTag">DOWNTOWN</span></div>
   </div>
 
   <div id="hud">
@@ -284,7 +284,7 @@
     scene.environmentIntensity = 0.85;
     scene.fog = new THREE.FogExp2(0x132238, 0.0012);
 
-    const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1400);
+    const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1600);
     cam.up.set(0, 1, 0);
     scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 1.35));
     const dirLight = new THREE.DirectionalLight(0xfef3c7, 2.6);
@@ -299,21 +299,8 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 950);
     }
 
-    const world = createApexWorld(scene, dirLight, {
-      supabaseUrl: SUPABASE_URL,
-      onMapLoaded: () => showToast("MAP.GLB LOADED", "#38bdf8")
-    });
-    const { traffic, track } = world;
-    const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
-
-    const raceHud = document.getElementById("raceHud"), comboHud = document.getElementById("comboHud"), gpsHud = document.getElementById("gpsHud");
-    const stuntSystem = createStuntSystem({ onToast: showToast, onGrantCash: (amt) => { state.cash += amt; state.xp += amt * 0.25; saveLocal(); } });
-    const raceSystem = createRaceSystem(scene, { track, onToast: showToast, onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); state.xp += 120; saveLocal(); } });
-    const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
-
-    const colliders = [];
-    for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx || gz) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
-    for (let z = -220; z >= -690; z -= 36) { colliders.push({ x: -14.8, z, halfX: 0.55, halfZ: 16.5 }); colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 }); }
+    const SPAWNS = [{ x: 0, z: 45, label: "DOWNTOWN" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: 185 + 95, z: -340, label: "APEX CIRCUIT" }];
+    let spawnIdx = 0, yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0;
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
@@ -335,6 +322,33 @@
     flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.65, 1.5);
     bikePitchGroup.add(flame);
     bikeRoot.add(bikePitchGroup); scene.add(bikeRoot);
+
+    const world = createApexWorld(scene, dirLight, {
+      supabaseUrl: SUPABASE_URL,
+      onMapLoaded: (_root, box) => {
+        if (box && !box.isEmpty()) {
+          const c = new THREE.Vector3();
+          box.getCenter(c);
+          SPAWNS[0] = { x: c.x, z: c.z, label: "MAP CENTER" };
+        }
+        const g = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
+        groundY = g ?? 0;
+        liftOffset = 0;
+        bikeRoot.position.y = groundY + 0.08;
+        showToast("MAP.GLB GROUNDED", "#38bdf8");
+      }
+    });
+    const { traffic, track } = world;
+    const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
+
+    const raceHud = document.getElementById("raceHud"), comboHud = document.getElementById("comboHud"), gpsHud = document.getElementById("gpsHud");
+    const stuntSystem = createStuntSystem({ onToast: showToast, onGrantCash: (amt) => { state.cash += amt; state.xp += amt * 0.25; saveLocal(); } });
+    const raceSystem = createRaceSystem(scene, { track, onToast: showToast, onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); state.xp += 120; saveLocal(); } });
+    const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
+
+    const colliders = [];
+    for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx || gz) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
+    for (let z = -220; z >= -690; z -= 36) { colliders.push({ x: -14.8, z, halfX: 0.55, halfZ: 16.5 }); colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 }); }
 
     let wheelParts = [];
     const loader = new GLTFLoader(), bikeCache = new Map();
@@ -444,10 +458,18 @@
     window.addEventListener("pointermove", (e) => { if (e.pointerId !== lookPid) return; lookYaw -= (e.clientX - lastX) * 0.008; lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.08, 0.85); lastX = e.clientX; lastY = e.clientY; });
     window.addEventListener("pointerup", (e) => { if (e.pointerId === lookPid) lookPid = null; });
 
-    const SPAWNS = [{ x: 0, z: 45, label: "DOWNTOWN" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: TRACK_CX + TRACK_R, z: TRACK_CZ, label: "APEX CIRCUIT" }];
-    let spawnIdx = 0, yaw = 0, speed = 0, pitch = 0;
     bikeRoot.position.set(SPAWNS[0].x, 0.08, SPAWNS[0].z);
-    document.getElementById("tpBtn").onclick = () => { raceSystem.cancelRoute("TP CANCELLED RACE"); spawnIdx = (spawnIdx + 1) % SPAWNS.length; const s = SPAWNS[spawnIdx]; bikeRoot.position.set(s.x, 0.08, s.z); yaw = 0; speed = 0; showToast(s.label); };
+    document.getElementById("tpBtn").onclick = () => {
+      raceSystem.cancelRoute("TP CANCELLED RACE");
+      spawnIdx = (spawnIdx + 1) % SPAWNS.length;
+      const s = SPAWNS[spawnIdx];
+      const g = world.getGroundHeight(s.x, s.z, 0);
+      groundY = g ?? 0;
+      liftOffset = 0;
+      bikeRoot.position.set(s.x, groundY + 0.08, s.z);
+      yaw = 0; speed = 0;
+      showToast(s.label);
+    };
     document.getElementById("gpsRailBtn").onclick = () => { const wp = phoneGps.cycleWaypoint(); document.getElementById("gpsLbl").textContent = wp ? wp.label.split(" ")[0] : "GPS"; };
     document.getElementById("giftBtn").onclick = () => { const now = Date.now(); if (now < state.giftNextAt) { showToast("GIFT COOLDOWN", "#94a3b8"); return; } state.cash += 2500; state.xp += 150; state.giftNextAt = now + 180000; saveLocal(); showToast("DAILY GIFT +$2,500", "#4ade80"); };
 
@@ -525,13 +547,29 @@
 
         bikeRoot.rotation.y = yaw;
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
-        bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -520, 520);
-        bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -700, 520);
-        bikeRoot.position.y = 0.08 + Math.max(0, pitch) * 0.28;
+        bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 1500);
+        bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
 
-        for (const c of colliders) {
-          const dx = bikeRoot.position.x - c.x, dz = bikeRoot.position.z - c.z, ox = (c.halfX + 0.7) - Math.abs(dx), oz = (c.halfZ + 0.7) - Math.abs(dz);
-          if (ox > 0 && oz > 0) { speed *= -0.25; if (ox < oz) bikeRoot.position.x += dx >= 0 ? ox : -ox; else bikeRoot.position.z += dz >= 0 ? oz : -oz; if (hitCD <= 0) { hitCD = 1.2; showToast("BLOCKED!", "#f87171"); } }
+        const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
+        if (rayGround !== null) {
+          groundY = THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));
+          liftOffset = Math.max(0, liftOffset - dt * 12);
+        } else if (world.isCustomMapLoaded()) {
+          // If raycast misses an edge on map.glb, lift gently instead of trapping under the mesh
+          liftOffset = THREE.MathUtils.lerp(liftOffset, 2.2, 1 - Math.exp(-6 * dt));
+        }
+        bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.max(0, pitch) * 0.28;
+
+        // Only run legacy grid colliders when using the fallback city (never on custom map.glb)
+        if (!world.isCustomMapLoaded()) {
+          for (const c of colliders) {
+            const dx = bikeRoot.position.x - c.x, dz = bikeRoot.position.z - c.z, ox = (c.halfX + 0.7) - Math.abs(dx), oz = (c.halfZ + 0.7) - Math.abs(dz);
+            if (ox > 0 && oz > 0) {
+              if (ox < oz) bikeRoot.position.x += dx >= 0 ? ox : -ox; else bikeRoot.position.z += dz >= 0 ? oz : -oz;
+              speed *= 0.65;
+              if (hitCD <= 0) { hitCD = 1.4; showToast("CURB", "#f87171"); }
+            }
+          }
         }
         hitCD = Math.max(0, hitCD - dt);
 
@@ -540,15 +578,17 @@
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
         const gpsState = phoneGps.update(bikeRoot.position, yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
 
-        for (const car of traffic) {
-          car.position.z -= car.userData.spd * dt; if (car.position.z < -690) { car.position.z = -210; car.userData.passed = false; }
-          const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
-          if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) { speed *= -0.3; bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8; }
-          else if (!car.userData.passed && dz > 3.5 && speed > 16) { car.userData.passed = true; if (Math.abs(dx) < 4.8) stuntSystem.registerNearMiss(150); }
+        if (!world.isCustomMapLoaded()) {
+          for (const car of traffic) {
+            car.position.z -= car.userData.spd * dt; if (car.position.z < -690) { car.position.z = -210; car.userData.passed = false; }
+            const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
+            if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) { speed *= -0.3; bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8; }
+            else if (!car.userData.passed && dz > 3.5 && speed > 16) { car.userData.passed = true; if (Math.abs(dx) < 4.8) stuntSystem.registerNearMiss(150); }
+          }
         }
 
         const distTrack = Math.hypot(bikeRoot.position.x - TRACK_CX, bikeRoot.position.z - TRACK_CZ);
-        const zoneName = Math.abs(distTrack - TRACK_R) < 18 ? "APEX CIRCUIT" : bikeRoot.position.z < -170 && Math.abs(bikeRoot.position.x) < 18 ? "HIGHWAY" : "DOWNTOWN";
+        const zoneName = world.isCustomMapLoaded() ? "CUSTOM MAP" : Math.abs(distTrack - TRACK_R) < 18 ? "APEX CIRCUIT" : bikeRoot.position.z < -170 && Math.abs(bikeRoot.position.x) < 18 ? "HIGHWAY" : "DOWNTOWN";
         document.getElementById("zoneLobbyTag").textContent = zoneName;
         if (zoneName === "APEX CIRCUIT") { bonusCD -= dt; if (speed > 18 && bonusCD <= 0) { const pay = 250 * stuntSystem.getBoostMultiplier(); state.cash += pay; bonusCD = 4; showToast(`TRACK SECTOR +$${pay}`); } }
 
