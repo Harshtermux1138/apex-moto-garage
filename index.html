@@ -27,6 +27,7 @@
   <div id="lookZone"></div>
   <div id="toast">NEAR MISS +$150</div>
   <div id="raceHud"></div>
+  <div id="comboHud"></div>
 
   <div id="hud">
     <div class="top">
@@ -103,6 +104,7 @@
         <div class="tab active" data-tab="tune">TUNE</div>
         <div class="tab" data-tab="bikes">BIKES</div>
         <div class="tab" data-tab="paint">PAINT</div>
+        <div class="tab" data-tab="codes">CODES</div>
       </div>
       <div id="tabBody"></div>
     </div>
@@ -114,6 +116,7 @@
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { createApexWorld } from "./world.js";
     import { createRaceSystem } from "./game/races.js";
+    import { createStuntSystem } from "./game/stunts.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -236,10 +239,15 @@
     }
 
     const raceHud = document.getElementById("raceHud");
+    const comboHud = document.getElementById("comboHud");
+    const stuntSystem = createStuntSystem({
+      onToast: showToast,
+      onGrantCash: (amt) => { state.cash += amt; saveLocal(); }
+    });
     const raceSystem = createRaceSystem(scene, {
       track,
       onToast: showToast,
-      onFinishReward: (amt) => { state.cash += amt; saveLocal(); }
+      onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); saveLocal(); }
     });
 
     const colliders = [];
@@ -574,11 +582,26 @@
             saveLocal(); renderTab();
           };
         });
-      } else {
+      } else if (activeTab === "paint") {
         tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div>`;
         tabBody.querySelectorAll(".sw").forEach((sw) => {
           sw.onclick = () => { state.color = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); };
         });
+      } else {
+        const rem = stuntSystem.getRemainingBoost();
+        tabBody.innerHTML = `
+          <div class="code-row">
+            <input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" />
+            <button class="btn btn-accent" id="codeBtn" type="button">CLAIM</button>
+          </div>
+          <div class="item"><div><b>2X Cash Boost</b><small>${rem > 0 ? rem + "s remaining" : "Inactive"}</small></div></div>
+          <div id="codeMsg" class="sub"></div>
+        `;
+        document.getElementById("codeBtn").onclick = () => {
+          const res = stuntSystem.redeemCode(document.getElementById("codeInput").value);
+          document.getElementById("codeMsg").textContent = res.msg;
+          renderTab();
+        };
       }
     }
     document.querySelectorAll(".tab").forEach((t) => {
@@ -605,7 +628,7 @@
     const linesEl = document.getElementById("lines");
     const zoneTag = document.getElementById("zoneTag");
     const cashEl = document.getElementById("cash"), bestEl = document.getElementById("best"), spdEl = document.getElementById("spd"), gearEl = document.getElementById("gear"), rpmEl = document.getElementById("rpm");
-    let last = performance.now(), bonusCD = 0, hitCD = 0, stuntCD = 0;
+    let last = performance.now(), bonusCD = 0, hitCD = 0;
 
     function resolveColliders(pos, radius = 0.7) {
       let collided = false;
@@ -655,13 +678,6 @@
         pitch = THREE.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
 
-        stuntCD = Math.max(0, stuntCD - dt);
-        if (Math.abs(pitch) > 0.28 && stuntCD <= 0) {
-          stuntCD = 2.2;
-          state.cash += 120;
-          showToast(pitch > 0 ? "WHEELIE +$120" : "STOPPIE +$120", "#38bdf8");
-        }
-
         const baseSpin = (speed * dt) / 0.36;
         for (let i = 0; i < wheelParts.length; i++) {
           const wp = wheelParts[i];
@@ -686,6 +702,10 @@
         raceHud.textContent = raceState.hudText;
         raceHud.classList.toggle("show", raceState.active);
 
+        const stuntState = stuntSystem.update(dt, { pitch, speed, paused });
+        comboHud.textContent = stuntState.hudText;
+        comboHud.classList.toggle("show", stuntState.active);
+
         rimLight.position.set(bikeRoot.position.x - 50, 35, bikeRoot.position.z - 60);
 
         for (const car of traffic) {
@@ -698,7 +718,7 @@
             if (hitCD <= 0) { hitCD = 1.2; showToast("CRASH!", "#f87171"); }
           } else if (!car.userData.passed && dz > 3.5 && speed > 16) {
             car.userData.passed = true;
-            if (Math.abs(dx) < 4.8) { state.cash += 150; showToast("NEAR MISS +$150", "#fde047"); }
+            if (Math.abs(dx) < 4.8) stuntSystem.registerNearMiss(150);
           }
         }
 
@@ -706,7 +726,10 @@
         if (Math.abs(distTrack - TRACK_R) < 18) {
           zoneTag.textContent = "APEX RACE TRACK";
           bonusCD -= dt;
-          if (speed > 18 && bonusCD <= 0) { state.cash += 250; bonusCD = 4; showToast("TRACK SECTOR +$250"); }
+          if (speed > 18 && bonusCD <= 0) {
+            const sectorPay = 250 * stuntSystem.getBoostMultiplier();
+            state.cash += sectorPay; bonusCD = 4; showToast(`TRACK SECTOR +$${sectorPay}`);
+          }
         } else if (bikeRoot.position.z < -170 && Math.abs(bikeRoot.position.x) < 18) {
           zoneTag.textContent = "HIGHWAY CORRIDOR";
         } else {
@@ -744,7 +767,7 @@
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.95, bikeRoot.position.z);
         }
 
-        if (speed > 1) state.cash += speed * dt * 2.0;
+        if (speed > 1) state.cash += speed * dt * 2.0 * stuntSystem.getBoostMultiplier();
         const kmh = Math.round(Math.abs(speed) * 3.6);
         if (kmh > state.bestKmh) state.bestKmh = kmh;
 
