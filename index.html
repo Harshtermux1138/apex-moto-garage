@@ -160,6 +160,9 @@
         <div class="tab" data-tab="bikes">Bikes</div>
         <div class="tab" data-tab="paint">Paint</div>
         <div class="tab" data-tab="codes">Codes</div>
+        <div class="tab" data-tab="quests">Quests</div>
+        <div class="tab" data-tab="records">Records</div>
+        <div class="tab" data-tab="settings">Settings</div>
       </div>
       <div id="tabBody"></div>
     </div>
@@ -173,6 +176,7 @@
     import { createRaceSystem } from "./game/races.js";
     import { createStuntSystem } from "./game/stunts.js";
     import { createPhoneGps } from "./game/phone-gps.js";
+    import { createQuestSystem } from "./game/quests.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -194,7 +198,7 @@
     ];
 
     let audioCtx = null, oscSub = null, oscFire = null, oscHarm = null, pipeFilter = null, subFilter = null, masterGain = null, noiseGain = null;
-    let audioUnlocked = false, muted = false, appBackgrounded = false, shiftDipTimer = 0, shiftCooldown = 0, smoothedRpm = 0.14;
+    let audioUnlocked = false, appBackgrounded = false, shiftDipTimer = 0, shiftCooldown = 0, smoothedRpm = 0.14;
     function ensureAudioSynth() {
       if (audioCtx) return;
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -221,6 +225,20 @@
       nSrc.connect(noiseGain); noiseGain.connect(masterGain); masterGain.connect(audioCtx.destination);
       oscSub.start(); oscFire.start(); oscHarm.start(); nSrc.start();
     }
+    let sample = null, sampleGain = null, sampleBike = -1;
+    const sampleCache = new Map();
+    async function loadSample(id) {
+      if (sampleBike === id) return;
+      sampleBike = id;
+      try {
+        if (!sampleCache.has(id)) sampleCache.set(id, await audioCtx.decodeAudioData(await (await fetch(`./sounds/bikeS-${id + 1}.wav`)).arrayBuffer()));
+        if (sampleBike !== id) return;
+        sample?.stop();
+        sample = audioCtx.createBufferSource(); sample.buffer = sampleCache.get(id); sample.loop = true;
+        sampleGain ||= Object.assign(audioCtx.createGain(), {});
+        sample.connect(sampleGain); sampleGain.connect(audioCtx.destination); sample.start();
+      } catch { sampleBike = -1; state.sound = "synth"; }
+    }
     function stopEngineAudioHard() {
       if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
       if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(() => {});
@@ -231,6 +249,10 @@
     }
     function updateEngineSynth(spec, dna, speedAbs, rpmRatio, gearIdx, isRevving, nitro, decel, dt) {
       if (!audioUnlocked || muted || appBackgrounded || paused || !lobby.classList.contains("hidden") || !audioCtx) { stopEngineAudioHard(); return; }
+      const recorded = state.sound === "recorded";
+      if (recorded) loadSample(spec.id);
+      if (sampleGain) sampleGain.gain.setTargetAtTime(recorded ? 0.3 + rpmRatio * 0.5 : 0, audioCtx.currentTime, 0.05);
+      if (sample) sample.playbackRate.setTargetAtTime(0.75 + rpmRatio * 0.9, audioCtx.currentTime, 0.05);
       shiftDipTimer = Math.max(0, shiftDipTimer - dt); shiftCooldown = Math.max(0, shiftCooldown - dt);
       const baseHz = Math.max(26, (spec.baseHz || 42) + (dna.hzOffset || 0));
       const gearRatio = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)][3];
@@ -243,16 +265,18 @@
       subFilter.frequency.setTargetAtTime(baseHz * 3.6 + rpmRatio * 140, t, 0.03);
       pipeFilter.frequency.setTargetAtTime((isRevving ? baseHz * 8 : baseHz * 4) + rpmRatio * 750 * cut, t, 0.03);
       noiseGain.gain.setTargetAtTime((isRevving ? 0.07 : 0.02) + rpmRatio * 0.08 + (decel && speedAbs > 8 ? 0.12 : 0), t, 0.04);
-      masterGain.gain.setTargetAtTime(shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
+      masterGain.gain.setTargetAtTime(recorded && sample ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
     }
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
     localStorage.setItem("apex_pid", playerId);
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, dna: "apex", steerMode: "buttons", giftNextAt: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, dna: "apex", steerMode: "buttons", muted: false, sound: "synth", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     const state = { ...defState, ...saved };
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
+    let muted = !!state.muted;
+    const buzz = (ms) => navigator.vibrate?.(ms);
     const STEER_MODES = ["buttons", "joystick", "gyro"];
     const saveLocal = () => localStorage.setItem("apex_save", JSON.stringify(state));
 
@@ -347,13 +371,21 @@
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
     const raceHud = document.getElementById("raceHud"), comboHud = document.getElementById("comboHud"), gpsHud = document.getElementById("gpsHud");
-    const stuntSystem = createStuntSystem({ onToast: showToast, onGrantCash: (amt) => { state.cash += amt; state.xp += amt * 0.25; saveLocal(); } });
-    const raceSystem = createRaceSystem(scene, { track, onToast: showToast, onFinishReward: (amt) => { state.cash += amt * stuntSystem.getBoostMultiplier(); state.xp += 120; saveLocal(); } });
+    const earn = (cash, xp = 0) => { state.cash += cash; state.xp += xp; saveLocal(); };
+    const quests = createQuestSystem({ state, onReward: (name, cash) => { earn(cash, 200); setTimeout(() => showToast(`QUEST DONE: ${name} +$${cash}`, "#4ade80"), 1000); } });
+    const stuntSystem = createStuntSystem({ onToast: showToast, usedCodes: state.usedCodes, onEvent: (id, n) => { quests.add(id, n); if (id === "nearMiss") buzz(40); }, onGrantCash: (amt) => earn(amt, amt * 0.25) });
+    const raceSystem = createRaceSystem(scene, { track, onToast: showToast, onFinish: ({ id, time, medal, reward }) => {
+      const best = state.records[id], isBest = !best || time < best.time;
+      if (isBest) state.records[id] = { time, medal };
+      const pay = reward * stuntSystem.getBoostMultiplier();
+      earn(pay, 120); quests.add("races", 1); buzz([60, 40, 60]);
+      showToast(`${medal || "FINISH"} ${time.toFixed(1)}s${isBest ? " BEST" : ""} +$${pay}`, "#4ade80");
+    } });
     const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
 
     const colliders = [];
     for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
-    for (let z = -220; z >= -690; z -= 36) { colliders.push({ x: -14.8, z, halfX: 0.55, halfZ: 16.5 }); colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 }); }
+    for (let z = -220; z >= -690; z -= 36) { colliders.push({ x: -14.8, z, halfX: 0.55, halfZ: 16.5 }); if (z !== -328 && z !== -364) colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 }); }
 
     let wheelParts = [];
     const loader = new GLTFLoader(), bikeCache = new Map();
@@ -389,9 +421,11 @@
     equipBike(state.bike);
 
     const lobby = document.getElementById("lobby");
-    document.getElementById("playBtn").onclick = () => { initEngineAudio(); lobby.classList.add("hidden"); };
+    document.getElementById("playBtn").onclick = () => { initEngineAudio(); navigator.wakeLock?.request("screen").catch(() => {}); lobby.classList.add("hidden"); };
     document.getElementById("lobbyOpenBtn").onclick = () => { lobby.classList.remove("hidden"); stopEngineAudioHard(); };
-    document.getElementById("lobbyMuteBtn").onclick = (e) => { muted = !muted; e.currentTarget.textContent = muted ? "Muted" : "Audio On"; if (muted) stopEngineAudioHard(); else initEngineAudio(); };
+    const muteBtn = document.getElementById("lobbyMuteBtn");
+    muteBtn.textContent = muted ? "Muted" : "Audio On";
+    muteBtn.onclick = () => { muted = !muted; state.muted = muted; saveLocal(); muteBtn.textContent = muted ? "Muted" : "Audio On"; if (muted) stopEngineAudioHard(); else initEngineAudio(); };
 
     const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false };
     const activePointers = new Map(), controlEls = {};
@@ -496,7 +530,14 @@
       showToast(s.label);
     };
     document.getElementById("gpsRailBtn").onclick = () => { const wp = phoneGps.cycleWaypoint(); document.getElementById("gpsLbl").textContent = wp ? wp.label.split(" ")[0] : "GPS"; };
-    document.getElementById("giftBtn").onclick = () => { const now = Date.now(); if (now < state.giftNextAt) { showToast("GIFT COOLDOWN", "#94a3b8"); return; } state.cash += 2500; state.xp += 150; state.giftNextAt = now + 180000; saveLocal(); showToast("DAILY GIFT +$2,500", "#4ade80"); };
+    const dayKey = (offset = 0) => new Date(Date.now() + offset * 86400000).toDateString();
+    document.getElementById("giftBtn").onclick = () => {
+      if (state.giftDay === dayKey()) { showToast("COME BACK TOMORROW", "#94a3b8"); return; }
+      state.streak = state.giftDay === dayKey(-1) ? state.streak + 1 : 1;
+      state.giftDay = dayKey();
+      const cash = 2500 + 500 * Math.min(state.streak - 1, 6);
+      earn(cash, 150); showToast(`DAY ${state.streak} GIFT +$${cash}`, "#4ade80");
+    };
 
     const modal = document.getElementById("modal"), tabBody = document.getElementById("tabBody");
     let activeTab = "dna", paused = false;
@@ -508,15 +549,22 @@
       } else if (activeTab === "tune") {
         const ec = state.eng * 500, dc = state.dmp * 400, bc = state.brk * 350;
         tabBody.innerHTML = `<div class="item"><div><b>Engine Lv.${state.eng}</b><small>+Top speed & accel</small></div><button class="pill-btn" id="bEng">$${ec}</button></div><div class="item"><div><b>Damper Lv.${state.dmp}</b><small>Turn stability</small></div><button class="pill-btn" id="bDmp">$${dc}</button></div><div class="item"><div><b>Brakes Lv.${state.brk}</b><small>Reverse & stop</small></div><button class="pill-btn" id="bBrk">$${bc}</button></div>`;
-        document.getElementById("bEng").onclick = () => { if (state.cash >= ec) { state.cash -= ec; state.eng++; saveLocal(); renderTab(); } };
-        document.getElementById("bDmp").onclick = () => { if (state.cash >= dc) { state.cash -= dc; state.dmp++; saveLocal(); renderTab(); } };
-        document.getElementById("bBrk").onclick = () => { if (state.cash >= bc) { state.cash -= bc; state.brk++; saveLocal(); renderTab(); } };
+        document.getElementById("bEng").onclick = () => { if (state.cash >= ec) { state.cash -= ec; state.eng++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); };
+        document.getElementById("bDmp").onclick = () => { if (state.cash >= dc) { state.cash -= dc; state.dmp++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); };
+        document.getElementById("bBrk").onclick = () => { if (state.cash >= bc) { state.cash -= bc; state.brk++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); };
       } else if (activeTab === "bikes") {
         tabBody.innerHTML = BIKES.map((b) => `<div class="item"><div><b>${b.name}</b><small>${(b.maxSpd * 3.6) | 0} km/h</small></div><button class="pill-btn" data-bike="${b.id}">${state.bike === b.id ? "RIDING" : state.owned.includes(b.id) ? "SELECT" : "$" + b.price.toLocaleString()}</button></div>`).join("");
-        tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } saveLocal(); renderTab(); }; });
+        tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
       } else if (activeTab === "paint") {
         tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div>`;
         tabBody.querySelectorAll(".sw").forEach((sw) => { sw.onclick = () => { state.color = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); }; });
+      } else if (activeTab === "quests") {
+        tabBody.innerHTML = quests.list().map((q) => `<div class="item"><div><b>${q.name} · Lv.${q.tier}</b><small>${q.progress} / ${q.target} ${q.unit}</small></div><span class="reward">$${q.cash.toLocaleString()}</span></div>`).join("");
+      } else if (activeTab === "records") {
+        tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
+      } else if (activeTab === "settings") {
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded downloads a few MB per bike</small></div><button class="pill-btn" id="bSound">${state.sound === "recorded" ? "Recorded" : "Synth"}</button></div>`;
+        document.getElementById("bSound").onclick = () => { state.sound = state.sound === "recorded" ? "synth" : "recorded"; saveLocal(); renderTab(); };
       } else {
         const rem = stuntSystem.getRemainingBoost();
         tabBody.innerHTML = `<div class="code-row"><input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" /><button class="pill-btn" id="codeBtn" type="button">CLAIM</button></div><div class="item"><div><b>2X Cash Boost</b><small>${rem > 0 ? rem + "s remaining" : "Inactive"}</small></div></div><div id="codeMsg"></div>`;
@@ -529,7 +577,7 @@
     document.getElementById("shopRailBtn").onclick = () => openModal("tune");
     document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("dna"); };
     document.getElementById("codesQuickBtn").onclick = () => openModal("codes");
-    document.getElementById("questsBtn").onclick = () => showToast("QUEST: FINISH 1 RACE OR 5X COMBO", "#38bdf8");
+    document.getElementById("questsBtn").onclick = () => openModal("quests");
     document.getElementById("menuBtn").onclick = () => openModal("dna");
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
@@ -592,7 +640,7 @@
             if (ox > 0 && oz > 0) {
               if (ox < oz) bikeRoot.position.x += dx >= 0 ? ox : -ox; else bikeRoot.position.z += dz >= 0 ? oz : -oz;
               speed *= 0.65;
-              if (hitCD <= 0) { hitCD = 1.4; showToast("CURB", "#f87171"); }
+              if (hitCD <= 0) { hitCD = 1.4; showToast("CURB", "#f87171"); buzz(80); }
             }
           }
         }
@@ -607,7 +655,7 @@
           for (const car of traffic) {
             car.position.z -= car.userData.spd * dt; if (car.position.z < -690) { car.position.z = -210; car.userData.passed = false; }
             const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
-            if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) { speed *= -0.3; bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8; }
+            if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) { speed *= -0.3; buzz(150); bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8; }
             else if (!car.userData.passed && dz > 3.5 && speed > 16) { car.userData.passed = true; if (Math.abs(dx) < 4.8) stuntSystem.registerNearMiss(150); }
           }
         }
@@ -631,7 +679,7 @@
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.05, bikeRoot.position.z);
         }
 
-        if (speed > 1 && lobby.classList.contains("hidden")) { state.cash += speed * dt * 2 * stuntSystem.getBoostMultiplier(); state.xp += speed * dt * 0.4; }
+        if (speed > 1 && lobby.classList.contains("hidden")) { state.cash += speed * dt * 2 * stuntSystem.getBoostMultiplier(); state.xp += speed * dt * 0.4; quests.add("distance", speed * dt); }
         const kmh = Math.round(Math.abs(speed) * 3.6); if (kmh > state.bestKmh) state.bestKmh = kmh;
         const isRevving = input.gas || nitro || input.wheelie, curGear = GEAR_TABLE[gearIdx - 1];
         const gearLoad = THREE.MathUtils.clamp((Math.abs(speed) - bikeMaxSpd * curGear[0]) / Math.max(1, bikeMaxSpd * (curGear[1] - curGear[0])), 0, 1);
@@ -639,10 +687,12 @@
         if (!manualGear && shiftCooldown <= 0) { if (kmh < 3) gearIdx = 1; else if (gearIdx < 6 && (smoothedRpm > 0.88 || speed > bikeMaxSpd * curGear[1] * 0.98)) shiftGear(1); else if (gearIdx > 1 && speed < bikeMaxSpd * curGear[0] * 0.82) shiftGear(-1); }
 
         updateEngineSynth(spec, dna, Math.abs(speed), smoothedRpm, gearIdx, isRevving, nitro, !isRevving && speed > 4, dt);
+        const fov = 62 + Math.min(1, Math.abs(speed) / 60) * 12 + (nitro ? 5 : 0);
+        cam.fov = THREE.MathUtils.lerp(cam.fov, fov, 1 - Math.exp(-5 * dt)); cam.updateProjectionMatrix();
         document.getElementById("lines").style.opacity = nitro || kmh > 175 ? "1" : "0";
-        const giftRem = Math.max(0, Math.ceil((state.giftNextAt - Date.now()) / 1000));
-        document.getElementById("giftBadge").style.display = giftRem === 0 ? "flex" : "none";
-        document.getElementById("giftTimer").textContent = giftRem === 0 ? "READY" : `${Math.floor(giftRem / 60)}:${String(giftRem % 60).padStart(2, "0")}`;
+        const giftReady = state.giftDay !== new Date().toDateString();
+        document.getElementById("giftBadge").style.display = giftReady ? "flex" : "none";
+        document.getElementById("giftTimer").textContent = giftReady ? "READY" : `DAY ${state.streak}`;
         document.getElementById("cash").textContent = Math.floor(state.cash).toLocaleString();
         document.getElementById("lvlVal").textContent = Math.max(1, Math.floor(1 + state.xp / 500));
         drawTach(smoothedRpm, kmh);

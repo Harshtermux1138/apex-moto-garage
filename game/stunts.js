@@ -1,4 +1,4 @@
-export function createStuntSystem({ onToast, onGrantCash }) {
+export function createStuntSystem({ onToast, onGrantCash, onEvent = () => {}, usedCodes = [] }) {
   let combo = 0;
   let comboTimer = 0;
   let wheelieTime = 0;
@@ -15,6 +15,7 @@ export function createStuntSystem({ onToast, onGrantCash }) {
     const mult = getBoostMultiplier();
     const payout = Math.round((amount + combo * 35) * mult);
     onGrantCash(payout);
+    onEvent("nearMiss", 1);
     onToast(`NEAR MISS x${combo} +$${payout}`, "#fde047");
   }
 
@@ -30,6 +31,8 @@ export function createStuntSystem({ onToast, onGrantCash }) {
     const code = String(raw || "").trim().toUpperCase();
     const sec = CODES[code];
     if (!sec) return { ok: false, msg: "Invalid code" };
+    if (usedCodes.includes(code)) return { ok: false, msg: "Code already used" };
+    usedCodes.push(code);
     boostUntil = Math.max(boostUntil, Date.now()) + sec * 1000;
     return { ok: true, msg: `2X Cash Boost active (+${sec}s)` };
   }
@@ -44,6 +47,7 @@ export function createStuntSystem({ onToast, onGrantCash }) {
     }
     if (pitch > 0.26 && speed > 8) {
       wheelieTime += dt;
+      onEvent("wheelie", dt);
       if (wheelieTime >= 1.5) {
         wheelieTime = 0;
         const pay = Math.round(90 * getBoostMultiplier());

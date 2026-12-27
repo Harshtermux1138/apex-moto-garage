@@ -132,6 +132,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
   fallbackGroup.add(ring);
   groundMeshes.push(ring);
 
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.4 });
+  const railGeo = new THREE.BoxGeometry(0.5, 0.7, 33);
+  for (let z = -220; z >= -690; z -= 36) {
+    for (const x of [-14.8, 14.8]) {
+      if (x > 0 && (z === -328 || z === -364)) continue; // exit to the circuit
+      const rail = new THREE.Mesh(railGeo, railMat);
+      rail.position.set(x, 0.55, z);
+      fallbackGroup.add(rail);
+    }
+  }
+
   const bldgTexA = makeBuildingTexture(0.5);
   const bldgTexB = makeBuildingTexture(0.32);
   const matA = new THREE.MeshStandardMaterial({ map: bldgTexA, roughness: 0.55, metalness: 0.25 });

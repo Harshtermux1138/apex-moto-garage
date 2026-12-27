@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v8";
+const CACHE = "apex-moto-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,7 +8,8 @@ const ASSETS = [
   "./world.js",
   "./game/races.js",
   "./game/stunts.js",
-  "./game/phone-gps.js"
+  "./game/phone-gps.js",
+  "./game/quests.js"
 ];
 
 self.addEventListener("install", (e) => {

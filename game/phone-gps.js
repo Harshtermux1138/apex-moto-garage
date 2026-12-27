@@ -4,6 +4,7 @@ export function createPhoneGps(scene, { track, onToast }) {
   const waypoints = [
     { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
     { label: "CIRCUIT", pos: new THREE.Vector3(track.cx, 0.5, track.cz) },
+    { label: "CITY RACE", pos: new THREE.Vector3(-55, 0.5, 40) },
     { label: "DOWNTOWN", pos: new THREE.Vector3(0, 0.5, 45) }
   ];
 

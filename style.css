@@ -116,7 +116,9 @@ body.hud-hidden.stealth-drive .steer-stack,body.hud-hidden.stealth-drive .pedal-
 .dna-card.active{border-color:#38bdf8;box-shadow:0 0 0 1px rgba(56,189,248,.45)}
 .dna-card b{display:block;font-size:11px;text-transform:uppercase}
 .dna-card small{display:block;font-size:9px;color:#94a3b8;margin-top:3px}
+#tabBody{display:flex;flex-direction:column;gap:8px}
 .code-row{display:flex;gap:8px}
+.reward{font-size:11px;font-weight:800;color:#34d399;white-space:nowrap}
 .code-in{flex:1;background:#06090f;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:9px 10px;font-size:11px;font-weight:800;text-transform:uppercase;user-select:text}
 .swatches{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:6px 0}
 .sw{width:36px;height:36px;border-radius:999px;border:1px solid #cbd5e1;cursor:pointer}
