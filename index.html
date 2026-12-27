@@ -113,7 +113,6 @@
     ];
     const PAINTS = [0x0ea5e9, 0xef4444, 0x22c55e, 0xf97316, 0xeab308, 0xa855f7, 0xf8fafc, 0x111827];
 
-    // WAV loop engine player (switches per bike and scales pitch with RPM)
     const engineAudio = new Audio();
     engineAudio.loop = true;
     engineAudio.preload = "auto";
@@ -268,67 +267,43 @@
     let wheelParts = [];
     let hasGlbModel = false;
 
-    function buildWheelAxlePivots(root, spec, isGlb) {
+    const EXCLUDE_WHEEL_RE = /\b(body|fairing|tank|frame|engine|motor|seat|saddle|mirror|light|lamp|headlight|taillight|exhaust|muffler|brake|caliper|swingarm|fork|handle|bar|fender|cowling|chassis|aero|wing)\b/;
+    const INCLUDE_WHEEL_RE = /\b(wheel|tire|tyre|rim|front_wheel|rear_wheel|front_tire|rear_tire|front_rim|rear_rim)\b/;
+
+    function findSafeWheelNodes(root, spec, isGlb) {
+      if (!isGlb) {
+        const parts = [];
+        root.traverse((ch) => {
+          if (ch.isMesh && INCLUDE_WHEEL_RE.test((ch.name || "").toLowerCase())) {
+            parts.push({ obj: ch, dir: spec.wheelDir || -1 });
+          }
+        });
+        return parts;
+      }
+
       root.updateMatrixWorld(true);
       const rootBox = new THREE.Box3().setFromObject(root);
       const rootSize = new THREE.Vector3();
       rootBox.getSize(rootSize);
 
-      const meshes = [];
+      const matched = [];
       root.traverse((ch) => {
-        if (!ch.isMesh || !ch.geometry) return;
+        if (!ch.isMesh) return;
         let p = ch, path = "";
         while (p) { path += " " + (p.name || "").toLowerCase(); p = p.parent; }
-        const isNamedWheel = /\b(wheel|tire|tyre|rim|spoke|disc|rotor|front_wheel|rear_wheel)\b/.test(path);
+        if (EXCLUDE_WHEEL_RE.test(path)) return;
+        if (!INCLUDE_WHEEL_RE.test(path)) return;
+
         const b = new THREE.Box3().setFromObject(ch);
-        const sz = new THREE.Vector3(); b.getSize(sz);
-        const dims = [sz.x, sz.y, sz.z].sort((a, c) => a - c);
-        const isLowDisc = dims[0] > 0.02 && dims[2] > 0.3 && dims[2] < 1.15 && b.min.y < rootBox.min.y + rootSize.y * 0.58;
-        if ((isNamedWheel || isLowDisc) && (!isGlb || sz.z < rootSize.z * 0.78)) {
-          const cWorld = new THREE.Vector3(); b.getCenter(cWorld);
-          meshes.push({ mesh: ch, cWorld, z: cWorld.z });
-        }
+        const sz = new THREE.Vector3();
+        b.getSize(sz);
+        // Guard against misnamed whole-bike or large body meshes
+        if (sz.y > rootSize.y * 0.72 || sz.z > rootSize.z * 0.55) return;
+        matched.push({ obj: ch, dir: spec.wheelDir || -1 });
       });
 
-      if (!meshes.length) return [];
-
-      const clusters = [];
-      for (const m of meshes) {
-        let cluster = clusters.find((cl) => Math.abs(cl.z - m.z) < 0.32);
-        if (!cluster) {
-          cluster = { z: m.z, center: m.cWorld.clone(), items: [] };
-          clusters.push(cluster);
-        }
-        cluster.items.push(m);
-        cluster.center.set(0, 0, 0);
-        cluster.items.forEach((it) => cluster.center.add(it.cWorld));
-        cluster.center.divideScalar(cluster.items.length);
-      }
-
-      const pivots = [];
-      for (const cl of clusters) {
-        const parent = cl.items[0].mesh.parent;
-        if (!parent) continue;
-        const hubLocal = parent.worldToLocal(cl.center.clone());
-        const pivot = new THREE.Group();
-        pivot.position.copy(hubLocal);
-        parent.add(pivot);
-
-        for (const it of cl.items) {
-          const mesh = it.mesh;
-          const mParent = mesh.parent;
-          if (!mParent) continue;
-          const localCenter = mParent.worldToLocal(cl.center.clone());
-          const geo = mesh.geometry.clone();
-          geo.translate(-localCenter.x, -localCenter.y, -localCenter.z);
-          mesh.geometry = geo;
-          mesh.position.set(0, 0, 0);
-          mParent.remove(mesh);
-          pivot.add(mesh);
-        }
-        pivots.push({ pivot, dir: spec.wheelDir || -1 });
-      }
-      return pivots;
+      // Only spin if we found a small, believable set of wheel meshes
+      return matched.length > 0 && matched.length <= 8 ? matched : [];
     }
 
     function buildFallbackBike(colorHex) {
@@ -373,7 +348,7 @@
         c.rotation.y = spec.yawFix || 0;
         applyTint(c, state.color);
         bikeHolder.add(c);
-        wheelParts = buildWheelAxlePivots(c, spec, isGlb);
+        wheelParts = findSafeWheelNodes(c, spec, isGlb);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
       mount(buildFallbackBike(state.color), false);
@@ -587,7 +562,7 @@
         const baseSpin = (speed * dt) / 0.36;
         for (let i = 0; i < wheelParts.length; i++) {
           const wp = wheelParts[i];
-          wp.pivot.rotation.x += baseSpin * wp.dir;
+          wp.obj.rotation.x += baseSpin * wp.dir;
         }
         cockpitGroup.rotation.y = steer * 0.2;
 
