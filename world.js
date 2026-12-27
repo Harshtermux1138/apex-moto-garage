@@ -140,7 +140,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   for (let gx = -2; gx <= 2; gx++) {
     for (let gz = -2; gz <= 2; gz++) {
-      if (gx === 0 && gz === 0) continue;
+      if (gx === 0) continue; // the highway runs along x = 0
       const h = 22 + ((Math.abs(gx * 17 + gz * 31) % 6) * 11);
       const b = new THREE.Mesh(bldgGeo, (gx + gz) % 2 === 0 ? matA : matB);
       b.scale.set(1, h, 1);

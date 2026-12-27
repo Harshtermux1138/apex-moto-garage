@@ -352,7 +352,7 @@
     const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
 
     const colliders = [];
-    for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx || gz) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
+    for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
     for (let z = -220; z >= -690; z -= 36) { colliders.push({ x: -14.8, z, halfX: 0.55, halfZ: 16.5 }); colliders.push({ x: 14.8, z, halfX: 0.55, halfZ: 16.5 }); }
 
     let wheelParts = [];
