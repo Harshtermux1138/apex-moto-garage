@@ -107,14 +107,23 @@
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
     const BIKES = [
-      { id: 0, name: "Apex 400R", file: "bike-1.glb", price: 0, maxSpd: 36, accel: 17, yawFix: 0, sound: { base: 68, wave: "sawtooth", harm: 2.0, filter: 620 } },
-      { id: 1, name: "Vortex 600RR", file: "bike-2.glb", price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, sound: { base: 108, wave: "sawtooth", harm: 4.0, filter: 1450 } },
-      { id: 2, name: "Phantom 1000X", file: "bike-3.glb", price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, sound: { base: 86, wave: "square", harm: 3.0, filter: 980 } }
+      {
+        id: 0, name: "Apex 400R", file: "bike-1.glb", price: 0, maxSpd: 36, accel: 17, yawFix: 0, wheelDir: -1,
+        sound: { pulses: 2, baseHz: 58, topHz: 210, bpFreq: 780, bpQ: 1.8, grit: 0.35 }
+      },
+      {
+        id: 1, name: "Vortex 600RR", file: "bike-2.glb", price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, wheelDir: 1,
+        sound: { pulses: 4, baseHz: 95, topHz: 420, bpFreq: 1950, bpQ: 2.6, grit: 0.25 }
+      },
+      {
+        id: 2, name: "Phantom 1000X", file: "bike-3.glb", price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, wheelDir: 1,
+        sound: { pulses: 4, baseHz: 72, topHz: 315, bpFreq: 1320, bpQ: 2.1, grit: 0.42 }
+      }
     ];
     const PAINTS = [0x0ea5e9, 0xef4444, 0x22c55e, 0xf97316, 0xeab308, 0xa855f7, 0xf8fafc, 0x111827];
 
-    // Web Audio engine synth (different rev character per bike)
-    let audioCtx = null, osc1 = null, osc2 = null, engineFilter = null, engineGain = null;
+    // Sportbike exhaust synthesizer (firing-pulse AM + exhaust noise + resonant bandpass)
+    let audioCtx = null, masterGain = null, pulseOsc = null, pulseGain = null, exhaustFilter = null, subOsc = null, subGain = null;
     function initEngineAudio() {
       if (audioCtx) {
         if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
@@ -123,41 +132,74 @@
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       audioCtx = new Ctx();
-      engineFilter = audioCtx.createBiquadFilter();
-      engineFilter.type = "lowpass";
-      engineFilter.frequency.value = 600;
 
-      engineGain = audioCtx.createGain();
-      engineGain.gain.value = 0.0001;
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.0001;
+      masterGain.connect(audioCtx.destination);
 
-      osc1 = audioCtx.createOscillator();
-      osc2 = audioCtx.createOscillator();
-      osc1.type = "sawtooth";
-      osc2.type = "triangle";
-      osc1.frequency.value = 70;
-      osc2.frequency.value = 140;
+      // Exhaust crackle noise buffer
+      const bufLen = audioCtx.sampleRate * 1.5;
+      const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-(i % 1200) / 900);
 
-      osc1.connect(engineFilter);
-      osc2.connect(engineFilter);
-      engineFilter.connect(engineGain);
-      engineGain.connect(audioCtx.destination);
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      noiseSrc.loop = true;
 
-      osc1.start();
-      osc2.start();
+      exhaustFilter = audioCtx.createBiquadFilter();
+      exhaustFilter.type = "bandpass";
+      exhaustFilter.frequency.value = 1200;
+      exhaustFilter.Q.value = 2.0;
+
+      // Amplitude modulation for cylinder firing pulses
+      pulseGain = audioCtx.createGain();
+      pulseGain.gain.value = 0.35;
+
+      pulseOsc = audioCtx.createOscillator();
+      pulseOsc.type = "sawtooth";
+      pulseOsc.frequency.value = 90;
+
+      const pulseDepth = audioCtx.createGain();
+      pulseDepth.gain.value = 0.35;
+      pulseOsc.connect(pulseDepth);
+      pulseDepth.connect(pulseGain.gain);
+
+      // Deep exhaust rumble
+      subOsc = audioCtx.createOscillator();
+      subOsc.type = "triangle";
+      subOsc.frequency.value = 65;
+      subGain = audioCtx.createGain();
+      subGain.gain.value = 0.28;
+
+      noiseSrc.connect(exhaustFilter);
+      exhaustFilter.connect(pulseGain);
+      pulseGain.connect(masterGain);
+
+      subOsc.connect(subGain);
+      subGain.connect(masterGain);
+
+      noiseSrc.start();
+      pulseOsc.start();
+      subOsc.start();
     }
 
     function updateEngineAudio(spec, speedAbs, rpmRatio, isRevving) {
       if (!audioCtx || audioCtx.state !== "running") return;
       const now = audioCtx.currentTime;
       const s = spec.sound || BIKES[0].sound;
-      const revBoost = isRevving ? 1.55 : 1.0;
-      const freq = s.base * (0.9 + rpmRatio * 2.4 * revBoost + (speedAbs / 55) * 0.8);
-      osc1.type = s.wave;
-      osc1.frequency.setTargetAtTime(freq, now, 0.05);
-      osc2.frequency.setTargetAtTime(freq * s.harm, now, 0.05);
-      engineFilter.frequency.setTargetAtTime(s.filter * (0.6 + rpmRatio * 2.1 * revBoost), now, 0.06);
-      const targetGain = isRevving || speedAbs > 0.6 ? 0.085 : 0.025;
-      engineGain.gain.setTargetAtTime(targetGain, now, 0.08);
+      const load = isRevving ? 1.0 : 0.35;
+      const rpmNorm = Math.min(1, rpmRatio * 0.72 + (speedAbs / 52) * 0.45 + (isRevving ? 0.22 : 0));
+
+      const fireHz = (s.baseHz + (s.topHz - s.baseHz) * rpmNorm) * (s.pulses / 4);
+      pulseOsc.frequency.setTargetAtTime(fireHz, now, 0.04);
+      subOsc.frequency.setTargetAtTime(s.baseHz * (0.85 + rpmNorm * 1.4), now, 0.05);
+      exhaustFilter.frequency.setTargetAtTime(s.bpFreq * (0.55 + rpmNorm * 1.85), now, 0.05);
+      exhaustFilter.Q.setTargetAtTime(s.bpQ, now, 0.08);
+      subGain.gain.setTargetAtTime(0.18 + s.grit * 0.25, now, 0.08);
+
+      const targetVol = isRevving || speedAbs > 0.6 ? (0.14 + load * 0.14) : 0.045;
+      masterGain.gain.setTargetAtTime(targetVol, now, 0.07);
     }
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
@@ -280,65 +322,67 @@
     let wheelParts = [];
     let hasGlbModel = false;
 
-    function detectSpinAxis(obj) {
-      const box = new THREE.Box3().setFromObject(obj);
-      const s = new THREE.Vector3();
-      box.getSize(s);
-      if (s.x <= s.y && s.x <= s.z) return "x";
-      if (s.z <= s.x && s.z <= s.y) return "z";
-      return "x";
-    }
-
-    function buildIndividualWheelPivots(root, isGlb) {
+    // Group wheel/rim/tyre meshes by axle hub so each wheel spins strictly around its X axle
+    function buildWheelAxlePivots(root, spec, isGlb) {
       root.updateMatrixWorld(true);
       const rootBox = new THREE.Box3().setFromObject(root);
       const rootSize = new THREE.Vector3();
       rootBox.getSize(rootSize);
 
-      const tyres = [], rims = [], fallbackDiscs = [];
+      const meshes = [];
       root.traverse((ch) => {
-        if (!ch.isMesh) return;
+        if (!ch.isMesh || !ch.geometry) return;
         let p = ch, path = "";
         while (p) { path += " " + (p.name || "").toLowerCase(); p = p.parent; }
-        if (/\b(tire|tyre)\b/.test(path)) { tyres.push(ch); return; }
-        if (/\b(rim|spoke|disc|rotor)\b/.test(path)) { rims.push(ch); return; }
-        if (/\b(wheel|front_wheel|rear_wheel)\b/.test(path)) { tyres.push(ch); return; }
+        const isNamedWheel = /\b(wheel|tire|tyre|rim|spoke|disc|rotor|front_wheel|rear_wheel)\b/.test(path);
         const b = new THREE.Box3().setFromObject(ch);
         const sz = new THREE.Vector3(); b.getSize(sz);
         const dims = [sz.x, sz.y, sz.z].sort((a, c) => a - c);
-        if (dims[0] > 0.03 && dims[2] > 0.35 && dims[2] < 1.1 && dims[0] < dims[2] * 0.65 && b.min.y < rootBox.min.y + rootSize.y * 0.55) {
-          fallbackDiscs.push({ mesh: ch, centerZ: (b.min.z + b.max.z) * 0.5 });
+        const isLowDisc = dims[0] > 0.02 && dims[2] > 0.3 && dims[2] < 1.15 && b.min.y < rootBox.min.y + rootSize.y * 0.58;
+        if ((isNamedWheel || isLowDisc) && (!isGlb || sz.z < rootSize.z * 0.78)) {
+          const cWorld = new THREE.Vector3(); b.getCenter(cWorld);
+          meshes.push({ mesh: ch, cWorld, z: cWorld.z });
         }
       });
 
-      let parts = [...tyres, ...rims];
-      if (!parts.length && fallbackDiscs.length) {
-        fallbackDiscs.sort((a, b) => a.centerZ - b.centerZ);
-        parts = fallbackDiscs.length >= 2 ? [fallbackDiscs[0].mesh, fallbackDiscs[fallbackDiscs.length - 1].mesh] : [fallbackDiscs[0].mesh];
+      if (!meshes.length) return [];
+
+      // Cluster into front/rear axle hubs by Z distance
+      const clusters = [];
+      for (const m of meshes) {
+        let cluster = clusters.find((cl) => Math.abs(cl.z - m.z) < 0.32);
+        if (!cluster) {
+          cluster = { z: m.z, center: m.cWorld.clone(), items: [] };
+          clusters.push(cluster);
+        }
+        cluster.items.push(m);
+        cluster.center.set(0, 0, 0);
+        cluster.items.forEach((it) => cluster.center.add(it.cWorld));
+        cluster.center.divideScalar(cluster.items.length);
       }
 
       const pivots = [];
-      for (const mesh of parts) {
-        const parent = mesh.parent;
-        if (!parent || !mesh.geometry) continue;
-        const box = new THREE.Box3().setFromObject(mesh);
-        const size = new THREE.Vector3(); box.getSize(size);
-        if (isGlb && size.z >= rootSize.z * 0.78) continue;
-
-        const centerWorld = new THREE.Vector3(); box.getCenter(centerWorld);
-        const centerLocal = parent.worldToLocal(centerWorld.clone());
-        const axis = detectSpinAxis(mesh);
+      for (const cl of clusters) {
+        const parent = cl.items[0].mesh.parent;
+        if (!parent) continue;
+        const hubLocal = parent.worldToLocal(cl.center.clone());
         const pivot = new THREE.Group();
-        pivot.position.copy(centerLocal);
+        pivot.position.copy(hubLocal);
         parent.add(pivot);
 
-        const geo = mesh.geometry.clone();
-        geo.translate(-centerLocal.x, -centerLocal.y, -centerLocal.z);
-        mesh.geometry = geo;
-        mesh.position.set(0, 0, 0);
-        parent.remove(mesh);
-        pivot.add(mesh);
-        pivots.push({ pivot, axis });
+        for (const it of cl.items) {
+          const mesh = it.mesh;
+          const mParent = mesh.parent;
+          if (!mParent) continue;
+          const localCenter = mParent.worldToLocal(cl.center.clone());
+          const geo = mesh.geometry.clone();
+          geo.translate(-localCenter.x, -localCenter.y, -localCenter.z);
+          mesh.geometry = geo;
+          mesh.position.set(0, 0, 0);
+          mParent.remove(mesh);
+          pivot.add(mesh);
+        }
+        pivots.push({ pivot, dir: spec.wheelDir || -1 });
       }
       return pivots;
     }
@@ -384,7 +428,7 @@
         c.rotation.y = spec.yawFix || 0;
         applyTint(c, state.color);
         bikeHolder.add(c);
-        wheelParts = buildIndividualWheelPivots(c, isGlb);
+        wheelParts = buildWheelAxlePivots(c, spec, isGlb);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
       mount(buildFallbackBike(state.color), false);
@@ -582,7 +626,6 @@
         const turnRate = (1.68 + state.dmp * 0.12) * Math.min(1, Math.abs(speed) / 6 + 0.25);
         yaw += steer * turnRate * dt * (speed >= -0.5 ? 1 : -1);
 
-        // Wheelie / Stoppie pitch
         let targetPitch = 0;
         if (input.wheelie && speed > 3) targetPitch = 0.44;
         else if (input.stoppie && speed > 6) targetPitch = -0.34;
@@ -596,10 +639,10 @@
           showToast(pitch > 0 ? "WHEELIE +$120" : "STOPPIE +$120", "#38bdf8");
         }
 
-        const spin = -(speed * dt) / 0.36;
+        const baseSpin = (speed * dt) / 0.36;
         for (let i = 0; i < wheelParts.length; i++) {
           const wp = wheelParts[i];
-          wp.pivot.rotation[wp.axis] += spin;
+          wp.pivot.rotation.x += baseSpin * wp.dir;
         }
         cockpitGroup.rotation.y = steer * 0.2;
 
