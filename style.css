@@ -1,89 +1,88 @@
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
-html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#070a10;color:#f1f5f9;font-family:"Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:manipulation}
+html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#05080f;color:#f1f5f9;font-family:"Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:manipulation}
 #lookZone{position:fixed;top:0;right:22%;width:38%;height:68%;z-index:2;touch-action:none}
-#vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(circle at center,transparent 58%,rgba(2,6,23,.52) 100%)}
-#lines{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .12s;background:radial-gradient(circle at center,transparent 50%,rgba(56,189,248,.2) 100%)}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(circle at center,transparent 52%,rgba(2,6,23,.68) 100%)}
+#lines{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .14s;background:radial-gradient(circle at center,transparent 46%,rgba(56,189,248,.28) 100%)}
 
-/* Title / Lobby Overlay */
-#lobby{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:space-between;padding:18px;background:linear-gradient(180deg,rgba(4,7,14,.55),rgba(4,7,14,.16) 45%,rgba(4,7,14,.78))}
+/* Lobby */
+#lobby{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:space-between;padding:18px;background:linear-gradient(180deg,rgba(4,7,14,.62),rgba(4,7,14,.18) 45%,rgba(4,7,14,.86))}
 #lobby.hidden{display:none}
 .lobby-top{display:flex;justify-content:space-between;align-items:center}
-.event-pill{background:linear-gradient(180deg,#991b1b,#450a0a);border:1px solid rgba(248,113,113,.55);color:#fef2f2;font-weight:800;font-size:10px;letter-spacing:1.8px;padding:7px 14px;border-radius:4px;text-transform:uppercase}
+.event-pill{background:linear-gradient(180deg,#b91c1c,#450a0a);border:1px solid rgba(248,113,113,.6);color:#fef2f2;font-weight:900;font-size:10px;letter-spacing:1.8px;padding:7px 14px;border-radius:6px;text-transform:uppercase}
 .lobby-center{display:flex;flex-direction:column;align-items:center;gap:10px;margin:auto}
-.logo-title{font-size:clamp(32px,6vw,54px);font-weight:900;font-style:italic;letter-spacing:4px;color:#fff;text-shadow:0 10px 30px rgba(0,0,0,.85);text-transform:uppercase}
-.play-btn{min-width:230px;padding:13px 28px;border-radius:4px;border:1px solid rgba(248,113,113,.75);background:linear-gradient(180deg,#dc2626,#7f1d1d);color:#fff;font-size:15px;font-weight:900;letter-spacing:2px;text-transform:uppercase;cursor:pointer}
-.shop-lobby-btn{min-width:200px;padding:10px 24px;border-radius:4px;border:1px solid rgba(226,232,240,.35);background:linear-gradient(180deg,#1e293b,#0f172a);color:#f8fafc;font-size:13px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;cursor:pointer}
-.lobby-ver{font-size:10px;font-weight:700;letter-spacing:1.4px;color:rgba(226,232,240,.75);text-align:right;text-transform:uppercase}
+.logo-title{font-size:clamp(34px,6.5vw,58px);font-weight:900;font-style:italic;letter-spacing:4px;color:#fff;text-shadow:0 12px 34px rgba(0,0,0,.9);text-transform:uppercase}
+.play-btn{min-width:236px;padding:13px 28px;border-radius:6px;border:1px solid rgba(248,113,113,.8);background:linear-gradient(180deg,#ef4444,#7f1d1d);color:#fff;font-size:15px;font-weight:900;letter-spacing:2px;text-transform:uppercase;cursor:pointer}
+.shop-lobby-btn{min-width:206px;padding:10px 24px;border-radius:6px;border:1px solid rgba(226,232,240,.35);background:linear-gradient(180deg,#1e293b,#0f172a);color:#f8fafc;font-size:13px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;cursor:pointer}
+.lobby-ver{font-size:10px;font-weight:700;letter-spacing:1.4px;color:rgba(226,232,240,.78);text-align:right;text-transform:uppercase}
 
-/* Top Bar */
+/* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 .top-bar{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
 .top-group{display:flex;align-items:center;gap:6px;pointer-events:auto;flex-wrap:wrap}
-.pill-btn{background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);color:#e2e8f0;border-radius:999px;padding:6px 12px;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:6px;touch-action:manipulation}
-.pill-btn:active,.pill-btn.pressed{border-color:#38bdf8;color:#fff}
+.pill-btn{background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.28);color:#e2e8f0;border-radius:999px;padding:6px 12px;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:6px;touch-action:manipulation}
 .pill-btn.icon-only{width:34px;height:34px;padding:0;justify-content:center}
 .pill-btn.active{background:#e2e8f0;color:#070a10;border-color:#fff}
 
 /* Left Rail */
 .left-rail{position:fixed;left:12px;top:54px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
-.rail-btn{position:relative;width:46px;height:46px;border-radius:14px;background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;backdrop-filter:blur(8px);touch-action:manipulation}
+.rail-btn{position:relative;width:46px;height:46px;border-radius:14px;background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.25);color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;backdrop-filter:blur(8px);touch-action:manipulation}
 .rail-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8}
 .badge{position:absolute;top:-4px;right:-4px;background:#dc2626;color:#fff;font-size:9px;font-weight:900;min-width:15px;height:15px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 3px}
 .gift-timer{font-size:7px;color:#94a3b8;font-weight:800;letter-spacing:.4px}
 
-/* Bottom-Left Cash & Level */
+/* Wallet */
 .wallet-row{position:fixed;left:12px;bottom:14px;display:flex;align-items:center;gap:6px;pointer-events:auto}
-.cash-pill{background:rgba(8,16,14,.92);border:1px solid rgba(52,211,153,.42);border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;letter-spacing:.5px;color:#34d399;font-variant-numeric:tabular-nums}
+.cash-pill{background:rgba(8,16,14,.92);border:1px solid rgba(52,211,153,.42);border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;color:#34d399;font-variant-numeric:tabular-nums}
 .cash-plus{width:22px;height:22px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#e2e8f0;font-size:14px;font-weight:800;cursor:pointer;line-height:1}
 .lvl-box{width:42px;height:38px;border-radius:12px;background:rgba(10,14,22,.92);border:1px solid rgba(148,163,184,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
-.lvl-box small{font-size:7px;color:#94a3b8;font-weight:800;letter-spacing:.8px}
-.lvl-box b{font-size:13px;color:#f8fafc;font-variant-numeric:tabular-nums}
+.lvl-box small{font-size:7px;color:#94a3b8;font-weight:800}
+.lvl-box b{font-size:13px;color:#f8fafc}
 
-/* Left Handlebar Steering + Wheelie Icons */
+/* Left Controls */
 .steer-stack{position:fixed;left:72px;bottom:76px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:auto;z-index:7}
-.wheelie-btn{width:48px;height:48px;border-radius:999px;background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.34);color:#cbd5e1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;backdrop-filter:blur(8px)}
-.wheelie-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wheelie-btn{width:48px;height:48px;border-radius:999px;background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.34);color:#cbd5e1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none}
+.wheelie-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9}
 .wheelie-btn.active,.wheelie-btn.pressed{background:#f59e0b;color:#070a10;border-color:#fde68a}
 .arrow-row{display:flex;gap:10px}
-.arrow-btn{width:56px;height:56px;border-radius:999px;background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.36);box-shadow:inset 0 1px 0 rgba(255,255,255,.09);color:#f8fafc;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;backdrop-filter:blur(8px)}
-.arrow-btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.arrow-btn{width:56px;height:56px;border-radius:999px;background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.36);color:#f8fafc;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none}
+.arrow-btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.3}
 .arrow-btn.pressed{background:rgba(56,189,248,.35);border-color:#38bdf8;color:#fff;transform:scale(.95)}
 
-/* Center Analog Tachometer + Manual Shift Pads */
+/* Center Tach */
 .tach-wrap{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:154px;height:130px;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 #tachCanvas{width:154px;height:118px}
 .tach-readout{position:absolute;bottom:7px;display:flex;flex-direction:column;align-items:center;line-height:1.05}
-.tach-gear{font-size:15px;font-weight:900;color:#ef4444;letter-spacing:.5px}
+.tach-gear{font-size:15px;font-weight:900;color:#ef4444}
 .tach-spd{font-size:16px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
 .tach-unit{font-size:7px;color:#94a3b8;font-weight:800;letter-spacing:1.4px}
-.shift-pads{position:fixed;right:76px;bottom:30px;display:none;flex-direction:column;gap:8px;pointer-events:auto;z-index:8}
+.shift-pads{position:fixed;right:78px;bottom:34px;display:none;flex-direction:column;gap:8px;pointer-events:auto;z-index:8}
 body.manual-mode .shift-pads{display:flex}
-.shift-btn{width:40px;height:40px;border-radius:999px;background:rgba(10,14,22,.92);border:1px solid rgba(249,115,22,.72);color:#fed7aa;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none}
-.shift-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.shift-btn{width:38px;height:38px;border-radius:999px;background:rgba(10,14,22,.92);border:1px solid rgba(249,115,22,.72);color:#fed7aa;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none}
+.shift-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.4}
 .shift-btn.pressed{background:#f97316;color:#070a10}
-.light-btn{position:fixed;left:calc(50% - 94px);bottom:18px;width:40px;height:40px;border-radius:999px;background:rgba(10,14,22,.9);border:1px solid rgba(148,163,184,.34);color:#e2e8f0;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;touch-action:manipulation}
-.light-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.light-btn{position:fixed;left:calc(50% - 94px);bottom:18px;width:40px;height:40px;border-radius:999px;background:rgba(10,14,22,.9);border:1px solid rgba(148,163,184,.34);color:#e2e8f0;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto}
+.light-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9}
 .light-btn.active{border-color:#fde047;color:#fde047}
 
-/* Right Single-Side Handlebar Control Stack (NO2, BRK, GAS) */
-.pedal-row{position:fixed;right:16px;bottom:10px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:auto;z-index:7}
-.handlebar-spine{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 6px;border-radius:999px;background:linear-gradient(180deg,rgba(15,23,42,.85),rgba(7,10,16,.94));border:1px solid rgba(148,163,184,.28);box-shadow:0 12px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(10px)}
-.grip-btn{width:46px;height:46px;border-radius:999px;background:rgba(15,23,42,.92);border:1.5px solid rgba(148,163,184,.38);color:#f8fafc;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;transition:transform .08s,border-color .12s,background .12s}
-.grip-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.grip-btn.nitro{border-color:rgba(249,115,22,.82);color:#fb923c}
-.grip-btn.gas{border-color:rgba(52,211,153,.72);color:#34d399}
-.grip-btn.brake{border-color:rgba(248,113,113,.78);color:#f87171}
-.grip-btn.pressed{transform:scale(.93);color:#070a10}
-.grip-btn.nitro.pressed{background:#f97316;border-color:#fed7aa}
-.grip-btn.gas.pressed{background:#10b981;border-color:#a7f3d0}
-.grip-btn.brake.pressed{background:#ef4444;border-color:#fecaca}
-
-.right-rail{position:fixed;right:12px;top:48px;display:flex;flex-direction:column;gap:4px;background:rgba(10,14,22,.86);border:1px solid rgba(148,163,184,.24);border-radius:999px;padding:4px;pointer-events:auto;backdrop-filter:blur(8px);z-index:8}
-.r-btn{width:30px;height:30px;border-radius:999px;background:rgba(15,23,42,.85);border:1px solid rgba(148,163,184,.2);color:#cbd5e1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation}
-.r-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* Right Utility Rail (top) + Handlebar Grip Stack (bottom) */
+.right-rail{position:fixed;right:12px;top:48px;display:flex;flex-direction:column;gap:4px;background:rgba(10,14,22,.88);border:1px solid rgba(148,163,184,.24);border-radius:999px;padding:4px;pointer-events:auto;backdrop-filter:blur(8px);z-index:9}
+.r-btn{width:30px;height:30px;border-radius:999px;background:rgba(15,23,42,.85);border:1px solid rgba(148,163,184,.2);color:#cbd5e1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.r-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9}
 .r-btn.active{background:#38bdf8;color:#070a10;border-color:#bae6fd}
 
-/* Joystick & Gyro Overrides */
+.pedal-row{position:fixed;right:14px;bottom:10px;max-height:calc(100vh - 178px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:auto;z-index:7}
+.handlebar-spine{display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 6px;border-radius:999px;background:linear-gradient(180deg,rgba(15,23,42,.86),rgba(7,10,16,.95));border:1px solid rgba(148,163,184,.28);box-shadow:0 12px 28px rgba(0,0,0,.6);backdrop-filter:blur(10px)}
+.grip-btn{width:46px;height:46px;border-radius:999px;background:rgba(15,23,42,.92);border:1.5px solid rgba(148,163,184,.38);color:#f8fafc;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;transition:transform .08s,background .12s}
+.grip-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+.grip-btn.nitro{border-color:rgba(249,115,22,.82);color:#fb923c}
+.grip-btn.brake{border-color:rgba(248,113,113,.78);color:#f87171}
+.grip-btn.gas{border-color:rgba(52,211,153,.72);color:#34d399}
+.grip-btn.pressed{transform:scale(.93);color:#070a10}
+.grip-btn.nitro.pressed{background:#f97316}
+.grip-btn.brake.pressed{background:#ef4444}
+.grip-btn.gas.pressed{background:#10b981}
+
+/* Joystick & Gyro */
 #joyWrap{position:fixed;left:84px;bottom:82px;width:112px;height:112px;border-radius:50%;background:rgba(10,14,22,.82);border:1px solid rgba(148,163,184,.4);display:none;align-items:center;justify-content:center;z-index:7;pointer-events:auto;touch-action:none}
 #joyKnob{width:42px;height:42px;border-radius:50%;background:#e2e8f0;border:2px solid #070a10;pointer-events:none}
 body.steer-joystick .arrow-row{display:none}
@@ -93,55 +92,31 @@ body.steer-gyro .arrow-row,#joyWrap{display:none}
 /* Banners & Hide UI */
 #toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-weight:900;font-size:17px;letter-spacing:1.2px;text-transform:uppercase;color:#fde047;text-shadow:0 3px 16px rgba(0,0,0,.95);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap;z-index:20}
 #toast.show{opacity:1}
-#raceHud,#comboHud,#gpsHud{position:fixed;left:50%;transform:translateX(-50%);background:rgba(10,14,22,.92);border:1px solid rgba(56,189,248,.5);color:#e0f2fe;padding:5px 14px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:1px;display:none;white-space:nowrap;pointer-events:none;z-index:12}
-#raceHud{top:52px}
-#comboHud{top:80px;border-color:rgba(250,204,21,.65);color:#fef08a}
-#gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
+#raceHud,#comboHud,#gpsHud{position:fixed;left:50%;transform:translateX(-50%);background:rgba(10,14,22,.92);border:1px solid rgba(56,189,248,.5);color:#e0f2fe;padding:5px 14px;border-radius:999px;font-size:10px;font-weight:800;display:none;white-space:nowrap;pointer-events:none;z-index:12}
+#raceHud{top:52px}#comboHud{top:80px;border-color:rgba(250,204,21,.65);color:#fef08a}#gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
 #raceHud.show,#comboHud.show,#gpsHud.show{display:block}
 
-/* Keep SHOW UI and DRIVE toggle always accessible when HUD is hidden */
-body.hud-hidden .left-rail,
-body.hud-hidden .right-rail,
-body.hud-hidden .wallet-row,
-body.hud-hidden .light-btn,
-body.hud-hidden .tach-wrap,
-body.hud-hidden #raceHud,
-body.hud-hidden #comboHud,
-body.hud-hidden #gpsHud,
-body.hud-hidden #toast,
-body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),
-body.hud-hidden .top-group:last-child{
-  display:none !important;
-}
-body.hud-hidden .top-bar{pointer-events:none !important}
-body.hud-hidden .top-group:first-child{pointer-events:auto !important}
-
-/* Ghost-HUD mode: faint, multi-touch usable riding controls while Hide UI is ON */
-body.hud-hidden.stealth-drive .steer-stack,
-body.hud-hidden.stealth-drive .pedal-row,
-body.hud-hidden.stealth-drive .shift-pads{
-  display:flex !important;
-  opacity:.34 !important;
-  visibility:visible !important;
-  pointer-events:auto !important;
-}
-body.hud-hidden.stealth-drive .steer-stack .pressed,
-body.hud-hidden.stealth-drive .pedal-row .pressed,
-body.hud-hidden.stealth-drive .shift-pads .pressed{
-  opacity:1 !important;
-}
+body.hud-hidden .left-rail,body.hud-hidden .right-rail,body.hud-hidden .wallet-row,body.hud-hidden .light-btn,body.hud-hidden .tach-wrap,body.hud-hidden #raceHud,body.hud-hidden #comboHud,body.hud-hidden #gpsHud,body.hud-hidden #toast,body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),body.hud-hidden .top-group:last-child{display:none!important}
+body.hud-hidden .top-bar{pointer-events:none!important}
+body.hud-hidden .top-group:first-child{pointer-events:auto!important}
+body.hud-hidden.stealth-drive .steer-stack,body.hud-hidden.stealth-drive .pedal-row,body.hud-hidden.stealth-drive .shift-pads{display:flex!important;opacity:.34!important;visibility:visible!important;pointer-events:auto!important}
 
 /* Modal */
 #modal{position:fixed;inset:0;background:rgba(4,7,14,.86);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:14px;z-index:40}
 #modal.open{display:flex}
-.card{width:100%;max-width:390px;max-height:86vh;overflow-y:auto;background:#0b1019;border:1px solid rgba(148,163,184,.28);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card{width:100%;max-width:410px;max-height:86vh;overflow-y:auto;background:#0b1019;border:1px solid rgba(148,163,184,.28);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:14px;letter-spacing:1.4px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
 .tabs{display:flex;gap:4px;flex-wrap:wrap}
-.tab{flex:1;min-width:70px;text-align:center;padding:8px;border-radius:6px;background:#131c2b;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;cursor:pointer;border:1px solid transparent}
+.tab{flex:1;min-width:64px;text-align:center;padding:8px 6px;border-radius:6px;background:#131c2b;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;border:1px solid transparent}
 .tab.active{background:#1d4ed8;border-color:#60a5fa}
 .item{display:flex;justify-content:space-between;align-items:center;background:#111826;border:1px solid rgba(148,163,184,.18);border-radius:8px;padding:10px 12px;gap:8px}
 .item b{font-size:12px}.item small{display:block;color:#94a3b8;font-size:10px;margin-top:2px}
+.dna-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dna-card{background:#111826;border:1px solid rgba(148,163,184,.22);border-radius:8px;padding:10px;cursor:pointer;text-align:left;color:#f8fafc}
+.dna-card.active{border-color:#38bdf8;box-shadow:0 0 0 1px rgba(56,189,248,.45)}
+.dna-card b{display:block;font-size:11px;text-transform:uppercase}
+.dna-card small{display:block;font-size:9px;color:#94a3b8;margin-top:3px}
 .code-row{display:flex;gap:8px}
-.code-in{flex:1;background:#06090f;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:9px 10px;font-size:11px;font-weight:800;text-transform:uppercase;user-select:text;touch-action:manipulation}
+.code-in{flex:1;background:#06090f;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:9px 10px;font-size:11px;font-weight:800;text-transform:uppercase;user-select:text}
 .swatches{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:6px 0}
 .sw{width:36px;height:36px;border-radius:999px;border:1px solid #cbd5e1;cursor:pointer}
