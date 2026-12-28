@@ -110,6 +110,7 @@
     </div>
     <div id="joyWrap"><div id="joyKnob"></div></div>
 
+    <button id="restoreUiBtn" type="button" aria-label="Show game controls" title="Show controls">☰ SHOW CONTROLS</button>
     <button id="cityQuickBtn" type="button" aria-label="Choose city map" style="position:fixed;z-index:80;top:calc(env(safe-area-inset-top, 0px) + 54px);left:12px;padding:9px 12px;border:1px solid rgba(96,165,250,.55);border-radius:10px;background:rgba(5,12,24,.88);color:#eaf4ff;font:800 11px system-ui;letter-spacing:.5px;box-shadow:0 3px 14px #0008">CITY · PROCEDURAL</button>
 
     <div class="wallet-row hideable">
@@ -550,7 +551,7 @@
       earn(pay, 120); quests.add("races", 1); buzz([60, 40, 60]);
       showToast(`POS ${position}/4 · ${medal || "FINISH"} ${time.toFixed(1)}s${isBest ? " BEST" : ""} +${pay}`, "#4ade80");
     } });
-    const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
+    const phoneGps = createPhoneGps(scene, { track, onToast: showToast, mapId: state.cityMap });
 
     const colliders = [];
     for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
@@ -766,8 +767,17 @@
 
     const hideUiBtn = document.getElementById("hideUiBtn"), stealthDriveBtn = document.getElementById("stealthDriveBtn");
     let stealthDrive = true;
-    function syncHideUi() { const h = document.body.classList.contains("hud-hidden"); hideUiBtn.textContent = h ? "Show UI" : "Hide UI"; stealthDriveBtn.style.display = h ? "inline-flex" : "none"; document.body.classList.toggle("stealth-drive", h && stealthDrive); }
-    hideUiBtn.onclick = () => { document.body.classList.toggle("hud-hidden"); syncHideUi(); };
+    const restoreUiBtn = document.getElementById("restoreUiBtn");
+    function syncHideUi() {
+      const h = document.body.classList.contains("hud-hidden");
+      hideUiBtn.textContent = h ? "Show UI" : "Hide UI";
+      stealthDriveBtn.style.display = h ? "inline-flex" : "none";
+      restoreUiBtn.style.display = h ? "inline-flex" : "none";
+      document.body.classList.toggle("stealth-drive", h && stealthDrive);
+    }
+    const showAllUi = () => { document.body.classList.remove("hud-hidden"); syncHideUi(); };
+    hideUiBtn.onclick = showAllUi;
+    restoreUiBtn.onclick = showAllUi;
     stealthDriveBtn.onclick = () => { stealthDrive = !stealthDrive; stealthDriveBtn.textContent = stealthDrive ? "Drive: ON" : "Drive: OFF"; syncHideUi(); };
     document.getElementById("fsBtn").onclick = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {} };
 

@@ -494,10 +494,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
             bucket.push(obstacle);
           }
         }
-        district.grounds = [generated.roads];
-        district.drivable = [generated.roads];
-        groundMeshes.push(generated.roads);
+        // Both the road network and grass/park terrain are rideable. The road
+        // mesh sits above the terrain and wins the downward contact query.
+        district.grounds = [generated.roads, generated.ground];
+        district.drivable = [generated.roads, generated.ground];
+        groundMeshes.push(generated.roads, generated.ground);
         indexGroundMesh(generated.roads, "ground");
+        indexGroundMesh(generated.ground, "ground");
         district.state = "loaded";
         district.failures = 0;
         district.retryAt = 0;
