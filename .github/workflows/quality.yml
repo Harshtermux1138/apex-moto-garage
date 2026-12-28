@@ -26,6 +26,7 @@ jobs:
           node --check game/traffic-ai.mjs
           node --check game/multiplayer-client.mjs
           node --check game/online-system.mjs
+          node --check server/bike-physics.mjs
           node --check server/room-manager.mjs
           node --check server/guest-auth.mjs
           node --check server/index.mjs
