@@ -130,6 +130,18 @@ export class RoomManager {
     }
   }
 
+  setSpawn(userId, spawn) {
+    const roomId = this.users.get(userId);
+    const player = this.rooms.get(roomId)?.players.get(userId);
+    if (!player || !player.connected) return false;
+    const x = Number(spawn?.x), z = Number(spawn?.z), yaw = Number(spawn?.yaw);
+    if (![x, z, yaw].every(Number.isFinite)) return false;
+    player.state.x = clamp(x, -2400, 2400);
+    player.state.z = clamp(z, -2400, 2400);
+    player.state.yaw = clamp(yaw, -Math.PI * 8, Math.PI * 8);
+    return true;
+  }
+
   disconnect(userId, now = Date.now()) {
     const room = this.rooms.get(this.users.get(userId));
     const player = room?.players.get(userId);
