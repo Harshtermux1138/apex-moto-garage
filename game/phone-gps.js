@@ -20,7 +20,7 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   mapCanvas.width = 240;
   mapCanvas.height = 240;
   Object.assign(mapCanvas.style, {
-    position: "fixed", right: "12px", top: "54px", width: "112px", height: "112px",
+    position: "fixed", right: "56px", top: "54px", width: "112px", height: "112px",
     borderRadius: "50%", border: "2px solid rgba(125,211,252,.85)",
     background: "rgba(7,12,22,.96)", zIndex: "11", pointerEvents: "auto", display: "block",
     touchAction: "manipulation", cursor: "pointer", boxShadow: "0 5px 24px rgba(0,0,0,.55)"
@@ -41,7 +41,7 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       top: "50%", right: "auto", left: "50%", transform: "translate(-50%, -50%)",
       zIndex: "120", border: "3px solid rgba(125,211,252,.95)", borderRadius: "50%"
     } : {
-      width: "112px", height: "112px", top: "54px", right: "12px",
+      width: "112px", height: "112px", top: "54px", right: "56px",
       left: "auto", transform: "none", zIndex: "11",
       border: "2px solid rgba(125,211,252,.85)", borderRadius: "50%"
     });
