@@ -1119,10 +1119,10 @@
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
         bikeRoot.rotation.y = yaw;
-        // Sample four wheel contact points at a modest fixed cadence. A single
-        // centre ray kept the chassis level over ramps and triangle-shaped slopes,
-        // making one wheel appear airborne even while the centre was grounded.
-        if (now - terrainSampleAt >= 55) {
+        // Four road raycasts are expensive on mobile GPUs/CPUs. Sample at
+        // 160 ms while moving, and only once while stationary; cached chassis
+        // attitude is smoothly held between samples.
+        if (terrainSampleAt === 0 || (Math.abs(speed) > 0.5 && now - terrainSampleAt >= 160)) {
           terrainSampleAt = now;
           const wheelHeights = world.getWheelGroundHeights(
             bikeRoot.position.x, bikeRoot.position.z, yaw, groundY
@@ -1131,13 +1131,13 @@
             const targetPitch = THREE.MathUtils.clamp(
               Math.atan2(wheelHeights.front - wheelHeights.rear, 1.35), -0.48, 0.48
             );
-            terrainPitch = THREE.MathUtils.lerp(terrainPitch, targetPitch, 0.42);
+            terrainPitch = THREE.MathUtils.lerp(terrainPitch, targetPitch, 0.58);
           }
           if (wheelHeights.left !== null && wheelHeights.right !== null) {
             const targetRoll = THREE.MathUtils.clamp(
               Math.atan2(wheelHeights.right - wheelHeights.left, 0.56), -0.38, 0.38
             );
-            terrainRoll = THREE.MathUtils.lerp(terrainRoll, targetRoll, 0.42);
+            terrainRoll = THREE.MathUtils.lerp(terrainRoll, targetRoll, 0.58);
           }
         }
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
