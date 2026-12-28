@@ -339,8 +339,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const isGround = district === "road"
         ? /SNOWY_ROAD|SNOW_FLOOR|ROAD_MARKING|SNOW_EDGE|DIRTY_SNOW_DECAL|ROAD_SNOW_OVERLAY/i.test(n)
         : district === "village"
-          ? /Ground_White|Lake_Blue/i.test(n)
-          : /BackSide_0|BackSide_1/i.test(n);
+          ? /Ground_White/i.test(n)
+          : false;
       if (isGround) {
         mesh.receiveShadow = true;
         groundMeshes.push(mesh);
