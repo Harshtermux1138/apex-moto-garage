@@ -79,3 +79,36 @@ test("spawn sync positions riders in the shared world with bounded coordinates",
   assert.equal(player.state.z, -2400);
   assert.ok(player.state.yaw <= Math.PI * 8);
 });
+
+
+test("open-world riders share a persistent public shard", () => {
+  const manager = new RoomManager({ maxPlayers: 2 });
+  const first = manager.joinWorld(user("world-one"));
+  const second = manager.joinWorld(user("world-two"));
+  assert.equal(first.roomId, second.roomId);
+  assert.equal(first.world, true);
+  assert.equal(second.worldId, "global");
+  manager.leave("world-one");
+  assert.equal(manager.rooms.has(first.roomId), true);
+  const third = manager.joinWorld(user("world-three"));
+  assert.equal(third.roomId, first.roomId);
+});
+
+test("open world allocates another shard when a public shard is full", () => {
+  const manager = new RoomManager({ maxPlayers: 2 });
+  const first = manager.joinWorld(user("one"));
+  manager.joinWorld(user("two"));
+  const next = manager.joinWorld(user("three"));
+  assert.notEqual(next.roomId, first.roomId);
+  assert.equal(next.world, true);
+  assert.equal(next.shard, 2);
+});
+
+test("players can switch between open world and private rooms cleanly", () => {
+  const manager = new RoomManager();
+  const world = manager.joinWorld(user("switcher"));
+  const privateRoom = manager.createRoom(user("switcher"));
+  assert.equal(privateRoom.privateRoom, true);
+  assert.notEqual(privateRoom.roomId, world.roomId);
+  assert.equal(manager.roomForUser("switcher").world, false);
+});
