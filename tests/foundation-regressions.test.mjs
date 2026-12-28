@@ -700,7 +700,7 @@ test("procedural city roads have texture UVs on boulevards and both flyover ramp
 test("minimap shows the generated city street network and race loop rather than a generic square grid", async () => {
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
-  assert.ok(gps.includes('ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT"'));
+  assert.ok(gps.includes('mapExpanded?"FULL CITY • 2 LEVELS":"MEGA CITY"'));
 });
 
 
