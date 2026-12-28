@@ -309,3 +309,62 @@ test("custom city maps build spatial building obstacles and resolve swept bike m
   assert.ok(world.includes("overflowCityObstacles"));
   assert.ok(html.includes("world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.48, bikeRoot.position.y)"));
 });
+
+
+test("remote multiplayer riders use active-map ground height instead of a fixed Y", async () => {
+  const online = await read("../game/online-system.mjs");
+  const html = await read("../index.html");
+  assert.ok(online.includes("getGroundHeight = () => null"));
+  assert.ok(online.includes("const sampledHeight = getGroundHeight(remoteX, remoteZ)"));
+  assert.ok(online.includes("item.root.visible = player.connected !== false && item.groundY !== null"));
+  assert.ok(online.includes("groundY + 0.12"));
+  assert.ok(online.includes("now - item.lastGroundSampleAt > 250"));
+  assert.ok(!online.includes("item.target.set(Number(player.x) || 0, 0.08"));
+  assert.ok(html.includes("getGroundHeight: (x, z) => world.getGroundHeight(x, z, 18)"));
+});
+
+test("Rider recovery endpoint accepts rotate and parses a normal Bearer token", async () => {
+  const endpoint = await read("../supabase/functions/rider-account/index.ts");
+  assert.ok(endpoint.includes('["create", "link", "rotate"].includes(body?.action)'));
+  assert.ok(endpoint.includes('replace(/^Bearer\\s+/i, "")'));
+  assert.ok(!endpoint.includes('replace(/^Bearer\\\\s+/i, "")'));
+});
+
+test("snow pine placement limits weighted terrain faces to its local radius", async () => {
+  const snow = await read("../game/snow-trees.mjs");
+  assert.ok(snow.includes("const minX = center.x - radius, maxX = center.x + radius"));
+  assert.ok(snow.includes("Ignore triangles outside the planting district"));
+});
+
+
+test("garage save policy is restrictive for anonymous auth sessions", async () => {
+  const migration = await read("../supabase/migrations/20261228134352_enforce_permanent_rider_saves.sql");
+  assert.ok(migration.includes("as restrictive for all to authenticated"));
+  assert.ok(migration.includes("coalesce((select (auth.jwt() ->> 'is_anonymous')::boolean), false) = false"));
+});
+
+
+test("failed cloud save snapshots are retained and retried", async () => {
+  const account = await read("../game/rider-account.mjs");
+  assert.ok(account.includes("let saveTimer = null, pendingSave = null, saving = false, retryDelay = 1000"));
+  assert.ok(account.includes("if (!pendingSave) pendingSave = snapshot"));
+  assert.ok(account.includes("retryDelay = Math.min(30000, retryDelay * 2)"));
+  assert.ok(account.includes("Cloud save retry failed"));
+});
+
+test("repository includes the live Supabase migration history", async () => {
+  const secure = await read("../supabase/migrations/20261228045424_secure_rider_cloud_saves.sql");
+  const restrict = await read("../supabase/migrations/20261228045702_restrict_garage_saves_to_permanent_riders.sql");
+  assert.ok(secure.includes("player_id text primary key"));
+  assert.ok(secure.includes("user_id uuid not null unique"));
+  assert.ok(restrict.includes("Only permanent Rider IDs can access saves"));
+});
+
+
+test("live cloud-save owner policies explicitly reject anonymous sessions", async () => {
+  const migration = await read("../supabase/migrations/20261228134405_harden_rider_save_owner_policies.sql");
+  assert.equal((migration.match(/is_anonymous/g) || []).length, 4);
+  assert.ok(migration.includes("for select to authenticated"));
+  assert.ok(migration.includes("for insert to authenticated"));
+  assert.ok(migration.includes("for update to authenticated"));
+});

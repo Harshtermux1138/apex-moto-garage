@@ -90,10 +90,10 @@ function makeRemoteBike(THREE, scene) {
     });
   }
 
-  return { root, target: new THREE.Vector3(), targetYaw: 0, targetLean: 0, targetSpeed: 0, hasSnapshot: false, wheels, name: "", setBike };
+  return { root, target: new THREE.Vector3(), targetYaw: 0, targetLean: 0, targetSpeed: 0, hasSnapshot: false, groundY: null, lastGroundSampleAt: 0, lastGroundX: 0, lastGroundZ: 0, wheels, name: "", setBike };
 }
 
-export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, onLocalSnapshot = () => {}, riderAccount, riderAccountError }) {
+export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, getGroundHeight = () => null, onLocalSnapshot = () => {}, riderAccount, riderAccountError }) {
   const root = document.createElement("section");
   root.id = "onlinePanel";
   root.innerHTML = `
@@ -164,10 +164,26 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       seen.add(player.id);
       let item = remotes.get(player.id);
       if (!item) { item = makeRemoteBike(THREE, scene); remotes.set(player.id, item); }
-      item.root.visible = player.connected !== false;
       item.name = player.name || "Rider";
       item.setBike(player.bike);
-      item.target.set(Number(player.x) || 0, 0.08, Number(player.z) || 0);
+      const remoteX = Number(player.x) || 0;
+      const remoteZ = Number(player.z) || 0;
+      const now = performance.now();
+      const needsGroundSample = item.groundY === null || now - item.lastGroundSampleAt > 250
+        || Math.hypot(remoteX - item.lastGroundX, remoteZ - item.lastGroundZ) > 2;
+      if (needsGroundSample) {
+        item.lastGroundSampleAt = now;
+        item.lastGroundX = remoteX;
+        item.lastGroundZ = remoteZ;
+        try {
+          const sampledHeight = getGroundHeight(remoteX, remoteZ);
+          item.groundY = Number.isFinite(sampledHeight) ? sampledHeight : null;
+        } catch { item.groundY = null; }
+      }
+      // Each client resolves remote riders against its own active map. Never
+      // render them at a guessed global Y: Frostbay's expressways are elevated.
+      item.root.visible = player.connected !== false && item.groundY !== null;
+      if (item.groundY !== null) item.target.set(remoteX, item.groundY + 0.12, remoteZ);
       const nextYaw = Number(player.yaw) || 0;
       const nextSpeed = Number(player.speed) || 0;
       const yawDelta = Math.atan2(Math.sin(nextYaw - item.targetYaw), Math.cos(nextYaw - item.targetYaw));
