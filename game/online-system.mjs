@@ -53,6 +53,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       </div>
       <div id="roomView" hidden>
         <div class="online-account"><span id="onlineAccountName">Rider</span><button id="onlineSignOut" type="button" class="secondary small">Sign out</button></div>
+        <button id="onlineWorld" type="button" class="full">Ride in Open World</button>
         <div class="online-actions"><button id="onlineCreate" type="button">Create private room</button><button id="onlineQuick" type="button" class="secondary">Quick match</button></div>
         <label>Invite code<input id="onlineCode" maxlength="6" autocapitalize="characters" placeholder="6-character code"></label>
         <button id="onlineJoin" type="button" class="secondary full">Join with code</button>
@@ -64,7 +65,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
           <button id="onlineLeave" type="button" class="danger full">Leave room</button>
         </div>
       </div>
-      <p class="online-foot">Private rooms and quick match use the same live server. Remote riders are shown in the 3D world.</p>
+      <p class="online-foot">Open World places riders into shared public sessions. Private rooms and Quick Match remain available.</p>
     </div>`;
   document.body.append(root);
   const $ = (id) => root.querySelector("#" + id);
@@ -81,7 +82,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   function renderRoom() {
     roomBox.hidden = !room;
     if (!room) return;
-    $("onlineRoomCode").textContent = room.code || "QUICK MATCH";
+    $("onlineRoomCode").textContent = room.world ? `OPEN WORLD · ${room.worldId || "GLOBAL"} #${room.shard || 1}` : (room.code || "QUICK MATCH");
     $("onlineRoomCount").textContent = `${room.players?.length || 1} / ${room.maxPlayers || 8} RIDERS`;
     $("onlinePlayers").replaceChildren(...(room.players || []).map((player) => {
       const li = document.createElement("li");
@@ -226,6 +227,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     if (error) throw error;
     setStatus("Signed out");
   });
+  $("onlineWorld").onclick = () => runAction(async () => { const c = await connect(); c.joinWorld("global"); setStatus("Finding an open-world session…"); });
   $("onlineCreate").onclick = () => runAction(async () => { const c = await connect(); c.createRoom(); setStatus("Creating private room…"); });
   $("onlineQuick").onclick = () => runAction(async () => { const c = await connect(); c.quickMatch(); setStatus("Finding riders…"); });
   $("onlineJoin").onclick = () => runAction(async () => {
@@ -241,7 +243,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   };
   root.querySelector("[data-close]").onclick = () => root.classList.remove("open");
   root.addEventListener("click", (event) => { if (event.target === root) root.classList.remove("open"); });
-  $("onlineCreate").disabled = $("onlineQuick").disabled = $("onlineJoin").disabled = !canConnect;
+  $("onlineWorld").disabled = $("onlineCreate").disabled = $("onlineQuick").disabled = $("onlineJoin").disabled = !canConnect;
   if (!canConnect) setStatus("Auth is ready, but set the Render WSS URL to enable rooms.", "warning");
 
   return {
