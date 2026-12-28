@@ -658,9 +658,10 @@ test("hidden HUD always exposes a separate restore control", async () => {
 
 test("hide UI toggles off and restore control toggles it back on", async () => {
   const html = await read("../index.html");
+  const css = await read("../style.css");
   assert.ok(html.includes('hideUiBtn.onclick = () => { document.body.classList.toggle("hud-hidden"); syncHideUi(); };'));
   assert.ok(html.includes('restoreUiBtn.onclick = showAllUi;'));
-  assert.ok(html.includes('body.hud-hidden #restoreUiBtn{display:inline-flex!important'));
+  assert.ok(css.includes('body.hud-hidden #restoreUiBtn{display:inline-flex!important'));
 });
 
 test("Garage opens as its own full-screen workspace", async () => {
