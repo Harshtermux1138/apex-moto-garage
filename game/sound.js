@@ -133,7 +133,7 @@ export function createEngineSound(ctx) {
     // to the loaded exhaust loop. Non-linear playback-rate mapping gives a
     // stronger rise through the midrange without an artificial high-pitch jump.
     const revShare = Math.sin((mix * Math.PI) / 2);
-    const twinShare = Math.max(Math.cos((mix * Math.PI) / 2), v.twin);
+    const twinShare = Math.cos((mix * Math.PI) / 2);
     const load = throttle ? 1 : 0.68;
     const rpmCurve = Math.pow(normalizedRpm, 1.18);
     set(voices.idle.gain.gain, 0.3 * twinShare);
