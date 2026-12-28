@@ -754,6 +754,8 @@
           speedLimit: lobby.classList.contains("hidden") ? gearCapSpd : bikeMaxSpd,
           reverseLimit: 10,
           idleDrag: lobby.classList.contains("hidden") ? 1.5 : 2.5,
+          engineBrake: manualGear ? 0.55 + gearIdx * 0.12 : 0.42,
+          aeroDrag: 0.00035,
           dt
         });
 
