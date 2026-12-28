@@ -92,3 +92,24 @@ test("suspension travel is applied to the corresponding bike wheels", async () =
   assert.ok(html.includes("world.update(bikeRoot.position, dt)"));
   assert.ok(html.includes("world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)"));
 });
+
+
+test("garage groups motorcycles and bike upgrades separately from general settings", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes('class="tabs primary-tabs"'));
+  assert.ok(html.includes('data-tab="bikes">Garage</div>'));
+  assert.ok(html.includes('data-tab="tune">Performance</div>'));
+  assert.ok(html.includes("CURRENT MOTORCYCLE"));
+  assert.ok(html.includes("TOP SPEED"));
+  assert.ok(html.includes('id="bTyre"'));
+  const settings = html.slice(html.indexOf('} else if (activeTab === "settings")'), html.indexOf('\n      } else {', html.indexOf('} else if (activeTab === "settings")')));
+  assert.ok(!settings.includes("Tyre Compound"));
+});
+
+test("mobile riding HUD and garage cards have narrow-screen layout rules", async () => {
+  const css = await read("../style.css");
+  assert.ok(css.includes("@media(max-width:600px)"));
+  assert.ok(css.includes(".top-bar{flex-direction:column"));
+  assert.ok(css.includes(".garage-bike-grid{grid-template-columns:1fr}"));
+  assert.ok(css.includes("@media(max-height:520px) and (orientation:landscape)"));
+});

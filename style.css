@@ -209,3 +209,115 @@ body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
 #switchRiderPanel label{margin:8px 0}
 
 .fuel-pill{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:7px;background:rgba(10,14,22,.9);border:1px solid rgba(148,163,184,.3);color:#e2e8f0;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}.fuel-pill[data-low=true]{border-color:#ef4444;color:#fca5a5}#refuelBtn{padding:5px 8px;border:1px solid #34d399;border-radius:5px;background:#064e3b;color:#d1fae5;font-size:9px;font-weight:900}#refuelBtn[hidden]{display:none}
+
+
+/* Garage redesign and responsive riding HUD */
+.garage-subtabs{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px;border:1px solid rgba(56,189,248,.16);border-radius:10px;background:#080e18}
+.garage-subtabs.visible{display:grid}
+.garage-subtabs .tab{min-width:0;padding:9px 4px;font-size:9px;letter-spacing:.35px}
+.primary-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.primary-tabs .tab{min-width:0;padding:9px 4px;font-size:9px}
+.garage-feature{padding:14px;border:1px solid rgba(56,189,248,.32);border-radius:12px;background:radial-gradient(circle at 100% 0,rgba(14,165,233,.17),transparent 48%),linear-gradient(145deg,#152338,#0b111d)}
+.garage-eyebrow,.garage-section-label{font-size:9px;font-weight:900;letter-spacing:1.5px;color:#7dd3fc}
+.garage-feature h3{font-size:19px;margin:5px 0 12px;color:#f8fafc}
+.garage-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.garage-stats>div{min-width:0;padding:9px 7px;border-radius:8px;background:rgba(2,6,14,.55);border:1px solid rgba(148,163,184,.14)}
+.garage-stats strong{display:block;font-size:17px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.garage-stats span{display:block;margin-top:3px;font-size:7px;line-height:1.3;letter-spacing:.5px;color:#94a3b8;font-weight:900}
+.garage-feature p{font-size:10px;line-height:1.5;color:#aab8ca;margin:10px 0 0}
+.garage-bike-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.garage-bike-card{min-width:0;padding:11px;border:1px solid rgba(148,163,184,.2);border-radius:10px;background:linear-gradient(150deg,#151e2d,#0d1420)}
+.garage-bike-card.selected{border-color:#38bdf8;box-shadow:inset 0 0 0 1px rgba(56,189,248,.25)}
+.garage-bike-top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.garage-bike-top small{font-size:7px;color:#7c91aa;letter-spacing:.7px;font-weight:900}
+.garage-bike-top h3{font-size:12px;line-height:1.25;margin:4px 0 8px}
+.garage-owned{flex:0 0 auto;font-size:7px;font-weight:900;letter-spacing:.4px;color:#7dd3fc}
+.garage-bike-stats{display:flex;gap:10px;padding:7px 0;border-top:1px solid rgba(148,163,184,.12);border-bottom:1px solid rgba(148,163,184,.12);font-size:9px;color:#94a3b8}
+.garage-bike-stats b{font-size:12px;color:#e2e8f0}
+.garage-action{width:100%;margin-top:9px;padding:9px 6px;border:1px solid #2563eb;border-radius:7px;background:linear-gradient(180deg,#2563eb,#1d4ed8);color:white;font-size:9px;font-weight:900;letter-spacing:.4px}
+.garage-bike-card.selected .garage-action{background:#172b40;border-color:#38bdf8;color:#bae6fd}
+.garage-section-label{padding:8px 2px 0}
+#tabBody .item{min-width:0}
+#tabBody .item>div{min-width:0}
+#tabBody .item .pill-btn{flex:0 0 auto;white-space:nowrap}
+@media(max-width:600px){
+  .top-bar{left:7px;right:7px;top:7px;align-items:flex-start;gap:5px}
+  .top-group{gap:4px}
+  .top-group:first-child{max-width:calc(100vw - 48px)}
+  .top-group:last-child{margin-left:auto;flex:0 0 auto}
+  .top-bar .pill-btn{height:31px;padding:5px 8px;font-size:9px}
+  .top-bar .pill-btn.icon-only{width:31px;height:31px}
+  .left-rail{left:7px;top:49px;gap:5px}
+  .rail-btn{width:39px;height:39px}
+  .right-rail{right:7px;top:49px;gap:4px;padding:3px}
+  .r-btn{width:32px;height:32px}
+  .steer-stack{left:48px;bottom:62px}
+  .arrow-row{gap:4px}
+  .arrow-btn{width:52px;height:60px}
+  .arrow-btn svg{width:58px;height:58px}
+  #joyWrap{left:48px;bottom:72px;width:96px;height:96px}
+  .pedal-row{right:6px;bottom:7px}
+  .handlebar-spine{gap:2px}
+  .grip-btn.brake,.grip-btn.gas{width:clamp(54px,17vw,78px);height:56px}
+  .grip-btn.brake svg,.grip-btn.gas svg{width:100%;height:50px}
+  .grip-btn.nitro{width:38px;height:38px;margin-bottom:6px}
+  .wallet-row{left:7px;bottom:7px;gap:4px;max-width:calc(100vw - 150px);flex-wrap:wrap}
+  .cash-pill{min-width:0;width:auto;height:34px;padding:4px 7px;font-size:13px;gap:5px}
+  .cash-plus{width:19px;height:19px}
+  .fuel-pill{padding:5px 6px;font-size:9px;gap:4px}
+  .lvl-box{width:36px;height:34px}
+  .lvl-box b{font-size:14px}
+  .tach-wrap{width:136px;height:132px;bottom:0;transform:translateX(-50%) scale(.68);transform-origin:50% 100%}
+  .light-btn{left:calc(50% - 76px);bottom:5px;width:34px;height:34px}
+  .shift-pads{right:62px;bottom:74px;gap:5px}
+  .shift-btn{width:32px;height:32px}
+  #raceHud{top:88px}
+  #comboHud{top:112px}
+  #gpsHud{top:136px}
+  .card{max-height:calc(100dvh - 20px);padding:12px;gap:9px}
+  .primary-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .primary-tabs .tab{font-size:8px;padding:8px 2px;letter-spacing:0}
+  .garage-subtabs .tab{font-size:8px;padding:8px 2px}
+  .garage-bike-grid{grid-template-columns:1fr}
+  .garage-stats strong{font-size:15px}
+}
+@media(max-width:380px){
+  .top-group:first-child{max-width:calc(100vw - 42px)}
+  .top-group:first-child #questsBtn,.top-group:first-child #recordsBtn{display:none}
+  .wallet-row{max-width:calc(100vw - 135px)}
+  .fuel-pill{display:none}
+  .tach-wrap{transform:translateX(-50%) scale(.58)}
+  .garage-stats{gap:4px}
+  .garage-stats>div{padding:7px 5px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .top-bar{top:4px}
+  .left-rail,.right-rail{top:43px}
+  .steer-stack{bottom:40px}
+  .pedal-row{bottom:4px}
+  .wallet-row{bottom:4px}
+  .tach-wrap{bottom:-8px;transform:translateX(-50%) scale(.58);transform-origin:50% 100%}
+  .card{max-height:calc(100dvh - 12px)}
+}
+
+
+@media(max-width:600px){
+  .top-bar{flex-direction:column;align-items:stretch;gap:4px}
+  .top-group:first-child{width:100%;max-width:100%;flex-wrap:wrap}
+  .top-group:last-child{width:100%;justify-content:flex-end;margin-left:0}
+  .left-rail,.right-rail{top:84px}
+  #raceHud{top:84px}
+  #comboHud{top:108px}
+  #gpsHud{top:132px}
+}
+@media(max-width:380px){
+  .top-group:first-child #questsBtn,.top-group:first-child #recordsBtn{display:inline-flex}
+  .top-group:first-child{gap:3px}
+  .top-group:first-child .pill-btn{padding-left:6px;padding-right:6px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .top-bar{flex-direction:row;align-items:flex-start}
+  .top-group:first-child{width:auto;max-width:calc(100vw - 155px)}
+  .top-group:last-child{width:auto;justify-content:flex-end}
+  .left-rail,.right-rail{top:46px}
+}
