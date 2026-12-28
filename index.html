@@ -174,7 +174,8 @@
         <div class="tab" data-tab="tune">Performance</div>
         <div class="tab" data-tab="setup">Handling</div>
         <div class="tab" data-tab="dna">Riding DNA</div>
-        <div class="tab" data-tab="paint">Paint</div>
+        <div class="tab" data-tab="paint">Style</div>
+        <div class="tab" data-tab="dyno">Dyno</div>
       </div>
       <div id="tabBody"></div>
     </div>
@@ -207,6 +208,8 @@
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
+    import { createGarageRoom } from "./game/garage-room.mjs";
+    import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
     import { createOnlineSystem } from "./game/online-system.mjs";
     import { createRiderAccount } from "./game/rider-account.mjs";
 
@@ -322,6 +325,7 @@
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
     state.handling = cleanHandling(state.handling);
     state.gearing = cleanGearing(state.gearing);
+    state.look = cleanLook(state.look);
     let muted = !!state.muted;
     const buzz = (ms) => navigator.vibrate?.(ms);
     const STEER_MODES = ["buttons", "joystick", "gyro"];
@@ -785,8 +789,57 @@
     };
 
     const modal = document.getElementById("modal"), tabBody = document.getElementById("tabBody");
-    let activeTab = "dna", paused = false;
-    function openModal(tab = "bikes") { activeTab = tab; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint"].includes(tab)); renderTab(); }
+    let activeTab = "dna", paused = false, dynoRun = -1;
+    const garageRoom = createGarageRoom(scene.environment);
+    const plateCanvas = document.createElement("canvas");
+    plateCanvas.width = 256; plateCanvas.height = 96;
+    const plateTexture = new THREE.CanvasTexture(plateCanvas);
+    plateTexture.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.17), new THREE.MeshBasicMaterial({ map: plateTexture, side: THREE.DoubleSide }));
+    const glowCanvas = document.createElement("canvas");
+    glowCanvas.width = glowCanvas.height = 128;
+    const glowCtx = glowCanvas.getContext("2d"), fade = glowCtx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    fade.addColorStop(0, "rgba(255,255,255,.9)"); fade.addColorStop(1, "rgba(255,255,255,0)");
+    glowCtx.fillStyle = fade; glowCtx.fillRect(0, 0, 128, 128);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowCanvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03;
+    bikePitchGroup.add(plate); bikeRoot.add(glow);
+    function applyLook() {
+      const g = plateCanvas.getContext("2d");
+      g.fillStyle = "#f8fafc"; g.fillRect(0, 0, 256, 96);
+      g.strokeStyle = "#0f172a"; g.lineWidth = 8; g.strokeRect(4, 4, 248, 88);
+      g.fillStyle = "#0f172a"; g.font = "900 46px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(state.look.plate, 128, 52);
+      plateTexture.needsUpdate = true;
+      plate.visible = !!state.look.plate;
+      plate.position.set(0, 0.62, 1.08);
+      flameMat.color.setHex(state.look.flame);
+      headlightLight.color.setHex(state.look.headlight);
+      glow.visible = !!state.look.glow;
+      glow.material.color.setHex(state.look.glow);
+      bikeHolder.userData.lookVersion = (bikeHolder.userData.lookVersion || 0) + 1;
+    }
+    applyLook();
+    function drawDyno(progress) {
+      const canvas = document.getElementById("dynoCanvas");
+      if (!canvas) return;
+      const g = canvas.getContext("2d"), spec = BIKES[state.bike] || BIKES[0];
+      const accel = spec.accel + (state.eng - 1) * 2 + (state.ecu - 1) * 0.9;
+      const points = dynoCurve(engineTorqueMultiplier, accel);
+      const top = Math.max(...points.map((p) => Math.max(p.torque, p.power))) * 1.15;
+      g.clearRect(0, 0, 600, 300);
+      g.strokeStyle = "rgba(148,163,184,.2)"; g.lineWidth = 1;
+      for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(0, i * 50); g.lineTo(600, i * 50); g.stroke(); g.beginPath(); g.moveTo(i * 100, 0); g.lineTo(i * 100, 300); g.stroke(); }
+      const shown = points.slice(0, Math.max(1, Math.ceil(points.length * progress)));
+      for (const [key, colour] of [["torque", "#2dd4bf"], ["power", "#fbbf24"]]) {
+        g.strokeStyle = colour; g.lineWidth = 4; g.beginPath();
+        shown.forEach((p, i) => g[i ? "lineTo" : "moveTo"]((p.rpm - 0.14) / 0.86 * 600, 300 - p[key] / top * 300));
+        g.stroke();
+      }
+      const last = shown.at(-1);
+      document.getElementById("dynoRead").textContent = `${Math.round(last.rpm * 13000)} RPM · TORQUE ${last.torque.toFixed(1)} · POWER ${last.power.toFixed(1)}`;
+    }
+    function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); renderTab(); }
     const cityQuickBtn = document.getElementById("cityQuickBtn");
     if (cityQuickBtn) {
       cityQuickBtn.textContent = "CITY · " + selectedCity.name.toUpperCase();
@@ -806,6 +859,11 @@
         document.getElementById("bTyre").onclick = () => { const compounds = Object.keys(TYRE_COMPOUNDS); const current = Math.max(0, compounds.indexOf(state.tyreCompound || "street")); state.tyreCompound = compounds[(current + 1) % compounds.length]; saveLocal(); renderTab(); showToast(`${TYRE_COMPOUNDS[state.tyreCompound].label.toUpperCase()} TYRES`); };
         upgrade("eng", ec, "bEng"); upgrade("dmp", dc, "bDmp"); upgrade("brk", bc, "bBrk");
         upgrade("ecu", xc, "bEcu"); upgrade("exhaust", ex, "bExhaust"); upgrade("weight", wc, "bWeight");
+      } else if (activeTab === "dyno") {
+        tabBody.innerHTML = `<div class="garage-section-label">DYNO · <span style="color:#2dd4bf">TORQUE</span> / <span style="color:#fbbf24">POWER</span></div><canvas id="dynoCanvas" width="600" height="300" class="dyno-canvas"></canvas><div id="dynoRead" class="dyno-read">Press run to test your bike.</div><button class="garage-action" id="dynoBtn" type="button">RUN DYNO</button>`;
+        drawDyno(0);
+        document.getElementById("dynoRead").textContent = "Press run to test your bike.";
+        document.getElementById("dynoBtn").onclick = () => { dynoRun = 0; initEngineAudio(); };
       } else if (activeTab === "setup") {
         const sliders = [["lean", "Lean speed", "How quickly the bike rolls into a turn."], ["tap", "Steering bite", "How hard a short tap turns."], ["stability", "Stability", "How calm it stays at high speed."]];
         const slider = (id, title, hint, min, max, value) => `<label class="setup-row"><span><b>${title}</b><em id="v_${id}">${value}</em></span><input type="range" id="r_${id}" min="${min}" max="${max}" value="${value}"><small>${hint}</small></label>`;
@@ -822,9 +880,11 @@
         tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">CURRENT MOTORCYCLE</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round(b.maxSpd * 3.6); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div><button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
       } else if (activeTab === "paint") {
-        tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div><button class="pill-btn" id="factoryPaint">FACTORY PAINT</button>`;
+        tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div><button class="pill-btn" id="factoryPaint">FACTORY PAINT</button><label class="setup-row"><span><b>Number plate</b></span><input type="text" id="plateInput" class="code-in" maxlength="8" value="${state.look.plate}"></label>${[["flame", "Exhaust flame"], ["headlight", "Headlight"], ["glow", "Underglow"]].map(([key, title]) => `<div class="garage-section-label">${title.toUpperCase()}</div><div class="swatches">${LIGHT_COLOURS[key].map((c) => `<button type="button" class="sw ${state.look[key] === c ? "picked" : ""}" data-look="${key}" data-val="${c}" style="background:${key === "glow" && !c ? "transparent" : "#" + c.toString(16).padStart(6, "0")}">${key === "glow" && !c ? "✕" : ""}</button>`).join("")}</div>`).join("")}`;
+        tabBody.querySelectorAll("[data-look]").forEach((b) => { b.onclick = () => { state.look[b.dataset.look] = Number(b.dataset.val); applyLook(); saveLocal(); renderTab(); }; });
+        document.getElementById("plateInput").onchange = (e) => { state.look.plate = cleanPlate(e.target.value); e.target.value = state.look.plate; applyLook(); saveLocal(); };
         document.getElementById("factoryPaint").onclick = () => { state.paint = null; equipBike(state.bike); saveLocal(); };
-        tabBody.querySelectorAll(".sw").forEach((sw) => { sw.onclick = () => { state.color = state.paint = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); }; });
+        tabBody.querySelectorAll(".sw[data-col]").forEach((sw) => { sw.onclick = () => { state.color = state.paint = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); }; });
       } else if (activeTab === "quests") {
         tabBody.innerHTML = quests.list().map((q) => `<div class="item"><div><b>${q.name} · Lv.${q.tier}</b><small>${q.progress} / ${q.target} ${q.unit}</small></div><span class="reward">$${q.cash.toLocaleString()}</span></div>`).join("");
       } else if (activeTab === "records") {
@@ -1140,7 +1200,10 @@
       online.update(now, dt);
       // Render on every display refresh. The adaptive quality controller
       // adjusts resolution/shadows instead of imposing a 30 FPS mobile cap.
-      renderer.render(scene, cam);
+      if (modal.classList.contains("open") && modal.classList.contains("garage")) {
+        if (dynoRun >= 0 && dynoRun < 1) { dynoRun = Math.min(1, dynoRun + dt / 4); drawDyno(dynoRun); }
+        garageRoom.render(renderer, bikeHolder, plate, dt, { spin: dynoRun >= 0 && dynoRun < 1 ? 8 + dynoRun * 30 : 0 });
+      } else renderer.render(scene, cam);
       if (perfHud) {
         perfHudFrames++;
         if (now - perfHudLast >= 500) {
