@@ -207,3 +207,5 @@ body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
 #newRiderRecovery strong{display:block;color:#fef08a;font-size:13px}
 #newRiderRecovery p,#switchRiderPanel p{font-size:11px;line-height:1.5;color:#cbd5e1}
 #switchRiderPanel label{margin:8px 0}
+
+.fuel-pill{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:7px;background:rgba(10,14,22,.9);border:1px solid rgba(148,163,184,.3);color:#e2e8f0;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}.fuel-pill[data-low=true]{border-color:#ef4444;color:#fca5a5}#refuelBtn{padding:5px 8px;border:1px solid #34d399;border-radius:5px;background:#064e3b;color:#d1fae5;font-size:9px;font-weight:900}#refuelBtn[hidden]{display:none}
