@@ -364,6 +364,38 @@ export function buildProceduralCity(THREE, roadMaterial) {
   rampPiers.instanceMatrix.needsUpdate = true;
   rampPiers.computeBoundingSphere();
   root.add(rampPiers);
+
+  // Continuous concrete safety barriers trace both edges of every curved
+  // connector. A single instanced batch keeps the extra geometry inexpensive.
+  const rampRailCount = curvedRampPaths.reduce((sum, path) => sum + (path.length - 1) * 2, 0);
+  const curvedRails = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.62, 1.15, 1),
+    new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.72, metalness: 0.12 }),
+    rampRailCount
+  );
+  curvedRails.name = "Procedural_Instanced_Curved_Ramp_Barriers";
+  let railIndex = 0;
+  for (const path of curvedRampPaths) {
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1];
+      const dx = b[0] - a[0], dz = b[2] - a[2], length = Math.hypot(dx, dz) || 1;
+      const nx = -dz / length, nz = dx / length;
+      const yaw = Math.atan2(dx, dz);
+      for (const side of [-1, 1]) {
+        rampDummy.position.set((a[0] + b[0]) * 0.5 + nx * 14.75 * side,
+          (a[1] + b[1]) * 0.5 + 0.72,
+          (a[2] + b[2]) * 0.5 + nz * 14.75 * side);
+        rampDummy.scale.set(1, 1, length + 0.2);
+        rampDummy.rotation.set(0, yaw, 0);
+        rampDummy.updateMatrix();
+        curvedRails.setMatrixAt(railIndex++, rampDummy.matrix);
+      }
+    }
+  }
+  curvedRails.count = railIndex;
+  curvedRails.instanceMatrix.needsUpdate = true;
+  curvedRails.computeBoundingSphere();
+  root.add(curvedRails);
   const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa8b4, roughness: 0.82, vertexColors: true });
   const roofUnits = new THREE.InstancedMesh(roofGeometry, roofMaterial, maxBuildings);
   roofUnits.name = "Procedural_Instanced_Rooftop_Details";
@@ -580,6 +612,32 @@ export function buildProceduralCity(THREE, roadMaterial) {
   }
   rails.instanceMatrix.needsUpdate = true;
   root.add(piers, rails);
+
+  // Raised sidewalks and curb strips make the ground boulevard grid read as
+  // built urban streets instead of dark ribbons laid on a green plane.
+  const curbSites = roadLines.length * 4;
+  const curbs = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 0.28, 1),
+    new THREE.MeshStandardMaterial({ color: 0x9ba5aa, roughness: 0.92 }),
+    curbSites
+  );
+  curbs.name = "Procedural_Instanced_Street_Curbs";
+  let curbIndex = 0;
+  for (const line of roadLines) {
+    const width = Math.abs(line) === 1800 ? 38 : 30;
+    for (const side of [-1, 1]) {
+      dummy.position.set(line + side * (width / 2 + 2.1), 0.14, 0);
+      dummy.scale.set(1.1, 1, extent * 2);
+      dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); curbs.setMatrixAt(curbIndex++, dummy.matrix);
+      dummy.position.set(0, 0.14, line + side * (width / 2 + 2.1));
+      dummy.scale.set(extent * 2, 1, 1.1);
+      dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); curbs.setMatrixAt(curbIndex++, dummy.matrix);
+    }
+  }
+  curbs.count = curbIndex;
+  curbs.instanceMatrix.needsUpdate = true;
+  curbs.computeBoundingSphere();
+  root.add(curbs);
 
   // Matching supports and guardrails keep the east-west upper deck visually
   // grounded and give its elevated edges the same collision treatment.
