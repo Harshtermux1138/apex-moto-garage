@@ -372,9 +372,10 @@
     flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.65, 1.5);
     bikePitchGroup.add(flame);
     bikeRoot.add(bikePitchGroup); scene.add(bikeRoot);
-    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city" });
+    let world = null;
+    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", onCondition: (condition) => world?.setWeather(condition) });
 
-    const world = createApexWorld(scene, dirLight, {
+    world = createApexWorld(scene, dirLight, {
       supabaseUrl: SUPABASE_URL,
       theme: state.map,
       onMapLoaded: (_root, box) => {
@@ -391,6 +392,7 @@
         showToast("MAP.GLB GROUNDED", "#38bdf8");
       }
     });
+    world.setWeather(liveWeather.state);
     const { traffic, track } = world;
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
