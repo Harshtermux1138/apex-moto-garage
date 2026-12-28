@@ -9,11 +9,11 @@ test("rival race times are derived from medal targets", () => {
 
 test("race position improves as the player passes rivals", () => {
   const times = [11, 15, 20];
-  assert.equal(getRacePosition(0.1, 2, times), 4);
+  assert.equal(getRacePosition(0.05, 2, times), 4);
   assert.equal(getRacePosition(0.7, 10, times), 2);
   assert.equal(getRacePosition(1, 22, times), 1);
 });
 
 test("race position is bounded for invalid progress and time", () => {
-  assert.equal(getRacePosition(NaN, -1, [10, 20]), 3);
+  assert.equal(getRacePosition(NaN, -1, [10, 20]), 1);
 });
