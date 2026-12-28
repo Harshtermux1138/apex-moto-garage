@@ -72,6 +72,7 @@ async function handleMessage(peer, raw) {
     try {
       peer.authenticating = true;
       const user = await verifyAccessToken(message.accessToken);
+      if (peer.ws.readyState !== WebSocket.OPEN) return;
       const previousPeer = peers.get(user.id);
       if (previousPeer && previousPeer !== peer) {
         manager.disconnect(user.id);
