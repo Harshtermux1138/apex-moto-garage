@@ -317,7 +317,8 @@ test("Los Angeles map spawn uses a verified road hit and never guesses a stale w
 test("Los Angeles collision raycasts use indexed road meshes and swept building checks", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("object.geometry?.boundingBox && isCityBuildingObstacle"));
-  assert.ok(world.includes("raycaster.intersectObjects(meshes, false)"));
+  assert.ok(world.includes("raycaster.intersectObjects(nearbyRoads, false)"));
+  assert.ok(world.includes("sweptCircleAabbFirstHit(previousX, previousZ, dx, dz, radius, obstacle)"));
   assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
   assert.ok(world.includes("nearbyGrounds.filter((mesh) => mesh.userData?.apexDrivable === true)"));
 });
@@ -327,7 +328,8 @@ test("custom city maps build spatial building obstacles and resolve swept bike m
   const html = await read("../index.html");
   assert.ok(world.includes("const cityObstacleIndex = new Map()"));
   assert.ok(world.includes("function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0)"));
-  assert.ok(world.includes("raycaster.intersectObjects(meshes, false)"));
+  assert.ok(world.includes("raycaster.intersectObjects(nearbyRoads, false)"));
+  assert.ok(world.includes("sweptCircleAabbFirstHit(previousX, previousZ, dx, dz, radius, obstacle)"));
   assert.ok(world.includes("overflowCityObstacles"));
   assert.ok(html.includes("world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.48, bikeRoot.position.y)"));
 });
@@ -542,4 +544,12 @@ test("ABS and traction control settings persist and feed live simulation", async
   assert.ok(html.includes('id="bTc"'));
   assert.ok(html.includes("tractionControl: tractionControlEnabled"));
   assert.ok(html.includes("absEnabled"));
+});
+
+
+test("service worker preloads the default city for offline app startup", async () => {
+  const sw = await read("../sw.js");
+  assert.ok(sw.includes('const CACHE = "apex-moto-v71"'));
+  assert.ok(sw.includes('const DEFAULT_CITY_MAP = "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(sw.includes("await cache.add(DEFAULT_CITY_MAP)"));
 });
