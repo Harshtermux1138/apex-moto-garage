@@ -6,9 +6,6 @@ import { addEnvironmentRealism } from "./game/environment-realism.js";
 import { makeMicroSurfaceMaps } from "./game/surface-materials.js";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
 
-const DEFAULT_LAT = 23.0225; // Ahmedabad fallback
-const DEFAULT_LON = 72.5714;
-
 function makeRoadTexture() {
   const c = document.createElement("canvas");
   c.width = 512;
@@ -232,6 +229,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     metalness: 0.14
   });
   const highway = new THREE.Mesh(new THREE.PlaneGeometry(30, 880), roadMat);
+  highway.name = "apex-road-asphalt";
   highway.rotation.x = -Math.PI / 2;
   highway.position.set(0, 0.02, -260);
   highway.receiveShadow = true;
@@ -264,6 +262,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     side: THREE.DoubleSide
   });
   const ring = new THREE.Mesh(new THREE.RingGeometry(track.r - 13, track.r + 13, 72), ringMat);
+  ring.name = "apex-road-circuit";
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(track.cx, 0.03, track.cz);
   ring.receiveShadow = true;
@@ -428,6 +427,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const dx = x2 - x1, dz = z2 - z1;
     const length = Math.hypot(dx, dz);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(length, width), connectorMat);
+    road.name = "apex-road-connector";
     road.rotation.x = -Math.PI / 2;
     road.rotation.y = -Math.atan2(dz, dx);
     road.position.set((x1 + x2) / 2, 0.035, (z1 + z2) / 2);
@@ -441,22 +441,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   addConnector(1750, -260, 2070, -260, 22);
   addConnector(2070, -260, 2070, -140, 16);
 
-  const rainCount = 800;
-  const rainPos = new Float32Array(rainCount * 3);
-  for (let i = 0; i < rainCount; i++) {
-    rainPos[i * 3] = (Math.random() - 0.5) * 110;
-    rainPos[i * 3 + 1] = Math.random() * 34;
-    rainPos[i * 3 + 2] = (Math.random() - 0.5) * 110;
-  }
-  const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
-  const rainPoints = new THREE.Points(
-    rainGeo,
-    new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.28, transparent: true, opacity: 0.7 })
-  );
-  rainPoints.visible = false;
-  scene.add(rainPoints);
-
   const winterSky = winter ? makeWinterSky() : null;
 
   function applyTimeOfDay() {
@@ -468,9 +452,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
       dirLight.color.setHex(0xfff4e0);
       dirLight.intensity = 1.9;
       streetLamps.forEach((b) => { b.visible = false; });
-      rainPoints.material.color.setHex(0xffffff);
-      rainPoints.material.size = 0.16;
-      rainPoints.visible = true;
       return;
     }
     const now = new Date();
@@ -495,31 +476,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
     ringMat.roughness = isRaining ? 0.26 : 0.7;
   }
 
-  async function fetchLiveWeather(lat, lon) {
-    try {
-      const res = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,rain,weather_code`
-      );
-      if (!res.ok) return;
-      const data = await res.json();
-      const code = data?.current?.weather_code ?? 0;
-      const rain = data?.current?.rain ?? 0;
-      if (winter) return;
-      isRaining = rain > 0 || (code >= 51 && code <= 67) || (code >= 80 && code <= 99);
-      rainPoints.visible = isRaining;
-      applyTimeOfDay();
-    } catch {}
-  }
-
   applyTimeOfDay();
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => fetchLiveWeather(pos.coords.latitude, pos.coords.longitude),
-      () => fetchLiveWeather(DEFAULT_LAT, DEFAULT_LON),
-      { timeout: 4000 }
-    );
-  } else {
-    fetchLiveWeather(DEFAULT_LAT, DEFAULT_LON);
+
+  function setWeather(condition = {}) {
+    isRaining = !winter && (condition.kind === "rain" || condition.kind === "storm");
+    applyTimeOfDay();
   }
 
   const raycaster = new THREE.Raycaster();
@@ -550,6 +511,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     traffic,
     isCustomMapLoaded,
     getGroundHeight,
+    setWeather,
     update(pos, frameDt = 1 / 60) {
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
@@ -561,17 +523,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         dirLight.target.position.copy(pos);
         dirLight.target.updateMatrixWorld();
       }
-      if (isRaining || winter) {
-        rainPoints.position.set(pos.x, 0, pos.z);
-        const attr = rainGeo.getAttribute("position");
-        const dt = THREE.MathUtils.clamp(Number.isFinite(frameDt) ? frameDt : 0, 0, 0.05);
-        for (let i = 0; i < rainCount; i++) {
-          let y = attr.getY(i) - (winter ? 4.2 : 57) * dt;
-          if (y < 0) y = 34;
-          attr.setY(i, y);
-        }
-        attr.needsUpdate = true;
-      }
+
     }
   };
 }
