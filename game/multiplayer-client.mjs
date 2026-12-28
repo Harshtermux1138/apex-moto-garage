@@ -36,7 +36,7 @@ export class MultiplayerClient {
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.type === "authenticated" && !settled) {
-          settled = true; clearTimeout(timeout); this.authenticated = true; resolve(true);
+          settled = true; clearTimeout(timeout); this.authenticated = true; this.userId = message.userId; resolve(true);
         }
         if (message.type === "error" && !settled) {
           settled = true; clearTimeout(timeout); reject(new Error(message.message || "Multiplayer error"));
