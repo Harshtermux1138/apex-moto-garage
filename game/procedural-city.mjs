@@ -120,22 +120,26 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
     addMark(11.2, z, 11.5, z + 22, deckHeight + 0.045);
   }
-  // Give the outer circuit proper multi-lane markings on all four sides.
-  for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48) {
-    addMark(x, -loopEdge - 0.16, x + 22, -loopEdge + 0.16);
-    addMark(x, loopEdge - 0.16, x + 22, loopEdge + 0.16);
-    addMark(x, -loopEdge - 15.2, x + 22, -loopEdge - 14.9);
-    addMark(x, -loopEdge + 14.9, x + 22, -loopEdge + 15.2);
-    addMark(x, loopEdge - 15.2, x + 22, loopEdge - 14.9);
-    addMark(x, loopEdge + 14.9, x + 22, loopEdge + 15.2);
-  }
-  for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48) {
-    addMark(-loopEdge - 0.16, z, -loopEdge + 0.16, z + 22);
-    addMark(loopEdge - 0.16, z, loopEdge + 0.16, z + 22);
-    addMark(-loopEdge - 15.2, z, -loopEdge - 14.9, z + 22);
-    addMark(-loopEdge + 14.9, z, -loopEdge + 15.2, z + 22);
-    addMark(loopEdge - 15.2, z, loopEdge - 14.9, z + 22);
-    addMark(loopEdge + 14.9, z, loopEdge + 15.2, z + 22);
+  // Curved circuit markings follow the same sampled path as the road mesh.
+  const addPathMark = (a, b, width = 0.32, y = 0.078) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len * width / 2, nz = dx / len * width / 2;
+    const base = markPositions.length / 3;
+    markPositions.push(a[0] + nx, y, a[1] + nz, a[0] - nx, y, a[1] - nz,
+      b[0] - nx, y, b[1] - nz, b[0] + nx, y, b[1] + nz);
+    markIndices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  };
+  for (let i = 0; i < loopPath.length; i++) {
+    const a = loopPath[i], b = loopPath[(i + 1) % loopPath.length];
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len, nz = dx / len;
+    addPathMark([a[0] + nx * 15, a[1] + nz * 15], [b[0] + nx * 15, b[1] + nz * 15], 0.38);
+    addPathMark([a[0] - nx * 15, a[1] - nz * 15], [b[0] - nx * 15, b[1] - nz * 15], 0.38);
+    for (let d = 24; d + 22 < len; d += 48) {
+      const p0 = [a[0] + dx * d / len, a[1] + dz * d / len];
+      const p1 = [a[0] + dx * (d + 22) / len, a[1] + dz * (d + 22) / len];
+      addPathMark(p0, p1, 0.34);
+    }
   }
   const markingGeometry = new THREE.BufferGeometry();
   markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
@@ -147,7 +151,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
 
   // Continuous grass/terrain is a valid low-speed ride surface across parks,
   // open plots and verges; buildings and trunks remain separate solid obstacles.
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(extent * 2 + 160, extent * 2 + 160),
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(extent * 1.55, 128),
     new THREE.MeshStandardMaterial({ color: 0x65796e, roughness: 1, metalness: 0, side: THREE.DoubleSide }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.42;
