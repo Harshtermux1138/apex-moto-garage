@@ -637,6 +637,7 @@
     const online = createOnlineSystem({
       THREE, scene, supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY, riderAccount, riderAccountError,
       serverUrl: MULTIPLAYER_SERVER_URL,
+      getGroundHeight: (x, z) => world.getGroundHeight(x, z, 18),
       onLocalSnapshot: (snapshot) => { serverSnapshot = snapshot; },
       getLocalState: () => {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
