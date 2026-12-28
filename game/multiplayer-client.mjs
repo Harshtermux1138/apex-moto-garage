@@ -27,7 +27,7 @@ export class MultiplayerClient {
       let settled = false;
       const timeout = setTimeout(() => {
         if (!settled) { settled = true; socket.close(); reject(new Error("Multiplayer connection timed out")); }
-      }, 9000);
+      }, 22000);
       socket.addEventListener("open", () => {
         this.onStatus("connected");
         socket.send(JSON.stringify({ type: "auth", accessToken: token, displayName: this.displayName }));
