@@ -1011,8 +1011,23 @@
       return true;
     }
     function resetBike() {
-      const spot = rescue.take({ x: bikeRoot.position.x, y: bikeRoot.position.y, z: bikeRoot.position.z });
-      if (!placeAtSafeSpot(spot)) showToast("NO SAFE ROAD CHECKPOINT", "#f87171");
+      let spot = rescue.take({ x: bikeRoot.position.x, y: bikeRoot.position.y, z: bikeRoot.position.z });
+      // A fresh install can have no recorded checkpoint yet. Rebuild a safe
+      // fallback from the current validated road, then from the map's spawn area.
+      if (!spot && world && world.isInsideMapBounds(bikeRoot.position.x, bikeRoot.position.z)) {
+        const roadY = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY);
+        if (Number.isFinite(roadY)) spot = { x: bikeRoot.position.x, y: roadY, z: bikeRoot.position.z, yaw };
+      }
+      if (!spot && world && mapSpawnBounds && !mapSpawnBounds.isEmpty()) {
+        const center = new THREE.Vector3();
+        mapSpawnBounds.getCenter(center);
+        const spawn = world.findGroundPosition(mapSpawnBounds, center.x, center.z);
+        if (spawn) {
+          spot = { ...spawn, yaw: 0 };
+          rescue.setFallback(spot);
+        }
+      }
+      if (!placeAtSafeSpot(spot)) showToast("MAP IS STILL FINDING A SAFE ROAD · TRY AGAIN", "#f87171");
     }
     function respawn() {
       crash.end();
