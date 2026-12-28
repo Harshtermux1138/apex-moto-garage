@@ -129,8 +129,16 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       setStatus(message.message || "Online service error", "error");
     }
   }
-  function ensureClient() {
-    if (!supabase || !session) throw new Error("Sign in to your rider account first");
+  async function ensureClient() {
+    if (!supabase) throw new Error("Supabase authentication is not configured");
+    // Re-read the persisted Supabase session at action time. The lobby can render
+    // an account from the auth callback while the local session variable is stale
+    // (notably when a PWABuilder/TWA app resumes from the background).
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    session = data.session || null;
+    showAccount(session?.user);
+    if (!session) throw new Error("Your rider session has expired. Please sign in again.");
     if (!canConnect) throw new Error("Render server URL is not configured yet. Deploy the server, then set MULTIPLAYER_SERVER_URL.");
     if (!client) {
       client = new MultiplayerClient({
@@ -144,7 +152,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     return client;
   }
   async function connect() {
-    const connection = ensureClient();
+    const connection = await ensureClient();
     if (!connection.authenticated) {
       setStatus("Connecting to Render…");
       await connection.connect();
