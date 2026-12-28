@@ -512,7 +512,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     isCustomMapLoaded,
     getGroundHeight,
     setWeather,
-    update(pos, frameDt = 1 / 60) {
+    update(pos) {
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
         lastClockCheck = nowMs;
