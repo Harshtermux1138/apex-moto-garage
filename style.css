@@ -211,7 +211,8 @@ body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
 .fuel-pill{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:7px;background:rgba(10,14,22,.9);border:1px solid rgba(148,163,184,.3);color:#e2e8f0;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}.fuel-pill[data-low=true]{border-color:#ef4444;color:#fca5a5}#refuelBtn{padding:5px 8px;border:1px solid #34d399;border-radius:5px;background:#064e3b;color:#d1fae5;font-size:9px;font-weight:900}#refuelBtn[hidden]{display:none}
 
 
-/* Garage redesign and responsive riding HUD */
+
+/* Dedicated garage cards */
 .garage-subtabs{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px;border:1px solid rgba(56,189,248,.16);border-radius:10px;background:#080e18}
 .garage-subtabs.visible{display:grid}
 .garage-subtabs .tab{min-width:0;padding:9px 4px;font-size:9px;letter-spacing:.35px}
@@ -240,84 +241,122 @@ body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
 #tabBody .item{min-width:0}
 #tabBody .item>div{min-width:0}
 #tabBody .item .pill-btn{flex:0 0 auto;white-space:nowrap}
+
+/* HUD layout reset: one compact top row, utility rails, and separated riding zones */
+.top-bar{z-index:18;top:7px;left:9px;right:9px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap}
+.top-group{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;min-width:0}
+.top-group .pill-btn{height:32px;padding:5px 8px;font-size:9px;white-space:nowrap}
+.top-group .pill-btn.icon-only{width:32px;height:32px;flex:0 0 32px}
+#settingsBtn,#questsBtn,#recordsBtn{display:none!important}
+.left-rail,.right-rail{position:fixed;top:51px;bottom:auto;display:flex;flex-direction:row;align-items:center;gap:5px;padding:4px;border-radius:10px;background:rgba(10,14,22,.78);border:1px solid rgba(148,163,184,.2);backdrop-filter:blur(8px);z-index:15}
+.left-rail{left:9px;right:auto}
+.right-rail{right:9px;left:auto}
+.rail-btn{width:42px;height:42px;flex:0 0 42px;border-radius:8px;gap:2px}
+.rail-btn.garage-rail-btn{width:58px;flex-basis:58px;border-color:rgba(56,189,248,.65);background:linear-gradient(145deg,#12334a,#102032)}
+.rail-label{font-size:7px;line-height:1;font-weight:900;letter-spacing:.5px;color:#cbd5e1}
+.right-rail .r-btn{width:34px;height:34px;flex:0 0 34px}
+.right-rail .light-rail-btn{border-color:rgba(250,204,21,.5)}
+#minimap{top:101px!important;right:9px!important;left:auto!important;width:66px!important;height:66px!important;z-index:6!important}
+#raceHud{top:102px}
+#comboHud{top:128px}
+#gpsHud{top:154px}
+.wallet-row{top:104px;bottom:auto;left:9px;z-index:8;gap:5px}
+.cash-pill{min-width:0;height:34px;padding:4px 8px;font-size:13px}
+.lvl-box{width:38px;height:34px}
+.steer-stack{left:10px;bottom:56px;z-index:10;gap:2px}
+.arrow-row{gap:6px}
+.arrow-btn{width:54px;height:58px}
+.arrow-btn svg{width:50px;height:50px}
+.wheelie-btn{width:46px;height:38px}
+#joyWrap{left:12px;bottom:64px;width:96px;height:96px}
+.pedal-row{right:9px;bottom:8px;z-index:10}
+.handlebar-spine{flex-direction:row;align-items:flex-end;gap:3px;padding:0;background:none;border:0;box-shadow:none}
+.grip-btn.nitro{width:36px;height:36px;margin:0 2px 5px 0}
+.grip-btn.brake,.grip-btn.gas{width:clamp(54px,9vw,72px);height:54px}
+.grip-btn.brake svg,.grip-btn.gas svg{width:100%;height:48px}
+.shift-pads{right:72px;bottom:76px;z-index:10;gap:5px}
+.shift-btn{width:32px;height:32px}
+.tach-wrap{width:140px;height:132px;bottom:0;transform:translateX(-50%) scale(.72);transform-origin:50% 100%;z-index:6}
+#tachCanvas{width:140px;height:132px}
+.tach-readout{bottom:5px}
+.light-btn{position:static;width:34px;height:34px;border-radius:7px;flex:0 0 34px;pointer-events:auto}
+body.hud-hidden .left-rail,body.hud-hidden .right-rail,body.hud-hidden .wallet-row{display:none!important}
+body.hud-hidden .top-bar{z-index:20}
+body.hud-hidden .top-group:first-child{display:flex}
+body.hud-hidden .top-group:first-child #menuBtn,body.hud-hidden .top-group:first-child #hideUiBtn,body.hud-hidden .top-group:first-child #stealthDriveBtn{display:inline-flex!important}
+body.hud-hidden .top-group:last-child{display:none!important}
 @media(max-width:600px){
-  .top-bar{left:7px;right:7px;top:7px;align-items:flex-start;gap:5px}
-  .top-group{gap:4px}
-  .top-group:first-child{max-width:calc(100vw - 48px)}
-  .top-group:last-child{margin-left:auto;flex:0 0 auto}
-  .top-bar .pill-btn{height:31px;padding:5px 8px;font-size:9px}
-  .top-bar .pill-btn.icon-only{width:31px;height:31px}
-  .left-rail{left:7px;top:49px;gap:5px}
-  .rail-btn{width:39px;height:39px}
-  .right-rail{right:7px;top:49px;gap:4px;padding:3px}
-  .r-btn{width:32px;height:32px}
-  .steer-stack{left:48px;bottom:62px}
-  .arrow-row{gap:4px}
-  .arrow-btn{width:52px;height:60px}
-  .arrow-btn svg{width:58px;height:58px}
-  #joyWrap{left:48px;bottom:72px;width:96px;height:96px}
-  .pedal-row{right:6px;bottom:7px}
-  .handlebar-spine{gap:2px}
-  .grip-btn.brake,.grip-btn.gas{width:clamp(54px,17vw,78px);height:56px}
-  .grip-btn.brake svg,.grip-btn.gas svg{width:100%;height:50px}
-  .grip-btn.nitro{width:38px;height:38px;margin-bottom:6px}
-  .wallet-row{left:7px;bottom:7px;gap:4px;max-width:calc(100vw - 150px);flex-wrap:wrap}
-  .cash-pill{min-width:0;width:auto;height:34px;padding:4px 7px;font-size:13px;gap:5px}
-  .cash-plus{width:19px;height:19px}
-  .fuel-pill{padding:5px 6px;font-size:9px;gap:4px}
-  .lvl-box{width:36px;height:34px}
-  .lvl-box b{font-size:14px}
-  .tach-wrap{width:136px;height:132px;bottom:0;transform:translateX(-50%) scale(.68);transform-origin:50% 100%}
-  .light-btn{left:calc(50% - 76px);bottom:5px;width:34px;height:34px}
-  .shift-pads{right:62px;bottom:74px;gap:5px}
-  .shift-btn{width:32px;height:32px}
-  #raceHud{top:88px}
-  #comboHud{top:112px}
-  #gpsHud{top:136px}
-  .card{max-height:calc(100dvh - 20px);padding:12px;gap:9px}
-  .primary-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-  .primary-tabs .tab{font-size:8px;padding:8px 2px;letter-spacing:0}
-  .garage-subtabs .tab{font-size:8px;padding:8px 2px}
+  .top-bar{left:6px;right:6px;top:6px;gap:4px}
+  .top-group{gap:3px}
+  .top-group .pill-btn{height:30px;padding:4px 6px;font-size:8px;letter-spacing:0}
+  .top-group .pill-btn.icon-only{width:30px;height:30px;flex-basis:30px}
+  .left-rail,.right-rail{top:45px;gap:3px;padding:3px}
+  .rail-btn{width:37px;height:39px;flex-basis:37px}
+  .rail-btn.garage-rail-btn{width:54px;flex-basis:54px}
+  .right-rail .r-btn{width:30px;height:30px;flex-basis:30px}
+  #minimap{top:96px!important;right:6px!important;width:58px!important;height:58px!important}
+  .wallet-row{top:96px;left:6px;gap:3px}
+  .cash-pill{height:31px;padding:3px 6px;font-size:11px}
+  .lvl-box{width:33px;height:31px}
+  #raceHud{top:130px}
+  #comboHud{top:154px}
+  #gpsHud{top:178px}
+  .steer-stack{left:6px;bottom:48px}
+  .arrow-row{gap:3px}
+  .arrow-btn{width:48px;height:52px}
+  .arrow-btn svg{width:45px;height:45px}
+  .wheelie-btn{width:40px;height:32px}
+  #joyWrap{left:6px;bottom:54px;width:88px;height:88px}
+  .pedal-row{right:5px;bottom:5px}
+  .grip-btn.nitro{width:32px;height:32px}
+  .grip-btn.brake,.grip-btn.gas{width:clamp(48px,15vw,60px);height:48px}
+  .grip-btn.brake svg,.grip-btn.gas svg{height:44px}
+  .shift-pads{right:58px;bottom:65px;gap:4px}
+  .shift-btn{width:28px;height:28px}
+  .tach-wrap{width:90px;height:88px;bottom:7px;transform:translateX(-50%) scale(.72)}
+  #tachCanvas{display:none}
+  .tach-readout{bottom:4px;padding:3px 5px;border-radius:6px;background:rgba(5,8,15,.72)}
+  .tach-gear{font-size:17px}
+  .tach-spd{font-size:13px;min-width:42px;padding:0 4px}
+  .tach-unit{font-size:6px}
+  .card{max-height:calc(100dvh - 12px);width:min(100%,480px);overflow-y:auto}
+  .primary-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .garage-subtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .garage-bike-grid{grid-template-columns:1fr}
-  .garage-stats strong{font-size:15px}
 }
-@media(max-width:380px){
-  .top-group:first-child{max-width:calc(100vw - 42px)}
-  .top-group:first-child #questsBtn,.top-group:first-child #recordsBtn{display:none}
-  .wallet-row{max-width:calc(100vw - 135px)}
-  .fuel-pill{display:none}
-  .tach-wrap{transform:translateX(-50%) scale(.58)}
-  .garage-stats{gap:4px}
-  .garage-stats>div{padding:7px 5px}
+@media(max-width:390px) and (orientation:portrait){
+  .top-group .pill-btn:not(.icon-only){padding-left:5px;padding-right:5px}
+  .top-group:last-child #syncBtn{max-width:52px;overflow:hidden}
+  .right-rail{gap:2px}
+  .right-rail .r-btn{width:28px;height:28px;flex-basis:28px}
+  .rail-btn{width:34px;height:37px;flex-basis:34px}
+  .rail-btn.garage-rail-btn{width:50px;flex-basis:50px}
+  .wallet-row{top:91px}
+  #minimap{top:91px!important;width:52px!important;height:52px!important}
+  #raceHud{top:124px}
+  #comboHud{top:147px}
+  #gpsHud{top:170px}
+  .steer-stack{bottom:43px}
+  .arrow-btn{width:43px;height:48px}
+  #joyWrap{bottom:48px;width:82px;height:82px}
+  .pedal-row{bottom:4px}
+  .grip-btn.brake,.grip-btn.gas{width:48px;height:45px}
+  .grip-btn.nitro{width:29px;height:29px}
+  .tach-wrap{bottom:5px;width:74px;height:76px}
+  .tach-gear{font-size:14px}
+  .tach-spd{font-size:11px;min-width:36px}
 }
 @media(max-height:520px) and (orientation:landscape){
   .top-bar{top:4px}
   .left-rail,.right-rail{top:43px}
-  .steer-stack{bottom:40px}
-  .pedal-row{bottom:4px}
-  .wallet-row{bottom:4px}
-  .tach-wrap{bottom:-8px;transform:translateX(-50%) scale(.58);transform-origin:50% 100%}
-  .card{max-height:calc(100dvh - 12px)}
+  #minimap{top:91px!important;width:56px!important;height:56px!important}
+  .wallet-row{top:91px}
+  .steer-stack{bottom:38px}
+  #joyWrap{bottom:42px;width:82px;height:82px}
+  .pedal-row{bottom:3px}
+  .tach-wrap{bottom:-3px;transform:translateX(-50%) scale(.6)}
+  .card{max-height:calc(100dvh - 8px)}
 }
 
 
-@media(max-width:600px){
-  .top-bar{flex-direction:column;align-items:stretch;gap:4px}
-  .top-group:first-child{width:100%;max-width:100%;flex-wrap:wrap}
-  .top-group:last-child{width:100%;justify-content:flex-end;margin-left:0}
-  .left-rail,.right-rail{top:84px}
-  #raceHud{top:84px}
-  #comboHud{top:108px}
-  #gpsHud{top:132px}
-}
-@media(max-width:380px){
-  .top-group:first-child #questsBtn,.top-group:first-child #recordsBtn{display:inline-flex}
-  .top-group:first-child{gap:3px}
-  .top-group:first-child .pill-btn{padding-left:6px;padding-right:6px}
-}
-@media(max-height:520px) and (orientation:landscape){
-  .top-bar{flex-direction:row;align-items:flex-start}
-  .top-group:first-child{width:auto;max-width:calc(100vw - 155px)}
-  .top-group:last-child{width:auto;justify-content:flex-end}
-  .left-rail,.right-rail{top:46px}
-}
+body.hud-hidden .top-group:first-child > #menuBtn{display:inline-flex!important;pointer-events:auto!important}
