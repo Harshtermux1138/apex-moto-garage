@@ -27,7 +27,7 @@ test("Downtown Los Angeles and Northport are selectable authored city maps", asy
   assert.ok(!html.includes("Frostbay Megalopolis"));
   assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
   assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
-  assert.ok(world.includes("/Road|Street|Highway|Bridge|Asphalt|Carriageway|Expressway|DriveLane/i"));
+  assert.ok(world.includes("/Road|Roadway|RoadSurface|DriveLane|Drivable|LaneSurface|LaneMark|Street|Highway|Bridge|Asphalt|Tarmac|Carriageway|Expressway|Motorway|Ramp/i"));
   assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
   assert.ok(world.includes('Object.hasOwn(cityMaps, options.cityMap)'));
 });
@@ -304,7 +304,7 @@ test("Los Angeles map spawn uses a verified road hit and never guesses a stale w
   assert.ok(world.includes("const normalY = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y"));
   assert.ok(world.includes("function findGroundPosition(bounds, preferredX = 0, preferredZ = 0)"));
   assert.ok(world.includes("Number.isFinite(currentY) ? currentY : maxY"));
-  assert.ok(world.includes("return Math.abs(nearest.point.y - currentY) <= 3.0 ? nearest.point.y : null"));
+  assert.ok(world.includes("return Math.abs(nearest.point.y - currentY) <= 9.0 ? nearest.point.y : null"));
   assert.ok(world.includes("if (!nearbyRoads.length) return null"));
   assert.ok(!world.includes("Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null"));
 });

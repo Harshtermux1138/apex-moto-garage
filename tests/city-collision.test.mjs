@@ -27,3 +27,17 @@ test("collision resolver uses actual mesh raycasts instead of solid mesh AABBs",
   assert.match(source, /Broad phase only: index the real mesh/);
   assert.doesNotMatch(source, /obstacles\.some\(\(obstacle\) => circleOverlapsAabb/);
 });
+
+
+test("authored city traffic vehicles are not treated as solid building walls", () => {
+  const vehicleSize = { x: 2.2, y: 1.8, z: 4.6 };
+  assert.equal(isCityBuildingObstacle(vehicleSize, false, true), false);
+  assert.equal(isCityBuildingObstacle(vehicleSize, false, false), true);
+});
+
+
+test("road contact keeps a wider vertical continuity window for ramps and bridge joins", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../world.js", import.meta.url), "utf8");
+  assert.match(source, /return Math\.abs\(nearest\.point\.y - currentY\) <= 9\.0 \? nearest\.point\.y : null/);
+  assert.match(source, /Roadway\|RoadSurface\|DriveLane\|Drivable/);
+});
