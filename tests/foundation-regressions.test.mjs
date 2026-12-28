@@ -41,12 +41,12 @@ test("city GLB keeps its authored street elevation instead of shifting to lowest
   assert.ok(!world.includes("root.position.y -= sourceBounds.min.y"));
 });
 
-test("mobile renderer starts at low resolution and disables city shadow maps", async () => {
+test("mobile renderer starts at medium resolution and disables city shadow maps", async () => {
   const realism = await read("../game/realism.js");
-  assert.ok(realism.includes('low: { scale: 0.72, maxDpr: 1.0, shadows: false }'));
+  assert.ok(realism.includes('medium: { scale: 0.90, maxDpr: 1.2, shadows: false }'));
   assert.ok(realism.includes("average < 17.0"));
   assert.ok(realism.includes("average > 18.5"));
-  assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
+  assert.ok(realism.includes('const baseline = isMobile\n    ? "medium"'));
 });
 
 test("city ground cache never reuses a height across distinct wheel or bike samples", async () => {
@@ -261,4 +261,14 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(world.includes("const originY = Math.max(currentY + 100, maxY + 50, 180)"));
   assert.ok(world.includes("return validFallbackHits.length ? validFallbackHits[0].point.y : null"));
   assert.ok(!world.includes("Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null"));
+});
+
+
+test("custom city maps build spatial building obstacles and resolve swept bike movement", async () => {
+  const world = await read("../world.js");
+  const html = await read("../index.html");
+  assert.ok(world.includes("const cityObstacleIndex = new Map()"));
+  assert.ok(world.includes("function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.92)"));
+  assert.ok(world.includes("circleOverlapsAabb(testX, testZ, radius, obstacle)"));
+  assert.ok(html.includes("world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.92)"));
 });
