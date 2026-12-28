@@ -19,15 +19,16 @@ export function stepBikeSpeed({
   const grip = Math.max(0.35, Math.min(1.2, n(traction, 1)));
   let next = n(speed);
 
-  if (throttle) {
+  if (brake) {
+    // Braking takes priority over throttle, as on a real motorcycle.
+    // Brakes oppose current motion and never accelerate through zero.
+    const braking = Math.max(0, n(brakePower, 38)) * (1 - (1 - grip) * 0.45) * step;
+    next = next > 0 ? Math.max(0, next - braking) : Math.min(0, next + braking);
+  } else if (throttle) {
     const cap = Math.max(0, n(speedLimit));
     const power = Math.max(0, n(acceleration)) * grip;
     if (next < cap) next += power * step;
     else next += (cap - next) * (1 - Math.exp(-3 * step));
-  } else if (brake) {
-    // Brakes oppose current motion; they must never accelerate the bike through zero.
-    const braking = Math.max(0, n(brakePower, 38)) * (1 - (1 - grip) * 0.45) * step;
-    next = next > 0 ? Math.max(0, next - braking) : Math.min(0, next + braking);
   } else {
     const coastDecel = Math.max(0, n(engineBrake, 0.35)) * grip;
     const aerodynamicDecel = Math.max(0, n(aeroDrag, 0.00035)) * next * next;
