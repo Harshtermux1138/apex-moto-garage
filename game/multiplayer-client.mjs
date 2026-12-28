@@ -1,9 +1,9 @@
-// Browser WebSocket adapter for the authoritative Apex Moto server.
-// The caller supplies a short-lived Supabase access token; never put secrets in this module.
+// Browser WebSocket adapter for anonymous guest multiplayer.
+// Guest IDs identify a device in the game only; they are not secure accounts.
 export class MultiplayerClient {
-  constructor({ url, getAccessToken, displayName = "Rider", onMessage = () => {}, onStatus = () => {} }) {
+  constructor({ url, guestId, displayName = "Rider", onMessage = () => {}, onStatus = () => {} }) {
     this.url = url;
-    this.getAccessToken = getAccessToken;
+    this.guestId = String(guestId || "");
     this.displayName = String(displayName).slice(0, 18);
     this.onMessage = onMessage;
     this.onStatus = onStatus;
@@ -21,8 +21,9 @@ export class MultiplayerClient {
   async _connect() {
     if (!this.url) throw new Error("Multiplayer server URL is not configured");
     if (this.socket?.readyState === WebSocket.OPEN && this.authenticated) return true;
-    const token = await this.getAccessToken?.();
-    if (!token) throw new Error("Sign in before connecting to multiplayer");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(this.guestId)) {
+      throw new Error("Guest identity is invalid. Reload the game to create a new guest ID.");
+    }
     const url = new URL(this.url);
     if (url.protocol !== "wss:" && !(url.protocol === "ws:" && ["localhost", "127.0.0.1"].includes(url.hostname))) {
       throw new Error("Multiplayer requires a secure WSS connection");
@@ -37,7 +38,7 @@ export class MultiplayerClient {
       }, 22000);
       socket.addEventListener("open", () => {
         this.onStatus("connected");
-        socket.send(JSON.stringify({ type: "auth", accessToken: token, displayName: this.displayName }));
+        socket.send(JSON.stringify({ type: "guest_join", guestId: this.guestId, displayName: this.displayName }));
       });
       socket.addEventListener("message", (event) => {
         let message;
