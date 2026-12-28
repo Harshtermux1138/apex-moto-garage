@@ -66,7 +66,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
   for (let i = 0; i < rampSteps; i++) {
     const zA = -rampStart + (rampStart - deckStart) * i / rampSteps;
     const zB = -rampStart + (rampStart - deckStart) * (i + 1) / rampSteps;
-    const tA = i / rampSteps, tB = (i + 1) / rampSteps;\n    const yA = deckHeight * (tA * tA * (3 - 2 * tA)), yB = deckHeight * (tB * tB * (3 - 2 * tB));
+    const tA = i / rampSteps, tB = (i + 1) / rampSteps;
+    const yA = deckHeight * (tA * tA * (3 - 2 * tA)), yB = deckHeight * (tB * tB * (3 - 2 * tB));
     const base = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yA, zA, flyoverX + flyoverWidth / 2, yA, zA,
       flyoverX + flyoverWidth / 2, yB, zB, flyoverX - flyoverWidth / 2, yB, zB);
@@ -74,7 +75,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     const zC = rampStart - (rampStart - deckStart) * i / rampSteps;
     const zD = rampStart - (rampStart - deckStart) * (i + 1) / rampSteps;
-    const tC = i / rampSteps, tD = (i + 1) / rampSteps;\n    const yC = deckHeight * (tC * tC * (3 - 2 * tC)), yD = deckHeight * (tD * tD * (3 - 2 * tD));
+    const tC = i / rampSteps, tD = (i + 1) / rampSteps;
+    const yC = deckHeight * (tC * tC * (3 - 2 * tC)), yD = deckHeight * (tD * tD * (3 - 2 * tD));
     const base2 = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yC, zC, flyoverX + flyoverWidth / 2, yC, zC,
       flyoverX + flyoverWidth / 2, yD, zD, flyoverX - flyoverWidth / 2, yD, zD);
