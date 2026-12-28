@@ -328,11 +328,12 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const rampPiers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.9 }), rampSupportSites.length);
   rampPiers.name = "Procedural_Instanced_Curved_Ramp_Piers";
+  const rampDummy = new THREE.Object3D();
   rampSupportSites.forEach(([x, y, z], i) => {
-    dummy.position.set(x, y / 2, z);
-    dummy.scale.set(1.65, Math.max(1, y), 1.65);
-    dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-    rampPiers.setMatrixAt(i, dummy.matrix);
+    rampDummy.position.set(x, y / 2, z);
+    rampDummy.scale.set(1.65, Math.max(1, y), 1.65);
+    rampDummy.rotation.set(0, 0, 0); rampDummy.updateMatrix();
+    rampPiers.setMatrixAt(i, rampDummy.matrix);
     addObstacle(x, y / 2, z, 1.9, Math.max(1, y), 1.9, "curved-ramp-pier");
   });
   rampPiers.instanceMatrix.needsUpdate = true;
