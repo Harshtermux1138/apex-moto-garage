@@ -101,6 +101,9 @@ async function handleMessage(peer, raw) {
     catch (error) { send(peer.ws, "error", { message: error.message }); }
   } else if (message.type === "quick_match") {
     joinPeerRoom(peer, manager.quickMatch(peer.user));
+  } else if (message.type === "join_world") {
+    try { joinPeerRoom(peer, manager.joinWorld(peer.user, { worldId: message.worldId || "global" })); }
+    catch (error) { send(peer.ws, "error", { message: error.message || "Could not enter open world" }); }
   } else if (message.type === "spawn") {
     if (!manager.setSpawn(peer.user.id, message.spawn)) send(peer.ws, "error", { message: "Invalid spawn position" });
   } else if (message.type === "input") {
