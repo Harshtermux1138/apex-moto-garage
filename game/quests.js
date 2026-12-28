@@ -6,11 +6,6 @@ const QUESTS = [
   { id: "wheelie", name: "Front Wheel Up", unit: "s of wheelie", base: 6, cash: 900 }
 ];
 
-const finiteNonNegative = (value, fallback = 0) => {
-  const number = Number(value);
-  return Number.isFinite(number) ? Math.max(0, number) : fallback;
-};
-
 export function createQuestSystem({ state, onReward = () => {} }) {
   if (!state.quests || typeof state.quests !== "object" || Array.isArray(state.quests)) state.quests = {};
 
