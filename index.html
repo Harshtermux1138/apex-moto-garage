@@ -466,11 +466,14 @@
           mapSpawnBounds = box.clone();
           const c = new THREE.Vector3();
           box.getCenter(c);
-          // Never spawn at the bounding-box top (often a skyscraper roof).
-          // Reveal the rider only after a real surface ray hit.
-          const spawn = world.findGroundPosition(box, c.x, c.z);
+          // Frostbay's verified asphalt surface is near the western expressway
+          // entry. The authored snow blanket sits several metres below the deck,
+          // so a generic bounds-centre search would spawn under the highway.
+          const spawn = mapId === "frostbay"
+            ? { x: 43.3, z: 0, y: world.getGroundHeight(43.3, 0, 12) ?? 11.25 }
+            : world.findGroundPosition(box, c.x, c.z);
           if (spawn) {
-            bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z);
+            bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
             groundY = spawn.y;
             previousGroundY = spawn.y;
             bikeRoot.visible = true;
@@ -910,9 +913,11 @@
       const dt = Math.min(frameMs / 1000, 0.05); last = now;
       if (state.map === "city" && !mapSpawnReady && mapSpawnBounds && now >= mapSpawnRetryAt) {
         mapSpawnRetryAt = now + 1200;
-        const spawn = world.findGroundPosition(mapSpawnBounds, 0, 0);
+        const spawn = state.cityMap === "frostbay"
+          ? { x: 43.3, z: 0, y: world.getGroundHeight(43.3, 0, 12) ?? 11.25 }
+          : world.findGroundPosition(mapSpawnBounds, 0, 0);
         if (spawn) {
-          bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z);
+          bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
           groundY = previousGroundY = spawn.y;
           bikeRoot.visible = true;
           mapSpawnReady = true;
