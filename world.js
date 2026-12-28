@@ -713,10 +713,22 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
     const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
-    if (distance < 0.001) return { x, z, collided: false };
+    // Ignore sub-frame micro movement: raycasting walls for imperceptible motion
+    // was consuming a disproportionate amount of every mobile frame.
+    if (distance < 0.055) return { x, z, collided: false };
     const dirX = dx / distance, dirZ = dz / distance, sideX = -dirZ, sideZ = dirX;
-    const steps = Math.max(1, Math.ceil(distance / 0.5));
-    const candidates = new Set(overflowCityObstacles);
+    const steps = Math.min(4, Math.max(1, Math.ceil(distance / 1.25)));
+    const candidates = new Set();
+    const sweepMinX = Math.min(previousX, x) - radius - 0.25;
+    const sweepMaxX = Math.max(previousX, x) + radius + 0.25;
+    const sweepMinZ = Math.min(previousZ, z) - radius - 0.25;
+    const sweepMaxZ = Math.max(previousZ, z) + radius + 0.25;
+    // Overflow meshes are rare but can cover huge areas. Only test one when its
+    // bounds actually overlap this short movement segment.
+    for (const obstacle of overflowCityObstacles) {
+      if (obstacle.maxX >= sweepMinX && obstacle.minX <= sweepMaxX
+        && obstacle.maxZ >= sweepMinZ && obstacle.minZ <= sweepMaxZ) candidates.add(obstacle);
+    }
     for (let step = 0; step <= steps; step++) {
       const t = step / steps, px = previousX + dx * t, pz = previousZ + dz * t;
       const cellX = Math.floor(px / cityObstacleCellSize), cellZ = Math.floor(pz / cityObstacleCellSize);
@@ -732,11 +744,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
       meshes.push(obstacle.mesh);
     }
     if (!meshes.length) return { x, z, collided: false };
-    const heights = [0.42, 0.92, 1.42];
-    const lateralOffsets = [-radius * 0.72, 0, radius * 0.72];
+    // Three samples retain side/upper-body protection without nine raycasts per
+    // obstacle set on every frame.
+    const samples = [[0.92, 0], [0.42, -radius * 0.72], [0.42, radius * 0.72]];
     let nearest = Infinity;
     const direction = new THREE.Vector3(dirX, 0, dirZ);
-    for (const height of heights) for (const lateral of lateralOffsets) {
+    for (const [height, lateral] of samples) {
       rayOrigin.set(previousX - dirX * radius + sideX * lateral, bikeY + height, previousZ - dirZ * radius + sideZ * lateral);
       raycaster.set(rayOrigin, direction);
       raycaster.near = 0; raycaster.far = distance + radius * 2;
@@ -810,6 +823,19 @@ export function createApexWorld(scene, dirLight, options = {}) {
     // Height of real road under a point, or null off the road.
     getRoadHeight(x, z, currentY = null) {
       return castGroundAt(x, z, currentY);
+    },
+    // Sample the actual road deck under each wheel to estimate chassis attitude
+    // on ramps and cross-sloped triangular/uneven surfaces.
+    getWheelGroundHeights(x, z, yaw, currentY = null, wheelbase = 1.35, trackWidth = 0.56) {
+      const half = wheelbase * 0.5, side = trackWidth * 0.5;
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const lx = Math.cos(yaw), lz = -Math.sin(yaw);
+      return {
+        front: castGroundAt(x + fx * half, z + fz * half, currentY),
+        rear: castGroundAt(x - fx * half, z - fz * half, currentY),
+        left: castGroundAt(x - lx * side, z - lz * side, currentY),
+        right: castGroundAt(x + lx * side, z + lz * side, currentY)
+      };
     },
     resolveCityCollision,
     findGroundPosition,
