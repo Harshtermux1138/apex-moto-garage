@@ -1,4 +1,3 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm";
 import { MultiplayerClient } from "./multiplayer-client.mjs";
 
 function makeRemoteBike(THREE, scene) {
