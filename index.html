@@ -48,36 +48,34 @@
     <div class="top-bar">
       <div class="top-group">
         <button class="pill-btn icon-only" id="menuBtn" type="button" title="Menu" aria-label="Menu">☰</button>
-        <button class="pill-btn icon-only hideable" id="settingsBtn" type="button" aria-label="Settings">⚙</button>
-        <button class="pill-btn hideable" id="questsBtn" type="button">Quests</button>
-        <button class="pill-btn icon-only hideable" id="recordsBtn" type="button" aria-label="Records">★</button>
+        
+        
+        
         <button class="pill-btn hideable" id="steerBtn" type="button"><span id="steerLbl">BUTTONS</span></button>
         <button class="pill-btn" id="hideUiBtn" type="button">Hide UI</button>
         <button class="pill-btn active" id="stealthDriveBtn" type="button" style="display:none">Drive: ON</button>
       </div>
       <div class="top-group">
-        <button class="pill-btn hideable" id="tpBtn" type="button">TP</button>
+        
         <button class="pill-btn hideable" id="syncBtn" type="button"><span id="syncTxt">Local</span></button>
         <button class="pill-btn hideable" id="onlineHudBtn" type="button">Online</button>
         <button class="pill-btn icon-only" id="fsBtn" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
       </div>
     </div>
 
-    <div class="left-rail hideable">
-      <button class="rail-btn" id="bikesRailBtn" type="button" aria-label="Bikes">
-        <svg viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M5.5 17.5L10 9h4l2.5 5.5M12 9l2-4h3"/></svg>
+    <div class="left-rail hideable" aria-label="Game shortcuts">
+      <button class="rail-btn garage-rail-btn" id="bikesRailBtn" type="button" aria-label="Garage" title="Garage">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/></svg>
+        <span class="rail-label">GARAGE</span>
       </button>
-      <button class="rail-btn" id="shopRailBtn" type="button" aria-label="Tune">
-        <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <button class="rail-btn" id="mapRailBtn" type="button" aria-label="Map" title="Show or hide map">
+        <svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
+        <span class="rail-label" id="mapLbl">MAP</span>
       </button>
-      <button class="rail-btn" id="gpsRailBtn" type="button" aria-label="GPS">
-        <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
-        <span id="gpsLbl" class="gift-timer">GPS</span>
-      </button>
-      <button class="rail-btn" id="giftBtn" type="button" aria-label="Daily Gift">
+      <button class="rail-btn" id="giftBtn" type="button" aria-label="Daily Gift" title="Daily Gift">
         <div class="badge" id="giftBadge">1</div>
         <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2 0-4-1.5-4-3s2-2 4 3c2-5 4-4 4-3s-2 3-4 3z"/></svg>
-        <span class="gift-timer" id="giftTimer">READY</span>
+        <span class="rail-label" id="giftTimer">GIFT</span>
       </button>
     </div>
 
@@ -359,8 +357,8 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 950);
     }
 
-    const SPAWNS = [state.map === "city" ? { x: 0, z: 45, label: "DOWNTOWN" } : { x: 6, z: -175, label: "SNOW PASS" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: 185 + 95, z: -340, label: "APEX CIRCUIT" }, { x: 900, z: -260, label: "MOUNTAIN ROAD" }, { x: 1750, z: -140, label: "WINTER VILLAGE" }, { x: 2070, z: -140, label: "SNOW TOWN" }];
-    let spawnIdx = 0, yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0;
+    const START_SPAWN = state.map === "city" ? { x: 0, z: 45 } : { x: 6, z: -175 };
+    let yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0;
     const suspensionState = { heave: 0, heaveVelocity: 0, pitch: 0, pitchVelocity: 0 };
     let previousGroundY = 0;
 
@@ -647,20 +645,12 @@
     const releaseLook = (e) => { if (e.pointerId === lookPid) lookPid = null; };
     window.addEventListener("pointerup", releaseLook); window.addEventListener("pointercancel", releaseLook);
 
-    bikeRoot.position.set(SPAWNS[0].x, 0.08, SPAWNS[0].z);
-    document.getElementById("tpBtn").onclick = () => {
-      raceSystem.cancelRoute("TP CANCELLED RACE");
-      crash.end();
-      spawnIdx = (spawnIdx + 1) % SPAWNS.length;
-      const s = SPAWNS[spawnIdx];
-      const g = world.getGroundHeight(s.x, s.z, 0);
-      groundY = g ?? 0;
-      liftOffset = 0;
-      bikeRoot.position.set(s.x, groundY + 0.08, s.z);
-      yaw = 0; speed = 0;
-      showToast(s.label);
+    bikeRoot.position.set(START_SPAWN.x, 0.08, START_SPAWN.z);
+    document.getElementById("mapRailBtn").onclick = () => {
+      const visible = phoneGps.toggleMap();
+      document.getElementById("mapLbl").textContent = visible ? "MAP ON" : "MAP OFF";
+      showToast(visible ? "MINIMAP ON" : "MINIMAP OFF", "#38bdf8");
     };
-    document.getElementById("gpsRailBtn").onclick = () => { const wp = phoneGps.cycleWaypoint(); document.getElementById("gpsLbl").textContent = wp ? wp.label.split(" ")[0] : "GPS"; };
     const dayKey = (offset = 0) => new Date(Date.now() + offset * 86400000).toDateString();
     document.getElementById("giftBtn").onclick = () => {
       if (state.giftDay === dayKey()) { showToast("COME BACK TOMORROW", "#94a3b8"); return; }
@@ -716,12 +706,8 @@
     document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => openModal(t.dataset.tab)));
     document.getElementById("gClose").onclick = () => { modal.classList.remove("open"); paused = false; saveLocal(); };
     document.getElementById("bikesRailBtn").onclick = () => openModal("bikes");
-    document.getElementById("shopRailBtn").onclick = () => openModal("tune");
     document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("bikes"); };
     document.getElementById("codesQuickBtn").onclick = () => openModal("codes");
-    document.getElementById("settingsBtn").onclick = () => openModal("settings");
-    document.getElementById("recordsBtn").onclick = () => openModal("records");
-    document.getElementById("questsBtn").onclick = () => openModal("quests");
     document.getElementById("menuBtn").onclick = () => openModal("bikes");
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
