@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { stepBikeSpeed } from "../game/bike-physics.mjs";
+import { stepBikeSpeed } from "./bike-physics.mjs";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const BIKE_MODELS = new Set(["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"]);
