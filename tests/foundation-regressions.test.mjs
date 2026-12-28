@@ -176,3 +176,21 @@ test("mobile viewport exposes safe-area insets for the riding HUD", async () => 
   const html = await read("../index.html");
   assert.ok(html.includes("viewport-fit=cover"));
 });
+
+
+test("mobile landscape separates the weather chip from the right utility rail and enlarges steering pads", async () => {
+  const css = await read("../style.css");
+  const landscape = css.slice(css.lastIndexOf("/* Mobile HUD collision and steering touch refinements */"));
+  assert.ok(landscape.includes("#liveWeather{top:38px!important"));
+  assert.ok(landscape.includes(".right-rail{top:72px!important}"));
+  assert.ok(landscape.includes(".arrow-btn{width:70px;height:72px"));
+  assert.ok(css.includes(".arrow-btn{width:60px;height:64px"));
+});
+
+test("held steering pointer can slide between left and right controls", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes("const activeControlPointers = new Map()"));
+  assert.ok(html.includes('window.addEventListener("pointermove"'));
+  assert.ok(html.includes("controlState.releasePointer(e.pointerId)"));
+  assert.ok(html.includes("controlState.pressPointer(e.pointerId, next)"));
+});
