@@ -513,7 +513,7 @@
     const online = createOnlineSystem({
       THREE, scene, supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY, riderAccount, riderAccountError,
       serverUrl: MULTIPLAYER_SERVER_URL,
-      getLocalState: () => ({ x: bikeRoot.position.x, z: bikeRoot.position.z, yaw, throttle: input.gas || input.nitro, brake: input.brake, boost: input.nitro, steer: (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: BIKES[state.bike]?.model || "race-sport-bike" })
+      getLocalState: () => ({ x: bikeRoot.position.x, z: bikeRoot.position.z, yaw, throttle: input.gas || input.nitro, brake: input.brake, boost: input.nitro, steer: (input.left ? 1 : 0) - (input.right ? 1 : 0), gear: gearIdx + 1, rpmRatio: smoothedRpm, brakeLevel: state.brk, bike: BIKES[state.bike]?.model || "race-sport-bike" })
     });
     document.getElementById("onlineLobbyBtn").onclick = () => online.open();
     document.getElementById("onlineHudBtn").onclick = () => online.open();
