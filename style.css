@@ -364,7 +364,7 @@ body.hud-hidden .top-group:last-child{display:none!important}
   .steer-stack{bottom:38px}
   #joyWrap{bottom:42px;width:82px;height:82px}
   .pedal-row{bottom:3px}
-  .tach-wrap{bottom:calc(env(safe-area-inset-bottom, 0px) + 12px);transform:translateX(-50%) scale(.65);transform-origin:50% 100%}
+  .tach-wrap{bottom:calc(env(safe-area-inset-bottom, 0px) + 24px);transform:translateX(-50%) scale(.65);transform-origin:50% 100%}
   .card{max-height:calc(100dvh - 8px)}
 }
 
