@@ -27,6 +27,14 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes('groundCandidates(x, z, "fallback")'));
 });
 
+test("city fallback ground detection uses relative GLB elevation, not world Y=0", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("const cityVerticalSpan = Math.max(1, sourceBounds.max.y - sourceBounds.min.y)"));
+  assert.ok(world.includes("meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)"));
+  assert.ok(world.includes("meshBounds.max.y <= sourceBounds.min.y + cityVerticalSpan * 0.42"));
+  assert.ok(!world.includes("meshBounds.min.y <= 3.2 && meshBounds.max.y <= 4.2"));
+});
+
 test("city GLB keeps its authored street elevation instead of shifting to lowest bounds", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("City GLBs are authored in metres with their streets at world Y=0."));
