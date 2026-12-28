@@ -33,42 +33,50 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   function drawMinimap(pos, yaw = 0, now = performance.now()) {
     if (!mapVisible || now - lastDrawAt < 90) return;
     lastDrawAt = now;
-    const cx = 120, cy = 120, scale = mapId === "procedural-mega-city" ? 0.045 : 0.075;
+    const cx = 120, cy = 120, scale = mapId === "procedural-mega-city" ? 0.052 : 0.075;
     ctx.clearRect(0, 0, 240, 240);
-    ctx.fillStyle = "rgba(5,12,22,.94)";
-    ctx.fillRect(0, 0, 240, 240);
-    ctx.save();
-    ctx.beginPath(); ctx.roundRect(5, 5, 230, 230, 18); ctx.clip();
+    ctx.fillStyle = "#101b27"; ctx.fillRect(0, 0, 240, 240);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(5, 5, 230, 230, 18); ctx.clip();
     ctx.translate(cx, cy); ctx.rotate(yaw);
     const point = (x, z) => [(x - pos.x) * scale, (z - pos.z) * scale];
-    const line = (points, width, color) => {
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round";
-      ctx.beginPath(); points.forEach(([x,z], i) => { const [px,pz]=point(x,z); if(i===0)ctx.moveTo(px,pz);else ctx.lineTo(px,pz); }); ctx.stroke();
+    const stroke = (points, width, color, dash = []) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash(dash);
+      ctx.beginPath(); points.forEach(([x,z], i) => { const [px,pz] = point(x,z); if(i===0)ctx.moveTo(px,pz);else ctx.lineTo(px,pz); }); ctx.stroke(); ctx.setLineDash([]);
     };
     if (mapId === "procedural-mega-city") {
-      ctx.strokeStyle = "rgba(148,163,184,.68)"; ctx.lineWidth = 3.2;
-      for (const road of [-2050,-1800,-1200,-600,0,600,1200,1800,2050]) {
-        let a=point(road,-2200), b=point(road,2200); ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
-        a=point(-2200,road);b=point(2200,road);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
+      // Block parcels provide street-map context; roads follow the generated city coordinates.
+      ctx.fillStyle = "rgba(89,122,112,.28)";
+      for (let x=-1500;x<=1500;x+=600) for(let z=-1500;z<=1500;z+=600) {
+        const a=point(x-245,z-245), b=point(x+245,z+245);
+        ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
       }
-      line([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]],5,"rgba(56,189,248,.95)");
-      line([[0,-2100],[0,-1550],[0,1550],[0,2100]],5,"rgba(251,191,36,.9)");
+      for (const road of [-1800,-1200,-600,600,1200,1800]) {
+        stroke([[road,-2200],[road,2200]], 5.2, "#65788a");
+        stroke([[-2200,road],[2200,road]], 5.2, "#65788a");
+        stroke([[road,-2200],[road,2200]], .8, "rgba(231,238,245,.55)", [4,5]);
+        stroke([[-2200,road],[2200,road]], .8, "rgba(231,238,245,.55)", [4,5]);
+      }
+      stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]], 7, "#38bdf8");
+      stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]], 1.1, "#d9f4ff", [5,4]);
+      stroke([[0,-2100],[0,-1550],[0,1550],[0,2100]], 7, "#fbbf24");
+      stroke([[0,-2100],[0,-1550],[0,1550],[0,2100]], 1.2, "#fff4c2", [6,5]);
     } else {
-      // The Northport GLB has authored geometry; this neutral road grid is a
-      // positional aid, not a claim that its exact road graph was extracted.
-      ctx.strokeStyle="rgba(148,163,184,.5)";ctx.lineWidth=3;
-      for(let k=-4;k<=4;k++){let a=point(k*180,-720),b=point(k*180,720);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();a=point(-720,k*180);b=point(720,k*180);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
+      ctx.fillStyle="#cbd5e1";ctx.font="bold 12px system-ui";ctx.textAlign="center";
+      ctx.fillText("NORTHPORT",0,0);
+      ctx.font="10px system-ui";ctx.fillText("ROAD MAP",0,15);
     }
     if (activeIdx >= 0) {
       const wp = waypoints[activeIdx], [px,pz] = point(wp.pos.x,wp.pos.z);
       ctx.fillStyle="#34d399";ctx.beginPath();ctx.arc(px,pz,6,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="#dcfce7";ctx.lineWidth=2;ctx.stroke();
     }
     ctx.restore();
     ctx.fillStyle="#f97316";ctx.strokeStyle="#fff";ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(cx,cy-13);ctx.lineTo(cx-9,cy+10);ctx.lineTo(cx,cy+5);ctx.lineTo(cx+9,cy+10);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.fillStyle="#e2e8f0";ctx.font="bold 15px system-ui";ctx.fillText("N",cx-5,20);
+    ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,20);
+    ctx.fillStyle="rgba(5,12,22,.82)";ctx.beginPath();ctx.roundRect(8,202,72,25,7);ctx.fill();
+    ctx.fillStyle="#e2e8f0";ctx.font="bold 10px system-ui";ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT",15,219);
   }
-
   function cycleWaypoint() {
     activeIdx = (activeIdx + 1) % (waypoints.length + 1);
     if (activeIdx === waypoints.length) { activeIdx = -1; beacon.visible = false; onToast("GPS OFF", "#94a3b8"); return null; }

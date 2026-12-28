@@ -654,3 +654,43 @@ test("hidden HUD always exposes a separate restore control", async () => {
   assert.ok(css.includes("#restoreUiBtn{display:none;position:fixed"));
   assert.ok(!css.includes("body.hud-hidden #minimap"));
 });
+
+
+test("hide UI toggles off and restore control toggles it back on", async () => {
+  const html = await read("../index.html");
+  const css = await read("../style.css");
+  assert.ok(html.includes('hideUiBtn.onclick = () => { document.body.classList.toggle("hud-hidden"); syncHideUi(); };'));
+  assert.ok(html.includes('restoreUiBtn.onclick = showAllUi;'));
+  assert.ok(css.includes('body.hud-hidden #restoreUiBtn{display:inline-flex!important'));
+});
+
+test("Garage opens as its own full-screen workspace", async () => {
+  const html = await read("../index.html");
+  const css = await read("../style.css");
+  assert.ok(html.includes('modal.dataset.section = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab) ? "garage" : tab'));
+  assert.ok(css.includes("#modal.garage .primary-tabs{display:none}"));
+  assert.ok(css.includes("#modal.garage .garage-subtabs{display:grid!important"));
+  assert.ok(css.includes("#modal.garage .card{width:min(100%,1040px)"));
+});
+
+test("procedural city roads have texture UVs on boulevards and both flyover ramps", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes('roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))'));
+  assert.ok(city.includes("uvs.push(0, i / rampSteps"));
+  assert.ok(city.includes("else uvs.push(0,0, 0,1, 1,1, 1,0)"));
+});
+
+test("minimap shows the generated city street network and race loop rather than a generic square grid", async () => {
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(gps.includes("stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]]"));
+  assert.ok(gps.includes('ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT"'));
+});
+
+
+test("outer race loop has lane markings on all four sides and skyline landmarks", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48)"));
+  assert.ok(city.includes("for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48)"));
+  assert.ok(city.includes("Procedural_Instanced_Landmark_Towers"));
+  assert.ok(city.includes('addObstacle(site.x, site.height / 2, site.z'));
+});

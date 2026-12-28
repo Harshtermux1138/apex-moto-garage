@@ -6,9 +6,13 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const roadLines = [-1800, -1200, -600, 0, 600, 1200, 1800];
   const positions = [];
   const indices = [];
+  const uvs = [];
   const addQuad = (x0, z0, x1, z1, y0 = 0.035, y1 = y0) => {
     const base = positions.length / 3;
     positions.push(x0, y0, z0, x1, y0, z0, x1, y1, z1, x0, y1, z1);
+    const vertical = Math.abs(z1 - z0) >= Math.abs(x1 - x0);
+    if (vertical) uvs.push(0,0, 1,0, 1,1, 0,1);
+    else uvs.push(0,0, 0,1, 1,1, 1,0);
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   };
   // Connected 4-lane boulevard grid. The centre north/south corridor is
@@ -39,6 +43,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const base = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yA, zA, flyoverX + flyoverWidth / 2, yA, zA,
       flyoverX + flyoverWidth / 2, yB, zB, flyoverX - flyoverWidth / 2, yB, zB);
+    uvs.push(0, i / rampSteps, 1, i / rampSteps, 1, (i + 1) / rampSteps, 0, (i + 1) / rampSteps);
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     const zC = rampStart - (rampStart - deckStart) * i / rampSteps;
     const zD = rampStart - (rampStart - deckStart) * (i + 1) / rampSteps;
@@ -46,11 +51,13 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const base2 = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yC, zC, flyoverX + flyoverWidth / 2, yC, zC,
       flyoverX + flyoverWidth / 2, yD, zD, flyoverX - flyoverWidth / 2, yD, zD);
+    uvs.push(0, i / rampSteps, 1, i / rampSteps, 1, (i + 1) / rampSteps, 0, (i + 1) / rampSteps);
     indices.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
   }
   addQuad(-flyoverWidth / 2, -deckStart, flyoverWidth / 2, deckStart, deckHeight, deckHeight);
   const roadGeometry = new THREE.BufferGeometry();
   roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   roadGeometry.setIndex(indices);
   roadGeometry.computeVertexNormals();
   roadGeometry.computeBoundingBox();
@@ -85,6 +92,23 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addMark(-0.16, z, 0.16, z + 22, deckHeight + 0.045);
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
     addMark(11.2, z, 11.5, z + 22, deckHeight + 0.045);
+  }
+  // Give the outer circuit proper multi-lane markings on all four sides.
+  for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48) {
+    addMark(x, -loopEdge - 0.16, x + 22, -loopEdge + 0.16);
+    addMark(x, loopEdge - 0.16, x + 22, loopEdge + 0.16);
+    addMark(x, -loopEdge - 15.2, x + 22, -loopEdge - 14.9);
+    addMark(x, -loopEdge + 14.9, x + 22, -loopEdge + 15.2);
+    addMark(x, loopEdge - 15.2, x + 22, loopEdge - 14.9);
+    addMark(x, loopEdge + 14.9, x + 22, loopEdge + 15.2);
+  }
+  for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48) {
+    addMark(-loopEdge - 0.16, z, -loopEdge + 0.16, z + 22);
+    addMark(loopEdge - 0.16, z, loopEdge + 0.16, z + 22);
+    addMark(-loopEdge - 15.2, z, -loopEdge - 14.9, z + 22);
+    addMark(-loopEdge + 14.9, z, -loopEdge + 15.2, z + 22);
+    addMark(loopEdge - 15.2, z, loopEdge - 14.9, z + 22);
+    addMark(loopEdge + 14.9, z, loopEdge + 15.2, z + 22);
   }
   const markingGeometry = new THREE.BufferGeometry();
   markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
@@ -193,6 +217,29 @@ export function buildProceduralCity(THREE, roadMaterial) {
       }
     }
   }
+  // Landmark towers break up the repeated low-rise block silhouettes.
+  const landmarkSites = [];
+  for (let x = -1500; x <= 1500; x += 600) for (let z = -1500; z <= 1500; z += 600) {
+    const height = 78 + ((Math.abs(x * 7 + z * 11) % 95));
+    const radius = 25 + ((Math.abs(x + z * 3) % 15));
+    landmarkSites.push({ x, z, height, radius });
+  }
+  const landmarkTowers = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.76, 1, 1, 10, 1),
+    new THREE.MeshStandardMaterial({ color: 0x8298a8, roughness: 0.56, metalness: 0.2, vertexColors: true }),
+    landmarkSites.length
+  );
+  landmarkTowers.name = "Procedural_Instanced_Landmark_Towers";
+  landmarkSites.forEach((site, i) => {
+    dummy.position.set(site.x, site.height / 2, site.z);
+    dummy.scale.set(site.radius, site.height, site.radius);
+    dummy.rotation.set(0, (i % 6) * Math.PI / 12, 0);
+    dummy.updateMatrix(); landmarkTowers.setMatrixAt(i, dummy.matrix);
+    color.setHex(palette[i % palette.length]); landmarkTowers.setColorAt(i, color);
+    addObstacle(site.x, site.height / 2, site.z, site.radius * 1.7, site.height, site.radius * 1.7, "landmark-tower");
+  });
+  landmarkTowers.instanceMatrix.needsUpdate = true;
+  landmarkTowers.computeBoundingSphere();
   buildings.count = buildingCount;
   roofUnits.count = roofCount;
   windows.count = windowCount;
@@ -202,7 +249,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   buildings.computeBoundingSphere();
   roofUnits.computeBoundingSphere();
   windows.computeBoundingSphere();
-  root.add(buildings, roofUnits, windows);
+  root.add(buildings, roofUnits, windows, landmarkTowers);
 
   // Simple low-poly street trees, instanced into two draw calls.
   const treeSites = [];
