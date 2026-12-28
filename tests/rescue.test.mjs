@@ -19,6 +19,13 @@ test("nearest checkpoint wins instead of the oldest checkpoint", () => {
   assert.equal(rescue.take({ x: 18, z: 0 }).x, 20);
 });
 
+test("respawn selection respects road elevation at stacked interchanges", () => {
+  const rescue = createRescue();
+  rescue.update(0.7, at({ x: 0, y: 0, roadY: 0 }));
+  rescue.update(0.7, at({ x: 5, y: 12, roadY: 12 }));
+  assert.equal(rescue.take({ x: 4, y: 0, z: 0 }).y, 0);
+});
+
 test("a fallback safe spawn is available even before a checkpoint is recorded", () => {
   const rescue = createRescue();
   assert.equal(rescue.setFallback({ x: 4, y: 2, z: 9, yaw: 1.2 }), true);
