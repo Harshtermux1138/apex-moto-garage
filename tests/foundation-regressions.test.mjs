@@ -24,7 +24,7 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
-  assert.ok(world.includes("raycaster.intersectObjects(fallbackGroundMeshes, false)"));
+  assert.ok(world.includes('groundCandidates(x, z, "fallback")'));
 });
 
 test("city GLB keeps its authored street elevation instead of shifting to lowest bounds", async () => {
