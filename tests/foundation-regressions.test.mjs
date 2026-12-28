@@ -521,3 +521,14 @@ test("both multiplayer snapshots and live physics use precipitation-sensitive gr
   const matches = html.match(/getTyreGrip\(\{ compound: state\.tyreCompound, weather: weatherKind, precipitation: liveWeather\.state\.precipitation \}\)/g) || [];
   assert.equal(matches.length, 2);
 });
+
+
+test("sound engine reacts to tyre slip, ABS pulses and gear changes", async () => {
+  const sound = await read("../game/sound.js");
+  const html = await read("../index.html");
+  assert.ok(sound.includes("const skidGain = ctx.createGain()"));
+  assert.ok(sound.includes("const absPulse = absActive ?"));
+  assert.ok(sound.includes("if (shifting && !wasShifting)"));
+  assert.ok(sound.includes("set(skidGain.gain, 0, 0.03)"));
+  assert.ok(html.includes("braking.frontPressure + braking.rearPressure, braking.absActive, tyreResponse.slipRatio"));
+});

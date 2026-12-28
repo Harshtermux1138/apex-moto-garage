@@ -44,7 +44,25 @@ export function createEngineSound(ctx) {
   windFilter.connect(windGain);
   windGain.connect(output);
   windSource.start();
-  let ready = false, wasThrottle = false, started = false;
+
+  const skidBuffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 1.5)), ctx.sampleRate);
+  const skidData = skidBuffer.getChannelData(0);
+  for (let i = 0; i < skidData.length; i++) skidData[i] = (Math.random() * 2 - 1) * 0.22;
+  const skidSource = ctx.createBufferSource();
+  skidSource.buffer = skidBuffer;
+  skidSource.loop = true;
+  const skidFilter = ctx.createBiquadFilter();
+  skidFilter.type = "bandpass";
+  skidFilter.frequency.value = 1500;
+  skidFilter.Q.value = 1.1;
+  const skidGain = ctx.createGain();
+  skidGain.gain.value = 0;
+  skidSource.connect(skidFilter);
+  skidFilter.connect(skidGain);
+  skidGain.connect(output);
+  skidSource.start();
+
+  let ready = false, wasThrottle = false, wasShifting = false, started = false;
 
   async function load(name, url) {
     const res = await fetch(url);
@@ -83,10 +101,30 @@ export function createEngineSound(ctx) {
   }
 
   // rpm 0..1, throttle true while accelerating
-  function update(bikeId, rpm, throttle, shifting, speed = 0) {
+  function update(bikeId, rpm, throttle, shifting, speed = 0, brakePressure = 0, absActive = false, slipRatio = 0) {
     const pace = Math.min(1, Math.max(0, (Number.isFinite(speed) ? Math.abs(speed) : 0) / 48));
     set(windGain.gain, 0.18 * Math.pow(pace, 1.45), 0.12);
     set(windFilter.frequency, 420 + pace * 1050, 0.16);
+    const slip = Math.min(1, Math.max(0, Number.isFinite(slipRatio) ? Math.abs(slipRatio) : 0));
+    const braking = Math.min(1, Math.max(0, Number.isFinite(brakePressure) ? brakePressure : 0));
+    const skid = Math.min(1, slip * 1.35 + braking * 0.18);
+    const absPulse = absActive ? 0.025 * (0.5 + 0.5 * Math.sin(ctx.currentTime * 75)) : 0;
+    set(skidGain.gain, skid * 0.13 + absPulse, 0.035);
+    set(skidFilter.frequency, 1200 + skid * 1700, 0.06);
+    if (shifting && !wasShifting) {
+      const click = ctx.createOscillator(), clickGain = ctx.createGain();
+      click.type = "square";
+      click.frequency.setValueAtTime(760, ctx.currentTime);
+      click.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + 0.045);
+      clickGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      clickGain.gain.exponentialRampToValueAtTime(0.045, ctx.currentTime + 0.008);
+      clickGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.055);
+      click.connect(clickGain);
+      clickGain.connect(output);
+      click.start();
+      click.stop(ctx.currentTime + 0.06);
+    }
+    wasShifting = shifting;
     if (!ready) return false;
     const v = VOICES[bikeId] || VOICES[0];
     const normalizedRpm = Math.min(1, Math.max(0, rpm));
@@ -119,6 +157,7 @@ export function createEngineSound(ctx) {
   function silence() {
     set(engine.gain, 0, 0.03);
     set(windGain.gain, 0, 0.03);
+    set(skidGain.gain, 0, 0.03);
   }
 
   return { update, play, silence };
