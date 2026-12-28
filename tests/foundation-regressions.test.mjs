@@ -258,6 +258,14 @@ test("saved winter world theme is preserved after save sanitization", async () =
   assert.ok(html.includes('isWinter: state.map !== "city"'));
 });
 
+test("bike landing uses last confirmed road elevation and catches fast downward crossings", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes("world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY)"));
+  assert.ok(html.includes("const groundedOnRoad = rayGround !== null && bikeRoot.position.y <= rayGround + 1.8"));
+  assert.ok(html.includes("fallVelocity < 0 && bikeRoot.position.y < rayGround"));
+  assert.ok(!html.includes("bikeRoot.position.y >= rayGround - 0.35"));
+});
+
 test("city map spawn uses a verified ground hit and never falls back to stale world Y=0", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");

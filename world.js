@@ -705,8 +705,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     });
     if (!valid.length) return null;
     // Spawn search passes null and takes the highest real road. During riding,
-    // bind to the road level nearest the bike's current elevation and refuse
-    // large vertical snaps; overpasses remain independent surfaces.
+    // bind to the last confirmed road elevation (not the airborne bike body),
+    // so a fall cannot make the ray switch to another deck or lose its road.
     if (!Number.isFinite(currentY)) return valid[0].point.y;
     const nearest = valid.reduce((best, hit) =>
       !best || Math.abs(hit.point.y - currentY) < Math.abs(best.point.y - currentY) ? hit : best, null);
