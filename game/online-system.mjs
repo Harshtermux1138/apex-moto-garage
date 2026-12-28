@@ -48,6 +48,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
         <label>Password<input id="onlinePassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
         <div class="online-actions"><button id="onlineGuest" type="button">Play as Guest</button></div>
         <div class="online-actions"><button id="onlineSignIn" type="button" class="secondary">Sign in</button><button id="onlineSignUp" type="button" class="secondary">Create account</button></div>
+        <button id="onlineResendConfirmation" type="button" class="secondary full">Resend confirmation email</button>
         <p class="online-note">Guest play needs no email or password. Guest progress is temporary on this device. Sign in or create an account if you want a permanent rider identity.</p>
       </div>
       <div id="roomView" hidden>
@@ -203,10 +204,21 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   $("onlineSignUp").onclick = () => runAction(async () => {
     const email = $("onlineEmail").value.trim(), password = $("onlinePassword").value;
     const name = $("onlineName").value.trim() || "Rider";
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { display_name: name } } });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { display_name: name }, emailRedirectTo: window.location.origin } });
     if (error) throw error;
     if (!data.session) setStatus("Account created. Check your email to confirm, then sign in.", "good");
     else setStatus("Account created and signed in", "good");
+  });
+  $("onlineResendConfirmation").onclick = () => runAction(async () => {
+    const email = $("onlineEmail").value.trim();
+    if (!email) throw new Error("Enter your email address first");
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: window.location.origin }
+    });
+    if (error) throw error;
+    setStatus("A fresh confirmation email has been sent. Check your inbox.", "good");
   });
   $("onlineSignOut").onclick = () => runAction(async () => {
     client?.disconnect(); client = null;
