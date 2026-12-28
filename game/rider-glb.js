@@ -114,7 +114,7 @@ export function createGlbRider(model) {
 
   // Subtle continuous riding motion layered over the fitted IK pose.
   // Reapply the fitted pose every frame so small rotations never accumulate.
-  function updateRide({ lean = 0, speed = 0, braking = false, wheelie = 0, longitudinalAcceleration = 0, dt = 1 / 60 } = {}) {
+  function updateRide({ lean = 0, speed = 0, steer = 0, braking = false, wheelie = 0, longitudinalAcceleration = 0, dt = 1 / 60 } = {}) {
     rideClock += dt;
     bones.forEach((b, i) => b.quaternion.copy(ridingPose[i]));
 
@@ -138,9 +138,23 @@ export function createGlbRider(model) {
       new THREE.Euler(0, -bank * 0.06, bank * 0.05)
     ));
 
+    const counterSteer = THREE.MathUtils.clamp(-steer * pace * 0.075, -0.075, 0.075);
     for (const side of ["Left", "Right"]) {
+      const sideSign = side === "Left" ? 1 : -1;
+      const armMotion = Math.sin(rideClock * 7 + (side === "Left" ? 0 : Math.PI)) * pace * 0.012;
       bone(side + "LowerArm").quaternion.multiply(new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(0, 0, Math.sin(rideClock * 7 + (side === "Left" ? 0 : Math.PI)) * pace * 0.012)
+        new THREE.Euler(0, counterSteer * sideSign, armMotion)
+      ));
+      // Small knee/ankle adjustments keep the lower body tucked around the pegs
+      // as the rider leans, accelerates and brakes.
+      bone(side + "UpperLeg").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(weightShift * 0.1, 0, -bank * sideSign * 0.035)
+      ));
+      bone(side + "LowerLeg").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(pace * 0.025 + brake * 0.018 + lift * 0.035, 0, bank * sideSign * 0.025)
+      ));
+      bone(side + "Foot").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(-lift * 0.018 + brake * 0.012, 0, -bank * sideSign * 0.012)
       ));
     }
     group.updateMatrixWorld(true);
