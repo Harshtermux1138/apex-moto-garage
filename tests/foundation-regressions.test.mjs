@@ -22,7 +22,7 @@ test("Downtown Los Angeles and Northport are selectable authored city maps", asy
   assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
   assert.ok(html.includes("Downtown Los Angeles"));
   assert.ok(html.includes("Northport Winter Metropolis"));
-  assert.ok(html.includes('cityQuickBtn.onclick = () =>'));
+  assert.ok(html.includes('cityQuickBtn.addEventListener("click", () => {'));
   assert.ok(!html.includes("data-city-map"));
   assert.ok(!html.includes("Frostbay Megalopolis"));
   assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
