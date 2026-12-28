@@ -40,6 +40,15 @@ test("refuelling requires the rider to be stopped at a station", async () => {
   assert.ok(html.includes('Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY'));
 });
 
+test("remote motorcycles animate lean and wheel rotation from server snapshots", async () => {
+  const online = await read("../game/online-system.mjs");
+  assert.ok(online.includes("item.targetLean = item.hasSnapshot"));
+  assert.ok(online.includes("item.targetSpeed = nextSpeed"));
+  assert.ok(online.includes("item.root.rotation.z += (item.targetLean"));
+  assert.ok(online.includes("wheel.rotateX((item.targetSpeed * dt) / 0.35)"));
+  assert.ok(online.includes("Wheel_(Front|Rear)"));
+});
+
 test("one live weather system drives precipitation and world wetness", async () => {
   const weather = await read("../game/weather.js");
   const world = await read("../world.js");
