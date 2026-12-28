@@ -21,7 +21,7 @@ const requestWindows = new Map<string, { count: number; resetAt: number }>();
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
-  if (req.method === "OPTIONS") return send({}, 204, origin);
+  if (req.method === "OPTIONS") return send({}, 200, origin);
   if (req.method !== "POST") return send({ error: "Method not allowed" }, 405, origin);
   if (!origin || !allowedOrigins.has(origin)) return send({ error: "Origin not allowed" }, 403, origin);
   const now = Date.now();
