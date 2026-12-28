@@ -54,21 +54,21 @@ test("multiplayer uses shared motorcycle physics and reconciles local server sna
   const client = await read("../game/multiplayer-client.mjs");
   const online = await read("../game/online-system.mjs");
   const html = await read("../index.html");
-  assert.ok(server.includes('import { stepBikeSpeed } from "../game/bike-physics.mjs"'));
+  assert.ok(server.includes('import { stepBikeSpeed } from "./bike-physics.mjs"'));
   assert.ok(server.includes("state.speed = stepBikeSpeed"));
   assert.ok(client.includes("acceleration: Math.max(0, Math.min(80"));
   assert.ok(online.includes("onLocalSnapshot({ ...player, receivedAt: performance.now() })"));
   assert.ok(html.includes("if (serverSnapshot && now - serverSnapshot.receivedAt < 500)"));
 });
 
-test("Render Docker context includes the shared physics module without uploading game assets", async () => {
+test("Render realtime Docker context includes the shared server physics module", async () => {
   const render = await read("../render.yaml");
   const docker = await read("../server/Dockerfile");
-  const ignore = await read("../.dockerignore");
+  const physics = await read("../server/bike-physics.mjs");
   assert.ok(render.includes("dockerContext: ."));
-  assert.ok(docker.includes("COPY game/bike-physics.mjs /game/bike-physics.mjs"));
-  assert.ok(ignore.includes("!game/bike-physics.mjs"));
-  assert.ok(!ignore.includes("!glbs"));
+  assert.ok(docker.includes("COPY package.json package-lock.json ./"));
+  assert.ok(docker.includes("COPY . ."));
+  assert.ok(physics.includes("export function stepBikeSpeed"));
 });
 
 test("one live weather system drives precipitation and world wetness", async () => {

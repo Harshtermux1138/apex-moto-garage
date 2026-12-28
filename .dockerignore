@@ -1,5 +1,8 @@
-**
-!server
-!server/**
-!game
-!game/bike-physics.mjs
+node_modules
+.git
+.env
+.env.*
+*.log
+coverage
+dist
+build
