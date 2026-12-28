@@ -25,6 +25,6 @@ test("city collision proxy ignores cars and narrow street props", async () => {
 
 test("reduced motorcycle collision radius leaves tighter street clearance", () => {
   const wall = { minX: 5, maxX: 15, minZ: -8, maxZ: 8 };
-  assert.equal(circleOverlapsAabb(4.45, 0, 0.48, wall), true);
+  assert.equal(circleOverlapsAabb(4.6, 0, 0.48, wall), true);
   assert.equal(circleOverlapsAabb(4.49, 0, 0.48, wall), false);
 });
