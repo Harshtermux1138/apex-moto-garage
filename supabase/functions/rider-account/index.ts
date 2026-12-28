@@ -34,13 +34,13 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const riderId = String(body?.riderId || "").toUpperCase();
     const recoveryCode = String(body?.recoveryCode || "").toUpperCase();
-    if (!["create", "link"].includes(body?.action) || !idPattern.test(riderId) || !codePattern.test(recoveryCode)) {
+    if (!["create", "link", "rotate"].includes(body?.action) || !idPattern.test(riderId) || !codePattern.test(recoveryCode)) {
       return send({ error: "Invalid Rider ID request" }, 400, origin);
     }
     const displayName = String(body?.displayName || "Rider").replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Rider";
     const email = `rider-${riderId.slice(4).toLowerCase()}@riders.apexmoto.invalid`;
     if (body.action === "rotate") {
-      const token = req.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "");
+      const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
       if (!token) return send({ error: "Sign in first to refresh this Rider's recovery code." }, 401, origin);
       const publicClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
       const { data: authData, error: authError } = await publicClient.auth.getUser(token);
