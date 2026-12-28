@@ -3,7 +3,7 @@ services:
     name: apex-moto-realtime
     runtime: docker
     dockerfilePath: ./server/Dockerfile
-    dockerContext: .
+    dockerContext: ./server
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
