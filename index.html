@@ -439,7 +439,8 @@
           mapHud.textContent = "LOADING " + label + " CITY" + pct;
           mapHud.style.display = "block";
         } else if (status === "error" || status === "failed") {
-          mapHud.textContent = status === "failed" ? label + " CITY FAILED TO LOAD — CHECK CONNECTION" : label + " CITY LOAD INTERRUPTED — RETRYING…";
+          const reason = detail.error ? " · " + String(detail.error).slice(0, 110) : "";
+          mapHud.textContent = label + " CITY LOAD FAILED — RETRYING" + reason;
           mapHud.style.display = "block";
         } else if (status === "loaded") {
           if (id === "los-angeles") mapHud.style.display = "none";
