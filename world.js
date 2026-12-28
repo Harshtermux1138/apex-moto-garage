@@ -505,9 +505,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const meshNames = [object.name, object.geometry?.name, parentNames].filter(Boolean).join(" ");
         // Driving surfaces are deliberately narrower than visual ground:
         // sidewalks, plazas, lawns, curbs and snow blankets must never support a bike.
-        const roadLike = /Road|Street|Highway|Bridge|Asphalt|Carriageway|Expressway|DriveLane/i.test(`${meshNames} ${materialNames}`);
+        const roadLike = /Road|Roadway|RoadSurface|DriveLane|Drivable|Lane|Street|Highway|Bridge|Asphalt|Tarmac|Carriageway|Expressway|Motorway|Ramp/i.test(`${meshNames} ${materialNames}`);
         const isGround = roadLike || /Ground/i.test(meshNames)
           || /Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
+        // Vehicles embedded in an authored city GLB are visual traffic/parked props,
+        // not building walls. Treating their body meshes as solid city obstacles
+        // produces a sudden backward shove when the motorcycle touches a car.
+        const isVehicle = /Car|Vehicle|Traffic|Automobile|Bus|Truck|Van/i.test(`${meshNames} ${materialNames}`);
         if (roadLike) {
           district.drivable.push(object);
           object.userData.apexDrivable = true;
@@ -525,7 +529,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
+        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface, isVehicle)) {
           // Broad phase only: index the real mesh, not its filled rectangular bounds.
           // The resolver raycasts triangles so gaps between buildings remain driveable.
           const obstacleBounds = meshBounds.clone();
@@ -697,7 +701,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
     if (!Number.isFinite(currentY)) return valid[0].point.y;
     const nearest = valid.reduce((best, hit) =>
       !best || Math.abs(hit.point.y - currentY) < Math.abs(best.point.y - currentY) ? hit : best, null);
-    return Math.abs(nearest.point.y - currentY) <= 3.0 ? nearest.point.y : null;
+    // Permit real ramp/bridge elevation changes while still preferring the
+    // road deck nearest the last confirmed contact height. A narrow 3 m gate
+    // caused intermittent null contacts at junctions and steep Northport ramps.
+    return Math.abs(nearest.point.y - currentY) <= 9.0 ? nearest.point.y : null;
   }
 
   function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
