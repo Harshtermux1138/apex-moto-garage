@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v72";
+const CACHE = "apex-moto-v73";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const ASSETS = [
   "./manifest.json",
   "./supabase-config.js",
   "./world.js",
+  "./game/procedural-city.mjs",
   "./game/races.js",
   "./game/race-ai.mjs",
   "./game/day-night.mjs",
