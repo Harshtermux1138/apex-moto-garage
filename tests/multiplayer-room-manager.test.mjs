@@ -63,3 +63,19 @@ test("invalid room code and full rooms are rejected", () => {
   assert.throws(() => manager.joinRoom(room.code, user("three")), /full/);
   assert.throws(() => manager.joinRoom("NOPE99", user("four")), /not found/);
 });
+
+
+test("spawn sync positions riders in the shared world with bounded coordinates", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"));
+  assert.equal(manager.setSpawn("one", { x: 120, z: -340, yaw: 1.2 }), true);
+  const player = manager.roomForUser("one").players.get("one");
+  assert.equal(player.state.x, 120);
+  assert.equal(player.state.z, -340);
+  assert.equal(player.state.yaw, 1.2);
+  assert.equal(manager.setSpawn("one", { x: Infinity, z: 0, yaw: 0 }), false);
+  manager.setSpawn("one", { x: 9000, z: -9000, yaw: 99 });
+  assert.equal(player.state.x, 2400);
+  assert.equal(player.state.z, -2400);
+  assert.ok(player.state.yaw <= Math.PI * 8);
+});

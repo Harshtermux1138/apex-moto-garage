@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: apex-moto-realtime
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        value: https://fqaabbyhtbjmrbdffjye.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ROOM_MAX_PLAYERS
+        value: "8"

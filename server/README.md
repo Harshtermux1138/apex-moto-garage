@@ -39,3 +39,12 @@ Deploy this directory as a Docker service on a host that supports persistent Web
 - This is a first authoritative movement prototype, not the full Three.js bike physics, collision, race-result or anti-cheat system yet. The server is the source of truth for network position, but more gameplay rules must be ported before competitive races.
 - A real account sign-in UI and browser client wiring are the next integration step. Until the server is deployed and the client has an authenticated Supabase session, multiplayer is not available in the game.
 - Do not accept a client-supplied position, speed, reward, cash, or race result as authoritative.
+
+
+## Render production setup
+
+Use the repository-root `render.yaml` Blueprint in Render (**New → Blueprint**) and connect this repository. Set `SUPABASE_PUBLISHABLE_KEY` and `ALLOWED_ORIGINS` in the Render service environment. The service binds to `0.0.0.0:$PORT` and exposes `/healthz`.
+
+After deployment, set `MULTIPLAYER_SERVER_URL` in `supabase-config.js` to the deployed `wss://` URL. The game includes Supabase email/password sign-in, account creation, private invite rooms, quick match, room membership, and remote rider visuals.
+
+The realtime service is a single-instance prototype with in-memory rooms. Keep one Render instance until shared room coordination and regional routing are implemented.
