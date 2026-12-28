@@ -798,6 +798,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations,
     isCustomMapLoaded,
     getGroundHeight,
+    // Height of real road under a point, or null off the road.
+    getRoadHeight(x, z) {
+      const district = districts.find((entry) => entry.state === "loaded");
+      if (!district) return null;
+      const meshes = district.id === "frostbay" ? district.drivable : district.grounds;
+      rayOrigin.set(x, (district.bounds?.max.y ?? 500) + 50, z);
+      raycaster.set(rayOrigin, downDir);
+      raycaster.near = 0; raycaster.far = 2000;
+      const hit = raycaster.intersectObjects(meshes, false).find((h) => district.id !== "frostbay" || /FM_Wet_Winter_Asphalt/i.test([].concat(h.object.material)[h.face?.materialIndex || 0]?.name || ""));
+      return hit ? hit.point.y : null;
+    },
     resolveCityCollision,
     findGroundPosition,
     isNight: () => isNight,

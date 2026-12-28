@@ -43,7 +43,7 @@ test("city GLB keeps its authored street elevation instead of shifting to lowest
 
 test("mobile renderer starts at medium resolution and disables city shadow maps", async () => {
   const realism = await read("../game/realism.js");
-  assert.ok(realism.includes('medium: { scale: 0.90, maxDpr: 1.2, shadows: false }'));
+  assert.ok(realism.includes('medium: { scale: 1, maxDpr: 1.6, shadows: false }'));
   assert.ok(realism.includes("average < 17.0"));
   assert.ok(realism.includes("average > 18.5"));
   assert.ok(realism.includes('const baseline = isMobile\n    ? "medium"'));
@@ -270,7 +270,7 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(html.includes("frostbayGroundY === null ? null : { x: 3.4624, z: -94.1754, y: frostbayGroundY }"));
   assert.ok(!html.includes("world.getGroundHeight(3.4624, -94.1754, 12) ?? 11.4374"));
   assert.ok(html.includes("renderer.toneMappingExposure = isFrostbayWorld ? 0.9 : 1.16"));
-  assert.ok(html.includes("realismController.setQuality(\"low\")"));
+  assert.ok(!html.includes("realismController.setQuality(\"low\")")); // sharp by default; adaptive quality steps down if slow
   assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z)"));
   assert.ok(world.includes("materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || \"\"))"));
   assert.ok(world.includes("district.drivable.push(object)"));

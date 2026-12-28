@@ -83,6 +83,7 @@
       <button class="r-btn" id="lobbyOpenBtn" type="button" title="Lobby" aria-label="Lobby">
         <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
       </button>
+      <button class="r-btn" id="resetBtn" type="button" title="Reset bike" aria-label="Reset bike">↺</button>
       <button class="r-btn" id="camBtn" type="button" title="Camera" aria-label="Camera">
         <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       </button>
@@ -210,6 +211,8 @@
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
     import { createGarageRoom } from "./game/garage-room.mjs";
     import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
+    import { createRescue } from "./game/rescue.mjs";
+    import { createHudMenu } from "./game/hud-menu.mjs";
     import { createOnlineSystem } from "./game/online-system.mjs";
     import { createRiderAccount } from "./game/rider-account.mjs";
 
@@ -349,12 +352,11 @@
     const canvas = document.getElementById("c");
     const isFrostbayWorld = state.map === "city" && state.cityMap === "frostbay";
     const isMobileRenderer = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileRenderer, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
     // Frostbay is a broad, dense environment. Start mobile GPUs at a stable
     // reduced render target rather than waiting for adaptive downshift.
-    if (isFrostbayWorld && isMobileRenderer) realismController.setQuality("low");
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
     const CITY_MAPS = [
       { id: "frostbay", name: "Frostbay Megalopolis", file: "Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb" },
@@ -450,6 +452,8 @@
     bikeRoot.add(bikePitchGroup); scene.add(bikeRoot);
     if (state.map === "city") bikeRoot.visible = false;
     let world = null;
+    const rescue = createRescue();
+    let rescueClock = 0;
     let mapSpawnBounds = null, mapSpawnRetryAt = 0, mapSpawnReady = state.map !== "city";
     const overcast = localStorage.getItem("apex_sky") !== "live";
     const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, onCondition: (condition) => world?.setWeather(condition) });
@@ -907,7 +911,12 @@
     document.getElementById("bikesRailBtn").onclick = () => openModal("bikes");
     document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("bikes"); };
     document.getElementById("codesQuickBtn").onclick = () => openModal("codes");
-    document.getElementById("menuBtn").onclick = () => openModal("bikes");
+    document.getElementById("resetBtn").onclick = () => resetBike();
+    createHudMenu({
+      toggle: document.getElementById("menuBtn"),
+      items: [["bikesRailBtn", "Garage"], ["mapRailBtn", "Map"], ["giftBtn", "Daily gift"], ["lightBtn", "Headlight"], ["gearModeBtn", "Auto / manual"], ["steerBtn", "Steering"], ["onlineHudBtn", "Online"], ["syncBtn", "Save"], ["lobbyOpenBtn", "Lobby"], ["fsBtn", "Full screen"], ["hideUiBtn", "Hide buttons"]],
+      extras: [document.getElementById("cityQuickBtn"), document.getElementById("liveWeather")]
+    });
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
     function drawTach(rpmRatio, kmh) {
@@ -972,6 +981,15 @@
       document.getElementById("lines").style.opacity = "0";
       showToast("CRASH!", "#f87171"); buzz(350);
       engineSound?.play("decel", 0.7, 1);
+    }
+    function resetBike() {
+      const spot = rescue.take();
+      if (!spot) return showToast("NO SAFE SPOT YET", "#f87171");
+      bikeRoot.position.set(spot.x, spot.y + 0.08, spot.z);
+      groundY = previousGroundY = spot.y; yaw = spot.yaw; speed = 0; liftOffset = 0;
+      serverSnapshot = null;
+      online.resync();
+      showToast("BACK ON THE ROAD", "#4ade80");
     }
     function respawn() {
       crash.end();
@@ -1090,11 +1108,17 @@
             bikeRoot.position.x = cityHit.x;
             bikeRoot.position.z = cityHit.z;
             speed *= 0.42;
-            if (hitCD <= 0) { hitCD = 0.7; showToast("BUILDING / WALL", "#f87171"); buzz(55); }
+            if (hitCD <= 0) { rescue.hit(); hitCD = 0.7; showToast("BUILDING / WALL", "#f87171"); buzz(55); }
             online.resync();
           }
         }
 
+        rescueClock += dt;
+        if (riding && state.map === "city" && mapSpawnReady && rescueClock >= 0.25) {
+          const trapped = rescue.update(rescueClock, { x: bikeRoot.position.x, z: bikeRoot.position.z, y: bikeRoot.position.y, yaw, speed, roadY: world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z) });
+          rescueClock = 0;
+          if (trapped) resetBike();
+        }
         const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
         if (rayGround !== null) {
           groundY = THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));

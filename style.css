@@ -420,3 +420,16 @@ body.hud-hidden .top-group:first-child > #menuBtn{display:inline-flex!important;
 .dyno-read{font-size:11px;font-weight:900;color:#e2e8f0;font-variant-numeric:tabular-nums}
 button.sw{color:#e2e8f0;font-weight:900}.sw.picked{outline:3px solid #f8fafc}
 body:has(#modal.garage.open)>*:not(#modal):not(#c):not(script){visibility:hidden}
+
+/* one drawer for everything that is not needed while riding */
+#moreMenu{position:fixed;z-index:35;top:calc(env(safe-area-inset-top,0px) + 50px);left:8px;width:min(340px,calc(100vw - 16px));max-height:calc(100dvh - 60px);overflow-y:auto;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px;border-radius:14px;background:rgba(9,13,22,.96);border:1px solid rgba(148,163,184,.25)}
+#moreMenu.open{display:grid}
+#moreMenu .more-item{display:flex;flex-direction:column;align-items:center;gap:4px;font:800 9px system-ui;color:#cbd5e1;text-align:center}
+#moreMenu .more-item button{width:100%!important;height:40px!important;flex:none!important;margin:0;justify-content:center;font-size:10px}
+#moreMenu .rail-label{display:none}
+#moreMenu #cityQuickBtn,#moreMenu #liveWeather{position:static!important;grid-column:1/-1;max-width:none!important;z-index:auto!important;text-align:center}
+.right-rail{top:calc(env(safe-area-inset-top,0px) + 8px)!important;bottom:auto!important;right:8px!important;transform:none!important;flex-direction:row!important}
+#resetBtn{font-size:20px}
+.left-rail{display:none!important}
+.wallet-row{position:fixed!important;top:calc(env(safe-area-inset-top,0px) + 8px)!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%) scale(.85)!important;transform-origin:top center}
+body.hud-hidden #menuBtn{opacity:.5}
