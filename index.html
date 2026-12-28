@@ -287,7 +287,7 @@
       masterGain.gain.setTargetAtTime(recorded ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
     }
 
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", tyreCompound: "street", fuel: 18, records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "city", tyreCompound: "street", fuel: 18, records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     let riderAccount = null, riderAccountError = null, cloudSave = null;
@@ -301,6 +301,7 @@
       console.warn("Rider account unavailable; continuing with local save:", error.message);
     }
     const state = sanitizeSaveData(saved, defState, { bikeCount: BIKES.length, tyreCompounds: Object.keys(TYRE_COMPOUNDS), dnaProfiles: Object.keys(DNA_PROFILES), fuelCapacity: 18 });
+    if (state.map === "winter") state.map = "city";
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
@@ -342,7 +343,7 @@
 
     const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1600);
     cam.up.set(0, 1, 0);
-    const winter = state.map !== "city";
+    const winter = state.map === "winter";
     if (winter) { renderer.toneMappingExposure = 0.92; scene.environmentIntensity = 0.45; }
     scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : 1.35));
     const dirLight = new THREE.DirectionalLight(0xfef3c7, 2.6);
