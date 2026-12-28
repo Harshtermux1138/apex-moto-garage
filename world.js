@@ -319,7 +319,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   // Exactly one authored city is loaded for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
-    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], fallbackGrounds: [], failures: 0, retryAt: 0 }
+    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], fallbackGrounds: [], drivable: [], failures: 0, retryAt: 0 }
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
@@ -364,6 +364,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.grounds = [];
     district.meshes = [];
     district.fallbackGrounds = [];
+    district.drivable = [];
     loadedDistrictBounds.delete(district.id);
     groundSpatialIndex.clear();
     cityObstacleIndex.clear();
@@ -419,14 +420,14 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
         // Frostbay is exported as eight large merged scene meshes. Only its
         // expressway mesh is drivable; the snow blanket is scenery, not a road.
-        const isGround = selectedMapId === "frostbay"
-          ? /Map_Interconnected_Grand_Expressways/i.test(meshNames)
-          : (/Ground|Street|Road|Highway|Bridge/i.test(meshNames)
-            || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
         const isFrostbayAsphalt = selectedMapId === "frostbay"
           && materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || ""));
         const isFrostbayTerrain = selectedMapId === "frostbay"
           && materials.some((material) => /FM_Urban_SnowyGround|FM_Plaza_SnowStone/i.test(material?.name || ""));
+        const isGround = selectedMapId === "frostbay"
+          ? isFrostbayAsphalt
+          : (/Ground|Street|Road|Highway|Bridge/i.test(meshNames)
+            || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
         if (isFrostbayAsphalt) district.drivable.push(object);
         let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
@@ -581,6 +582,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
     raycaster.set(rayOrigin, downDir);
     raycaster.far = Math.max(500, originY - minY + 100);
 
+    // On Frostbay, only the FM_Wet_Winter_Asphalt primitive is a road.
+    // The giant snow blanket and concrete bridge supports must not pull the bike
+    // down to a false surface while it is riding the elevated expressway.
+    if (district?.id === "frostbay" && district.drivable.length) {
+      const asphaltHits = raycaster.intersectObjects(district.drivable, false);
+      const asphaltHit = asphaltHits.find((hit) => {
+        const mats = Array.isArray(hit.object.material) ? hit.object.material : [hit.object.material];
+        return /FM_Wet_Winter_Asphalt/i.test(mats[hit.face?.materialIndex || 0]?.name || "");
+      });
+      if (asphaltHit && asphaltHit.point.y >= minY - 2 && asphaltHit.point.y <= maxY + 2) return asphaltHit.point.y;
+    }
     const nearbyGrounds = groundCandidates(x, z, "ground");
     const roadHits = nearbyGrounds.length ? raycaster.intersectObjects(nearbyGrounds, false) : [];
     const validRoadHits = roadHits.filter((hit) => hit.point.y >= minY - 2 && hit.point.y <= maxY + 2);
