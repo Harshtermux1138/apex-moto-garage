@@ -708,17 +708,20 @@
         const baseAccel = (spec.accel + (state.eng - 1) * 2.0) * dna.accMult * boost;
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const gearCapSpd = manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd;
+        const weatherKind = liveWeather.state.kind;
+        const traction = weatherKind === "snow" ? 0.72 : weatherKind === "rain" || weatherKind === "storm" ? 0.86 : 1;
+        const surfaceGrip = THREE.MathUtils.lerp(1, traction, Math.min(1, Math.abs(speed) / 18));
 
         if (lobby.classList.contains("hidden")) {
-          if (input.gas || input.nitro) speed = speed < gearCapSpd ? speed + baseAccel * (manualGear ? gSpec[2] : 1) * dt : THREE.MathUtils.lerp(speed, gearCapSpd, 1 - Math.exp(-3 * dt));
-          else if (input.brake) speed -= (38 + (state.brk - 1) * 7) * dt;
+          if (input.gas || input.nitro) speed = speed < gearCapSpd ? speed + baseAccel * (manualGear ? gSpec[2] : 1) * surfaceGrip * dt : THREE.MathUtils.lerp(speed, gearCapSpd, 1 - Math.exp(-3 * dt));
+          else if (input.brake) speed -= (38 + (state.brk - 1) * 7) * THREE.MathUtils.lerp(1, traction, 0.45) * dt;
           else speed *= Math.exp(-1.5 * dt);
         } else speed *= Math.exp(-2.5 * dt);
         speed = THREE.MathUtils.clamp(speed, -10, bikeMaxSpd);
 
         flameMat.opacity = nitro ? 0.85 : 0;
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
-        yaw += steer * (1.68 + state.dmp * 0.12) * dna.turnMult * Math.min(1, Math.abs(speed) / 6 + 0.25) * dt * (speed >= -0.5 ? 1 : -1);
+        yaw += steer * (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * dt * (speed >= -0.5 ? 1 : -1);
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
