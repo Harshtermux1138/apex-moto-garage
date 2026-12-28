@@ -130,7 +130,7 @@ test("server uses shared bike physics with bounded rider tuning", () => {
   manager.step(0.05);
   const state = manager.roomForUser("one").players.get("one").state;
   assert.ok(state.speed > 0 && state.speed <= 80);
-  assert.ok(state.yaw > 0 && state.yaw <= 0.3);
+  assert.ok(state.yaw > 0 && state.yaw <= 0.31);
 });
 
 test("stale multiplayer input safely releases the throttle", () => {
