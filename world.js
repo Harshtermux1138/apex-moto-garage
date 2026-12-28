@@ -511,7 +511,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         // Vehicles embedded in an authored city GLB are visual traffic/parked props,
         // not building walls. Treating their body meshes as solid city obstacles
         // produces a sudden backward shove when the motorcycle touches a car.
-        const isVehicle = /(?:^|[\s_.-])(Car|Vehicle|Traffic|Automobile|Bus|Truck|Van)(?:$|[\s_.-])/i.test(\`${meshNames} ${materialNames}\`);
+        const isVehicle = /(?:^|[\s_.-])(Car|Vehicle|Traffic|Automobile|Bus|Truck|Van)(?:$|[\s_.-])/i.test(meshNames + " " + materialNames);
         if (roadLike) {
           district.drivable.push(object);
           object.userData.apexDrivable = true;
