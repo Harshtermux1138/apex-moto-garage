@@ -234,9 +234,17 @@
       if (!Ctx) return;
       audioCtx = new Ctx();
       oscSub = audioCtx.createOscillator(); oscFire = audioCtx.createOscillator(); oscHarm = audioCtx.createOscillator();
-      oscSub.type = "sine"; oscFire.type = "sawtooth"; oscHarm.type = "triangle";
+      oscSub.type = "sine"; oscHarm.type = "triangle";
+      // A pulse-width exhaust waveform carries stronger firing harmonics than
+      // a plain sawtooth, giving the synthetic fallback a sharper exhaust bark.
+      const waveReal = new Float32Array(48), waveImag = new Float32Array(48);
+      const pulseWidth = 0.22;
+      for (let harmonic = 1; harmonic < waveImag.length; harmonic++) {
+        waveImag[harmonic] = (2 * Math.sin(Math.PI * harmonic * pulseWidth)) / (Math.PI * harmonic);
+      }
+      oscFire.setPeriodicWave(audioCtx.createPeriodicWave(waveReal, waveImag));
       subFilter = audioCtx.createBiquadFilter(); subFilter.type = "lowpass"; subFilter.frequency.value = 160;
-      pipeFilter = audioCtx.createBiquadFilter(); pipeFilter.type = "bandpass"; pipeFilter.frequency.value = 280;
+      pipeFilter = audioCtx.createBiquadFilter(); pipeFilter.type = "bandpass"; pipeFilter.frequency.value = 280; pipeFilter.Q.value = 1.65;
       const shaper = audioCtx.createWaveShaper();
       const curve = new Float32Array(256);
       for (let i = 0; i < 256; i++) { const x = (i * 2) / 256 - 1; curve[i] = Math.tanh(x * 2.6) * 0.9; }
@@ -818,11 +826,14 @@
       updateEngineSynth(spec, dna, 0, smoothedRpm, 1, false, false, false, dt);
       drawTach(smoothedRpm, 0);
       updateExtras(dt);
-      realismController.sample(dt * 1000, now, !document.hidden);
       if (done || !lobby.classList.contains("hidden")) respawn();
     }
     function tick(now) {
-      const dt = Math.min((now - last) / 1000, 0.05); last = now;
+      const frameMs = Math.max(0.1, Math.min(now - last, 250));
+      const dt = Math.min(frameMs / 1000, 0.05); last = now;
+      // Feed the real display-frame interval (not the simulation's 50 ms clamp)
+      // into adaptive quality so 90/120 Hz devices are measured correctly.
+      realismController.sample(frameMs, now, !document.hidden);
       if (!paused && !appBackgrounded && crash.active) stepCrash(dt, now);
       else if (!paused && !appBackgrounded) {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
@@ -985,7 +996,6 @@
         document.getElementById("lvlVal").textContent = Math.max(1, Math.floor(1 + state.xp / 500));
         drawTach(smoothedRpm, kmh);
         updateExtras(dt);
-        realismController.sample(dt * 1000, now, !document.hidden);
       }
       liveWeather.update(dt, bikeRoot.position);
       online.update(now, dt);
