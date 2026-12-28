@@ -192,6 +192,7 @@
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
     import { stepSuspension } from "./game/suspension.mjs";
+    import { calculateLeanAngle } from "./game/motorcycle-dynamics.mjs";
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
@@ -765,7 +766,9 @@
 
         flameMat.opacity = nitro ? 0.85 : 0;
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
-        yaw += steer * (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * dt * (speed >= -0.5 ? 1 : -1);
+        const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25);
+        const yawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
+        yaw += yawRate * dt;
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
@@ -776,7 +779,8 @@
         }
 
         bikeRoot.rotation.y = yaw;
-        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
+        const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
+        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean, 1 - Math.exp(-7 * dt));
         glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, braking: input.brake, wheelie: pitch, dt });
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
