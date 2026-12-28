@@ -25,7 +25,14 @@ export function findOpenSpots(terrain, blockers, { center, radius = 260, count =
   });
   const faces = [];
   let total = 0;
+  const minX = center.x - radius, maxX = center.x + radius;
+  const minZ = center.z - radius, maxZ = center.z + radius;
   for (const mesh of terrain) eachTriangle(mesh, (a, b, c) => {
+    // Ignore triangles outside the planting district before allocating face
+    // records; the previous version weighted the entire city and rejected
+    // most random samples after selection.
+    if (Math.max(a.x, b.x, c.x) < minX || Math.min(a.x, b.x, c.x) > maxX
+      || Math.max(a.z, b.z, c.z) < minZ || Math.min(a.z, b.z, c.z) > maxZ) return;
     const normal = b.clone().sub(a).cross(c.clone().sub(a));
     const area = normal.length() / 2;
     if (!area || Math.abs(normal.y) / (area * 2) < 0.9) return;
