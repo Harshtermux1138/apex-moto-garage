@@ -8,7 +8,7 @@ export class MultiplayerClient {
     this.onMessage = onMessage;
     this.onStatus = onStatus;
     this.socket = null;
-    this.authenticated = false;
+    this.ready = false;
   }
 
   async connect() {
@@ -20,7 +20,7 @@ export class MultiplayerClient {
 
   async _connect() {
     if (!this.url) throw new Error("Multiplayer server URL is not configured");
-    if (this.socket?.readyState === WebSocket.OPEN && this.authenticated) return true;
+    if (this.socket?.readyState === WebSocket.OPEN && this.ready) return true;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(this.guestId)) {
       throw new Error("Guest identity is invalid. Reload the game to create a new guest ID.");
     }
@@ -43,8 +43,8 @@ export class MultiplayerClient {
       socket.addEventListener("message", (event) => {
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
-        if (message.type === "authenticated" && !settled) {
-          settled = true; clearTimeout(timeout); this.authenticated = true; this.userId = message.userId; resolve(true);
+        if (message.type === "guest_ready" && !settled) {
+          settled = true; clearTimeout(timeout); this.ready = true; this.userId = message.userId; resolve(true);
         }
         if (message.type === "error" && !settled) {
           settled = true; clearTimeout(timeout); reject(new Error(message.message || "Multiplayer error"));
@@ -52,7 +52,7 @@ export class MultiplayerClient {
         this.onMessage(message);
       });
       socket.addEventListener("close", () => {
-        this.authenticated = false;
+        this.ready = false;
         this.onStatus("disconnected");
         if (!settled) { settled = true; clearTimeout(timeout); reject(new Error("Multiplayer connection closed")); }
       });
@@ -61,7 +61,7 @@ export class MultiplayerClient {
   }
 
   send(type, payload = {}) {
-    if (!this.authenticated || this.socket?.readyState !== WebSocket.OPEN) return false;
+    if (!this.ready || this.socket?.readyState !== WebSocket.OPEN) return false;
     this.socket.send(JSON.stringify({ type, ...payload }));
     return true;
   }
@@ -87,7 +87,7 @@ export class MultiplayerClient {
   }
 
   disconnect() {
-    this.authenticated = false;
+    this.ready = false;
     this.socket?.close(1000, "Client disconnected");
     this.socket = null;
   }
