@@ -1,0 +1,14 @@
+{
+  "name": "apex-moto-realtime-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test ../tests/multiplayer-room-manager.test.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

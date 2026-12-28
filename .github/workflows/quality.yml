@@ -20,6 +20,13 @@ jobs:
           node --check game/input-state.mjs
           node --check game/suspension.mjs
           node --check game/traffic-ai.mjs
+          node --check game/multiplayer-client.mjs
+          node --check server/room-manager.mjs
+          node --check server/index.mjs
           node --input-type=module --check < game/realism.js
-      - name: Run deterministic bike physics tests
-        run: node --test tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs
+      - name: Install multiplayer server dependencies
+        run: npm ci --prefix server
+      - name: Run deterministic gameplay and multiplayer tests
+        run: |
+          node --test tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs tests/multiplayer-room-manager.test.mjs tests/multiplayer-client.test.mjs
+          npm test --prefix server

@@ -1,0 +1,81 @@
+// Browser WebSocket adapter for the authoritative Apex Moto server.
+// The caller supplies a short-lived Supabase access token; never put secrets in this module.
+export class MultiplayerClient {
+  constructor({ url, getAccessToken, displayName = "Rider", onMessage = () => {}, onStatus = () => {} }) {
+    this.url = url;
+    this.getAccessToken = getAccessToken;
+    this.displayName = String(displayName).slice(0, 18);
+    this.onMessage = onMessage;
+    this.onStatus = onStatus;
+    this.socket = null;
+    this.authenticated = false;
+  }
+
+  async connect() {
+    if (!this.url) throw new Error("Multiplayer server URL is not configured");
+    if (this.socket?.readyState === WebSocket.OPEN && this.authenticated) return true;
+    const token = await this.getAccessToken?.();
+    if (!token) throw new Error("Sign in before connecting to multiplayer");
+    const url = new URL(this.url);
+    if (url.protocol !== "wss:" && !(url.protocol === "ws:" && ["localhost", "127.0.0.1"].includes(url.hostname))) {
+      throw new Error("Multiplayer requires a secure WSS connection");
+    }
+
+    return new Promise((resolve, reject) => {
+      const socket = new WebSocket(url);
+      this.socket = socket;
+      let settled = false;
+      const timeout = setTimeout(() => {
+        if (!settled) { settled = true; socket.close(); reject(new Error("Multiplayer connection timed out")); }
+      }, 9000);
+      socket.addEventListener("open", () => {
+        this.onStatus("connected");
+        socket.send(JSON.stringify({ type: "auth", accessToken: token, displayName: this.displayName }));
+      });
+      socket.addEventListener("message", (event) => {
+        let message;
+        try { message = JSON.parse(event.data); } catch { return; }
+        if (message.type === "authenticated" && !settled) {
+          settled = true; clearTimeout(timeout); this.authenticated = true; resolve(true);
+        }
+        if (message.type === "error" && !settled) {
+          settled = true; clearTimeout(timeout); reject(new Error(message.message || "Multiplayer error"));
+        }
+        this.onMessage(message);
+      });
+      socket.addEventListener("close", () => {
+        this.authenticated = false;
+        this.onStatus("disconnected");
+        if (!settled) { settled = true; clearTimeout(timeout); reject(new Error("Multiplayer connection closed")); }
+      });
+      socket.addEventListener("error", () => this.onStatus("error"));
+    });
+  }
+
+  send(type, payload = {}) {
+    if (!this.authenticated || this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify({ type, ...payload }));
+    return true;
+  }
+
+  createRoom() { return this.send("create_room"); }
+  joinRoom(code) { return this.send("join_room", { code: String(code || "").trim().toUpperCase() }); }
+  quickMatch() { return this.send("quick_match"); }
+  leaveRoom() { return this.send("leave_room"); }
+  sendInput(input) {
+    return this.send("input", {
+      input: {
+        throttle: input?.throttle === true,
+        brake: input?.brake === true,
+        boost: input?.boost === true,
+        steer: Math.max(-1, Math.min(1, Number(input?.steer) || 0))
+      }
+    });
+  }
+
+  disconnect() {
+    this.authenticated = false;
+    this.socket?.close(1000, "Client disconnected");
+    this.socket = null;
+  }
+}
