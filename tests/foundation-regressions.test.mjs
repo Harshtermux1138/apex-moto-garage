@@ -428,3 +428,12 @@ test("engine RPM uses inertial response and clutch coupling", async () => {
   assert.ok(html.includes("stepEngineRpm(smoothedRpm"));
   assert.ok(html.includes("clutchEngagement: gearIdx === 1"));
 });
+
+test("rider animation responds to measured longitudinal weight transfer", async () => {
+  const rider = await read("../game/rider-glb.js");
+  const html = await read("../index.html");
+  assert.ok(rider.includes("longitudinalAcceleration = 0"));
+  assert.ok(rider.includes("const weightShift = THREE.MathUtils.clamp(-longitudinalAcceleration / 9.81"));
+  assert.ok(rider.includes("weightShift * 0.22"));
+  assert.ok(html.includes("wheelie: pitch, longitudinalAcceleration, dt"));
+});
