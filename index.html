@@ -188,6 +188,7 @@
     import { createGlbRider, POSES } from "./game/rider-glb.js";
     import { createWeatherSystem } from "./game/weather.js";
     import { createRealismController } from "./game/realism.js";
+    import { stepBikeSpeed } from "./game/bike-physics.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -302,19 +303,8 @@
 
     const canvas = document.getElementById("c");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    let pixelRatio = Math.min(devicePixelRatio || 1, 1.6), frameCount = 0, frameClock = performance.now();
-    renderer.setPixelRatio(pixelRatio);
-    function autoQuality(now) {
-      frameCount++;
-      if (now - frameClock < 3000) return;
-      const fps = frameCount * 1000 / (now - frameClock);
-      frameCount = 0; frameClock = now;
-      if (document.hidden || fps >= 38 || fps < 3) return; // under 3 means the tab was asleep
-      if (pixelRatio > 0.9) { pixelRatio = Math.max(0.9, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); }
-      else dirLight.castShadow = false;
-    }
     renderer.setSize(innerWidth, innerHeight);
-    const realismController = createRealismController(renderer, null);
+    const realismController = createRealismController(renderer);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
     renderer.shadowMap.enabled = true;
@@ -697,7 +687,7 @@
       updateEngineSynth(spec, dna, 0, smoothedRpm, 1, false, false, false, dt);
       drawTach(smoothedRpm, 0);
       updateExtras(dt);
-      autoQuality(now);
+      realismController.sample(dt * 1000, now, !document.hidden);
       if (done || !lobby.classList.contains("hidden")) respawn();
     }
     function tick(now) {
@@ -714,12 +704,18 @@
         const traction = weatherKind === "snow" ? 0.72 : weatherKind === "rain" || weatherKind === "storm" ? 0.86 : 1;
         const surfaceGrip = THREE.MathUtils.lerp(1, traction, Math.min(1, Math.abs(speed) / 18));
 
-        if (lobby.classList.contains("hidden")) {
-          if (input.gas || input.nitro) speed = speed < gearCapSpd ? speed + baseAccel * (manualGear ? gSpec[2] : 1) * surfaceGrip * dt : THREE.MathUtils.lerp(speed, gearCapSpd, 1 - Math.exp(-3 * dt));
-          else if (input.brake) speed -= (38 + (state.brk - 1) * 7) * THREE.MathUtils.lerp(1, traction, 0.45) * dt;
-          else speed *= Math.exp(-1.5 * dt);
-        } else speed *= Math.exp(-2.5 * dt);
-        speed = THREE.MathUtils.clamp(speed, -10, bikeMaxSpd);
+        speed = stepBikeSpeed({
+          speed,
+          throttle: lobby.classList.contains("hidden") && (input.gas || input.nitro),
+          brake: lobby.classList.contains("hidden") && input.brake,
+          acceleration: baseAccel * (manualGear ? gSpec[2] : 1),
+          brakePower: 38 + (state.brk - 1) * 7,
+          traction: surfaceGrip,
+          speedLimit: lobby.classList.contains("hidden") ? gearCapSpd : bikeMaxSpd,
+          reverseLimit: 10,
+          idleDrag: lobby.classList.contains("hidden") ? 1.5 : 2.5,
+          dt
+        });
 
         flameMat.opacity = nitro ? 0.85 : 0;
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
@@ -819,8 +815,7 @@
         document.getElementById("lvlVal").textContent = Math.max(1, Math.floor(1 + state.xp / 500));
         drawTach(smoothedRpm, kmh);
         updateExtras(dt);
-        autoQuality(now);
-        realismController.autoTune(dt * 1000);
+        realismController.sample(dt * 1000, now, !document.hidden);
       }
       liveWeather.update(dt, bikeRoot.position);
       renderer.render(scene, cam);
