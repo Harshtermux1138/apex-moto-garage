@@ -62,6 +62,10 @@ export class MultiplayerClient {
   joinRoom(code) { return this.send("join_room", { code: String(code || "").trim().toUpperCase() }); }
   quickMatch() { return this.send("quick_match"); }
   leaveRoom() { return this.send("leave_room"); }
+  setSpawn(spawn) {
+    return this.send("spawn", { spawn: { x: Number(spawn?.x) || 0, z: Number(spawn?.z) || 0, yaw: Number(spawn?.yaw) || 0 } });
+  }
+
   sendInput(input) {
     return this.send("input", {
       input: {
