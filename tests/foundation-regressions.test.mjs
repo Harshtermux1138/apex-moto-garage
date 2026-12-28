@@ -51,8 +51,8 @@ test("mobile renderer starts at medium resolution and disables city shadow maps"
 
 test("city ground cache never reuses a height across distinct wheel or bike samples", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes("frostbay ? 110 : 45"));
-  assert.ok(world.includes("frostbay ? 2.2 : 0.75"));
+  assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
+  assert.ok(world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75"));
   assert.ok(!world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 8"));
 });
 
@@ -68,8 +68,8 @@ test("city GLB material preparation helper is defined before use", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes('function prepareCityMaterials(root, mapId = "")'));
   assert.ok(world.includes("prepareCityMaterials(root, selectedMapId)"));
-  assert.ok(world.includes("FM_Seawall_Concrete: 0x737f8b"));
-  assert.ok(world.includes("FM_Struct_DarkSteel: 0x273443"));
+  assert.ok(world.includes("FM_Seawall_Concrete: [0x667582"));
+  assert.ok(world.includes("FM_Struct_DarkSteel: [0x344454"));
 });
 
 test("selected city district invokes the map-loaded callback with its map id", async () => {
