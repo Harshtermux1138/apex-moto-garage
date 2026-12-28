@@ -151,6 +151,7 @@ test("winter sky cloud cover and lighting follow the active live weather conditi
   assert.ok(winter.includes("export function makeWinterSky(cloudOpacity = 0.13)"));
   assert.ok(world.includes("function updateWinterSky()"));
   assert.ok(world.includes("const weatherDim = weatherKind"));
+  assert.ok(world.includes("const skyKey = p.sky + \"-\" + weatherKind"));
   assert.ok(world.includes("if (winter && changed) updateWinterSky()"));
   assert.ok(weather.includes("chip.textContent = `LOCAL ·"));
 });
@@ -160,7 +161,7 @@ test("short landscape HUD groups shortcuts and status on one row and respects bo
   const landscape = css.slice(css.lastIndexOf("@media(max-height:520px) and (orientation:landscape)"));
   assert.ok(landscape.includes(".left-rail{top:42px;left:6px;flex-direction:row"));
   assert.ok(landscape.includes(".wallet-row{top:42px;"));
-  assert.ok(landscape.includes("env(safe-area-inset-bottom, 0px) + 12px"));
+  assert.ok(landscape.includes("env(safe-area-inset-bottom, 0px) + 24px"));
   assert.ok(!landscape.includes("bottom:-3px"));
 });
 
@@ -168,4 +169,10 @@ test("house shortcut is clearly labelled Lobby and remains separate from Garage"
   const html = await read("../index.html");
   assert.ok(html.includes('id="lobbyOpenBtn" type="button" title="Lobby" aria-label="Lobby"'));
   assert.ok(html.includes('id="bikesRailBtn" type="button" aria-label="Garage"'));
+});
+
+
+test("mobile viewport exposes safe-area insets for the riding HUD", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes("viewport-fit=cover"));
 });
