@@ -90,7 +90,7 @@ function makeRemoteBike(THREE, scene) {
     });
   }
 
-  return { root, target: new THREE.Vector3(), targetYaw: 0, targetLean: 0, targetSpeed: 0, hasSnapshot: false, groundY: null, lastGroundSampleAt: 0, lastGroundX: 0, lastGroundZ: 0, wheels, name: "", setBike };
+  return { root, target: new THREE.Vector3(), targetYaw: 0, targetLean: 0, targetPitch: 0, targetSpeed: 0, hasSnapshot: false, groundY: null, lastGroundSampleAt: 0, lastGroundX: 0, lastGroundZ: 0, wheels, name: "", setBike };
 }
 
 export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, getGroundHeight = () => null, onLocalSnapshot = () => {}, riderAccount, riderAccountError }) {
@@ -183,12 +183,13 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       // Each client resolves remote riders against its own active map. Never
       // render them at a guessed global Y: Frostbay's expressways are elevated.
       item.root.visible = player.connected !== false && item.groundY !== null;
-      if (item.groundY !== null) item.target.set(remoteX, item.groundY + 0.12, remoteZ);
+      if (item.groundY !== null) item.target.set(remoteX, item.groundY + THREE.MathUtils.clamp(Number(player.yOffset) || 0, -0.5, 8) + 0.12, remoteZ);
       const nextYaw = Number(player.yaw) || 0;
       const nextSpeed = Number(player.speed) || 0;
       const yawDelta = Math.atan2(Math.sin(nextYaw - item.targetYaw), Math.cos(nextYaw - item.targetYaw));
       item.targetLean = item.hasSnapshot ? THREE.MathUtils.clamp(nextSpeed * yawDelta * 20 / 9.81, -0.82, 0.82) : 0;
       item.targetSpeed = nextSpeed;
+      item.targetPitch = THREE.MathUtils.clamp(Number(player.pitch) || 0, -1.1, 1.1);
       item.targetYaw = nextYaw;
       item.hasSnapshot = true;
     }
@@ -342,6 +343,10 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   return {
     open() { root.classList.add("open"); },
     // Tell the server where the bike is after a jump or a hit it cannot simulate.
+    reportCollision(position) {
+      if (!room || !spawnSent) return false;
+      return client?.reportCollision(position) || false;
+    },
     resync() {
       if (!room || !spawnSent) return;
       const local = getLocalState();
@@ -354,6 +359,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
         item.root.position.lerp(item.target, 1 - Math.exp(-8 * dt));
         item.root.rotation.y += Math.atan2(Math.sin(item.targetYaw - item.root.rotation.y), Math.cos(item.targetYaw - item.root.rotation.y)) * (1 - Math.exp(-8 * dt));
         item.root.rotation.z += (item.targetLean - item.root.rotation.z) * (1 - Math.exp(-7 * dt));
+        item.root.rotation.x += (item.targetPitch - item.root.rotation.x) * (1 - Math.exp(-9 * dt));
         for (const wheel of item.wheels) wheel.rotateX((item.targetSpeed * dt) / 0.35);
       }
       if (!client?.authenticated || !room || now - lastInputAt < 50) return;
@@ -361,7 +367,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       const local = getLocalState();
       client.sendInput({
         throttle: local.throttle, brake: local.brake, boost: local.boost, steer: local.steer,
-        bike: local.bike, acceleration: local.acceleration, brakePower: local.brakePower,
+        bike: local.bike, yOffset: local.yOffset, pitch: local.pitch, acceleration: local.acceleration, brakePower: local.brakePower,
         traction: local.traction, speedLimit: local.speedLimit, idleDrag: local.idleDrag,
         engineBrake: local.engineBrake, aeroDrag: local.aeroDrag, turnRate: local.turnRate
       });
