@@ -510,8 +510,8 @@ test("dashboard displays live ABS and traction-control intervention", async () =
   const html = await read("../index.html");
   const css = await read("../style.css");
   assert.ok(html.includes('id="assistHud"'));
-  assert.ok(html.includes('assistHud.dataset.abs = braking.absActive'));
-  assert.ok(html.includes('assistHud.dataset.tc = tyreResponse.intervention'));
+  assert.ok(html.includes('assistHud.dataset.abs = absEnabled ? (braking.absActive'));
+  assert.ok(html.includes('assistHud.dataset.tc = tractionControlEnabled ? (tyreResponse.intervention'));
   assert.ok(css.includes(".assist-hud[data-abs=\"active\"]"));
 });
 
