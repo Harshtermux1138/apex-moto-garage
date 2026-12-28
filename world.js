@@ -854,18 +854,16 @@ export function createApexWorld(scene, dirLight, options = {}) {
         ]);
       }
     }
-    let best = null;
+    // The ring is ordered from the preferred centre outwards. Return the
+    // first verified road hit instead of raycasting every candidate in the
+    // entire city (up to 1,089 expensive GLB triangle queries on mobile).
     for (const [x, z] of candidates) {
       if (x < bounds.min.x + marginX || x > bounds.max.x - marginX || z < bounds.min.z + marginZ || z > bounds.max.z - marginZ) continue;
       const y = castGroundAt(x, z, null);
       if (y === null) continue;
-      const distance = Math.hypot(x - preferredX, z - preferredZ);
-      if (!best || distance < best.distance) best = { x, y, z, distance };
-    }
-    if (best) {
       lastGroundSampleAt = 0;
-      cachedGroundHeight = best.y;
-      return { x: best.x, y: best.y, z: best.z };
+      cachedGroundHeight = y;
+      return { x, y, z };
     }
     return null;
   }
