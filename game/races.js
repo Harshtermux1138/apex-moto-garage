@@ -10,7 +10,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
     { id: "highway", name: "Highway Sprint", color: 0x38bdf8, start: v(0, -225), medals: [11.5, 14, 19], reward: 1500,
       cps: [v(0, -360), v(0, -520), v(0, -660)] },
     { id: "circuit", name: "Circuit Lap", color: 0xf97316, start: v(track.cx + track.r, track.cz), medals: [19, 25, 35], reward: 2200,
-      cps: [v(track.cx, track.cz + track.r), v(track.cx - track.r, track.cz), v(track.cx, track.cz - track.r), v(track.cx, track.cz + track.r)] },
+      cps: [v(track.cx, track.cz + track.r), v(track.cx - track.r, track.cz), v(track.cx, track.cz - track.r), v(track.cx + track.r, track.cz)] },
     { id: "city", name: "City Dash", color: 0xa855f7, start: v(-55, 40), medals: [22, 29, 40], reward: 2600,
       cps: [v(-123, 40), v(-123, -41), v(0, -41), v(123, -41), v(123, 40), v(55, 40)] }
   ];
