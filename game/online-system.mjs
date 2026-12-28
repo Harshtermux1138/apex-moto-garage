@@ -93,7 +93,7 @@ function makeRemoteBike(THREE, scene) {
   return { root, target: new THREE.Vector3(), targetYaw: 0, targetLean: 0, targetSpeed: 0, hasSnapshot: false, wheels, name: "", setBike };
 }
 
-export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, onLocalSnapshot = () => {}, riderAccount, riderAccountError }) {
+export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, getGroundHeight = () => null, onLocalSnapshot = () => {}, riderAccount, riderAccountError }) {
   const root = document.createElement("section");
   root.id = "onlinePanel";
   root.innerHTML = `
@@ -164,10 +164,19 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       seen.add(player.id);
       let item = remotes.get(player.id);
       if (!item) { item = makeRemoteBike(THREE, scene); remotes.set(player.id, item); }
-      item.root.visible = player.connected !== false;
       item.name = player.name || "Rider";
       item.setBike(player.bike);
-      item.target.set(Number(player.x) || 0, 0.08, Number(player.z) || 0);
+      const remoteX = Number(player.x) || 0;
+      const remoteZ = Number(player.z) || 0;
+      let groundY = null;
+      try {
+        const sampledHeight = getGroundHeight(remoteX, remoteZ);
+        if (Number.isFinite(sampledHeight)) groundY = sampledHeight;
+      } catch {}
+      // Each client resolves remote riders against its own active map. Never
+      // render them at a guessed global Y: Frostbay's expressways are elevated.
+      item.root.visible = player.connected !== false && groundY !== null;
+      if (groundY !== null) item.target.set(remoteX, groundY + 0.12, remoteZ);
       const nextYaw = Number(player.yaw) || 0;
       const nextSpeed = Number(player.speed) || 0;
       const yawDelta = Math.atan2(Math.sin(nextYaw - item.targetYaw), Math.cos(nextYaw - item.targetYaw));
