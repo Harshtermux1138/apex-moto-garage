@@ -434,3 +434,15 @@ body.hud-hidden .top-group:last-child{display:none!important}
   .tach-wrap{bottom:-3px;transform:translateX(-50%) scale(.6)}
   .card{max-height:calc(100dvh - 8px)}
 }
+
+
+@media(max-width:600px){
+  #raceHud{top:130px}
+  #comboHud{top:154px}
+  #gpsHud{top:178px}
+}
+@media(max-width:390px) and (orientation:portrait){
+  #raceHud{top:124px}
+  #comboHud{top:147px}
+  #gpsHud{top:170px}
+}
