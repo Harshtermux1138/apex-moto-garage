@@ -1,9 +1,9 @@
 // One adaptive renderer-quality owner. Hysteresis prevents quality oscillation.
 export function createRealismController(renderer) {
   const presets = {
-    low: { scale: 0.72, maxDpr: 0.9, shadows: false },
-    medium: { scale: 0.86, maxDpr: 1.1, shadows: false },
-    high: { scale: 1, maxDpr: 1.35, shadows: true }
+    low: { scale: 0.58, maxDpr: 0.85, shadows: false },
+    medium: { scale: 0.72, maxDpr: 0.95, shadows: false },
+    high: { scale: 0.9, maxDpr: 1.2, shadows: true }
   };
   const memory = Number(navigator.deviceMemory) || 4;
   const cores = Number(navigator.hardwareConcurrency) || 4;
