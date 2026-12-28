@@ -27,6 +27,7 @@ jobs:
           node --check server/index.mjs
           node --input-type=module --check < game/realism.js
           node --input-type=module --check < game/track-assets.js
+          node --input-type=module --check < game/weather.js
           node --input-type=module --check < game/environment-realism.js
           node --input-type=module --check < game/surface-materials.js
           node --input-type=module --check < world.js
@@ -34,5 +35,5 @@ jobs:
         run: npm ci --prefix server
       - name: Run deterministic gameplay and multiplayer tests
         run: |
-          node --test tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs tests/multiplayer-room-manager.test.mjs tests/multiplayer-client.test.mjs tests/multiplayer-guest-auth.test.mjs tests/multiplayer-guest-auth.test.mjs
+          node --test tests/foundation-regressions.test.mjs tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs tests/multiplayer-room-manager.test.mjs tests/multiplayer-client.test.mjs tests/multiplayer-guest-auth.test.mjs
           npm test --prefix server

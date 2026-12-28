@@ -80,7 +80,8 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     material.color.set(next.kind === "snow" ? 0xffffff : 0xb9d9ef);
     if (scene.fog) {
       scene.fog.color.copy(baseFog).lerp(new THREE.Color(next.fog), 0.48);
-      scene.background?.set(next.fog);
+      // Winter maps use a texture background; only mutate a Color background.
+      if (scene.background?.isColor) scene.background.setHex(next.fog);
     }
     const dim = next.kind === "storm" ? 0.42 : next.kind === "rain" ? 0.66 : next.kind === "cloud" ? 0.84 : 1;
     dirLight.intensity = baseIntensity * dim;
