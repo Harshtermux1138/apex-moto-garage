@@ -47,6 +47,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
   document.body.appendChild(chip);
 
   const baseFog = scene.fog?.color?.clone() || new THREE.Color(0x132238);
+  const baseBackground = scene.background?.clone?.() || new THREE.Color(0x0b1526);
   const baseLight = dirLight.color.clone();
   const baseIntensity = dirLight.intensity;
   const baseExposure = renderer.toneMappingExposure;
@@ -134,6 +135,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     geometry.dispose(); material.dispose();
     chip.remove();
     if (scene.fog) scene.fog.color.copy(baseFog);
+    if (scene.background?.copy) scene.background.copy(baseBackground);
     dirLight.color.copy(baseLight); dirLight.intensity = baseIntensity;
     renderer.toneMappingExposure = baseExposure;
   }
