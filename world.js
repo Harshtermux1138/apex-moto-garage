@@ -553,7 +553,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return validFallbackHits.length ? validFallbackHits[0].point.y : null;
   }
 
-  function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.92) {
+  function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48) {
     const distance = Math.hypot(x - previousX, z - previousZ);
     const steps = Math.max(1, Math.min(24, Math.ceil(distance / 0.4)));
     let safeX = previousX, safeZ = previousZ;
