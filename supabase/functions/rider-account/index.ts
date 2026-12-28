@@ -27,11 +27,26 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const riderId = String(body?.riderId || "").toUpperCase();
     const recoveryCode = String(body?.recoveryCode || "").toUpperCase();
-    if (body?.action !== "create" || !idPattern.test(riderId) || !codePattern.test(recoveryCode)) {
+    if (!["create", "link"].includes(body?.action) || !idPattern.test(riderId) || !codePattern.test(recoveryCode)) {
       return send({ error: "Invalid Rider ID request" }, 400, origin);
     }
     const displayName = String(body?.displayName || "Rider").replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Rider";
     const email = `rider-${riderId.slice(4).toLowerCase()}@riders.apexmoto.invalid`;
+    if (body.action === "link") {
+      const token = req.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "");
+      if (!token) return send({ error: "Sign in first to secure this Rider ID." }, 401, origin);
+      const publicClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
+      const { data: authData, error: authError } = await publicClient.auth.getUser(token);
+      if (authError || !authData.user) return send({ error: "Current player session could not be verified." }, 401, origin);
+      const { data, error } = await admin.auth.admin.updateUserById(authData.user.id, {
+        email,
+        password: recoveryCode,
+        email_confirm: true,
+        user_metadata: { ...authData.user.user_metadata, rider_id: riderId, display_name: displayName }
+      });
+      if (error) return send({ error: "Could not link the current player to a Rider ID." }, 400, origin);
+      return send({ ok: true, riderId, userId: data.user.id }, 200, origin);
+    }
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password: recoveryCode,
