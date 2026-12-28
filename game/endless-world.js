@@ -145,18 +145,6 @@ function makeSegment(index, roadMaterial, groundMaterial, materials, treePrototy
     addRoadsideSign(group, 1, SEGMENT_LENGTH / 2 - 32, "NEXT EXIT", materials);
   }
 
-  if (treePrototype) {
-    const spacing = [-82, -24, 42, 88];
-    for (const side of [-1, 1]) {
-      for (const z of spacing) {
-        const tree = treePrototype.clone(true);
-        tree.position.set(side * (30 + (Math.abs(z) % 3) * 5), 0, z);
-        tree.rotation.y = random() * Math.PI * 2;
-        tree.scale.setScalar(tree.userData.apexTreeScale || 1);
-        group.add(tree);
-      }
-    }
-  }
   return { group, ground: [terrain, road] };
 }
 
@@ -217,26 +205,26 @@ export function createEndlessWorld(scene, { winter = false, roadMaterial, ground
 
   const loader = new GLTFLoader();
   loader.load("./glbs/canopy-spruce-mature-near.glb", (gltf) => {
-    const prototype = gltf.scene;
-    const bounds = new THREE.Box3().setFromObject(prototype);
+    const model = gltf.scene;
+    const bounds = new THREE.Box3().setFromObject(model);
     const size = bounds.getSize(new THREE.Vector3());
     const scale = size.y > 0 ? 8 / size.y : 1;
-    prototype.scale.setScalar(scale);
-    prototype.position.y -= bounds.min.y * scale;
-    prototype.userData.apexTreeScale = 1;
-    prototype.traverse((object) => {
+    treePrototype = new THREE.Group();
+    model.scale.setScalar(scale);
+    model.position.y -= bounds.min.y * scale;
+    treePrototype.add(model);
+    treePrototype.traverse((object) => {
       if (object.isMesh) {
         object.castShadow = true;
         object.receiveShadow = true;
       }
     });
-    treePrototype = prototype;
     for (const [index, chunk] of chunks) {
       const random = seeded(index * 7919 + 173);
       for (const side of [-1, 1]) {
         for (const z of [-82, -24, 42, 88]) {
           const tree = treePrototype.clone(true);
-          tree.position.set(side * (30 + (Math.abs(z) % 3) * 5), 0, z);
+          tree.position.set(side * (36 + (Math.abs(z) % 3) * 6), 0, z);
           tree.rotation.y = random() * Math.PI * 2;
           chunk.group.add(tree);
         }
