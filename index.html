@@ -470,7 +470,7 @@
           // entry. The authored snow blanket sits several metres below the deck,
           // so a generic bounds-centre search would spawn under the highway.
           const spawn = mapId === "frostbay"
-            ? { x: 43.3, z: 0, y: world.getGroundHeight(43.3, 0, 12) ?? 11.25 }
+            ? { x: 0, z: -88.7, y: world.getGroundHeight(0, -88.7, 12) ?? 11.25 }
             : world.findGroundPosition(box, c.x, c.z);
           if (spawn) {
             bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
@@ -914,7 +914,7 @@
       if (state.map === "city" && !mapSpawnReady && mapSpawnBounds && now >= mapSpawnRetryAt) {
         mapSpawnRetryAt = now + 1200;
         const spawn = state.cityMap === "frostbay"
-          ? { x: 43.3, z: 0, y: world.getGroundHeight(43.3, 0, 12) ?? 11.25 }
+          ? { x: 0, z: -88.7, y: world.getGroundHeight(0, -88.7, 12) ?? 11.25 }
           : world.findGroundPosition(mapSpawnBounds, 0, 0);
         if (spawn) {
           bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
