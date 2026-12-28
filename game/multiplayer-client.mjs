@@ -1,9 +1,9 @@
-// Browser WebSocket adapter for the authoritative Apex Moto server.
-// The caller supplies a short-lived Supabase access token; never put secrets in this module.
+// Browser WebSocket adapter for anonymous guest sessions on the Apex Moto server.
 export class MultiplayerClient {
-  constructor({ url, getAccessToken, displayName = "Rider", onMessage = () => {}, onStatus = () => {} }) {
+  constructor({ url, guestToken, displayName = "Rider", onMessage = () => {}, onStatus = () => {}, onAuthenticated = () => {} }) {
     this.url = url;
-    this.getAccessToken = getAccessToken;
+    this.guestToken = guestToken;
+    this.onAuthenticated = onAuthenticated;
     this.displayName = String(displayName).slice(0, 18);
     this.onMessage = onMessage;
     this.onStatus = onStatus;
@@ -21,8 +21,7 @@ export class MultiplayerClient {
   async _connect() {
     if (!this.url) throw new Error("Multiplayer server URL is not configured");
     if (this.socket?.readyState === WebSocket.OPEN && this.authenticated) return true;
-    const token = await this.getAccessToken?.();
-    if (!token) throw new Error("Sign in before connecting to multiplayer");
+    if (!this.guestToken) throw new Error("Guest identity is unavailable. Reload the game to retry.");
     const url = new URL(this.url);
     if (url.protocol !== "wss:" && !(url.protocol === "ws:" && ["localhost", "127.0.0.1"].includes(url.hostname))) {
       throw new Error("Multiplayer requires a secure WSS connection");
@@ -37,13 +36,13 @@ export class MultiplayerClient {
       }, 22000);
       socket.addEventListener("open", () => {
         this.onStatus("connected");
-        socket.send(JSON.stringify({ type: "auth", accessToken: token, displayName: this.displayName }));
+        socket.send(JSON.stringify({ type: "guest_auth", guestToken: this.guestToken, displayName: this.displayName }));
       });
       socket.addEventListener("message", (event) => {
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.type === "authenticated" && !settled) {
-          settled = true; clearTimeout(timeout); this.authenticated = true; this.userId = message.userId; resolve(true);
+          settled = true; clearTimeout(timeout); this.authenticated = true; this.userId = message.userId; this.onAuthenticated(message); resolve(true);
         }
         if (message.type === "error" && !settled) {
           settled = true; clearTimeout(timeout); reject(new Error(message.message || "Multiplayer error"));
