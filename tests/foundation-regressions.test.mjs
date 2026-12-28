@@ -770,6 +770,7 @@ test("procedural mega city has detailed grass, layered trees, facade architectur
   assert.ok(city.includes("addCurvedRamp([0,520]"));
   assert.ok(city.includes("for (const path of curvedRampPaths)"));
   assert.ok(city.includes("Edge lines and dashed centre markings follow the curved ramp elevation."));
+  assert.ok(city.includes("addPathMark([a[0], a[2]], [b[0], b[2]], 0.32, y + 0.008)"));
   assert.ok(city.includes("Procedural_Instanced_Curved_Ramp_Piers"));
   assert.ok(city.includes('"curved-ramp-pier"'));
   assert.ok(city.includes("crossDeckHeight - deckHeight"));
