@@ -5,7 +5,10 @@ export function createPhoneGps(scene, { track, onToast }) {
     { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
     { label: "CIRCUIT", pos: new THREE.Vector3(track.cx, 0.5, track.cz) },
     { label: "CITY RACE", pos: new THREE.Vector3(-55, 0.5, 40) },
-    { label: "DOWNTOWN", pos: new THREE.Vector3(0, 0.5, 45) }
+    { label: "DOWNTOWN", pos: new THREE.Vector3(0, 0.5, 45) },
+    { label: "MOUNTAIN ROAD", pos: new THREE.Vector3(900, 0.5, -260) },
+    { label: "WINTER VILLAGE", pos: new THREE.Vector3(1750, 0.5, -140) },
+    { label: "SNOW TOWN", pos: new THREE.Vector3(2070, 0.5, -140) }
   ];
 
   let activeIdx = -1;
@@ -56,6 +59,17 @@ export function createPhoneGps(scene, { track, onToast }) {
     ctx.beginPath();
     ctx.moveTo(hx, hz1);
     ctx.lineTo(hx, hz2);
+    ctx.stroke();
+
+    // New districts branch off the original highway to the east.
+    ctx.strokeStyle = "rgba(148,163,184,0.55)";
+    ctx.lineWidth = 3;
+    const route = [[0, -260], [900, -260], [1750, -260], [1750, -140], [2070, -140], [2070, -260]];
+    ctx.beginPath();
+    route.forEach(([x, z], i) => {
+      const px = (x - pos.x) * scale, pz = (z - pos.z) * scale;
+      if (i === 0) ctx.moveTo(px, pz); else ctx.lineTo(px, pz);
+    });
     ctx.stroke();
 
     ctx.strokeStyle = "rgba(56,189,248,0.65)";

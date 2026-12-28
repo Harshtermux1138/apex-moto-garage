@@ -341,7 +341,7 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 950);
     }
 
-    const SPAWNS = [state.map === "city" ? { x: 0, z: 45, label: "DOWNTOWN" } : { x: 6, z: -175, label: "SNOW PASS" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: 185 + 95, z: -340, label: "APEX CIRCUIT" }];
+    const SPAWNS = [state.map === "city" ? { x: 0, z: 45, label: "DOWNTOWN" } : { x: 6, z: -175, label: "SNOW PASS" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: 185 + 95, z: -340, label: "APEX CIRCUIT" }, { x: 900, z: -260, label: "MOUNTAIN ROAD" }, { x: 1750, z: -140, label: "WINTER VILLAGE" }, { x: 2070, z: -140, label: "SNOW TOWN" }];
     let spawnIdx = 0, yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0;
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
@@ -724,7 +724,7 @@
 
         bikeRoot.rotation.y = yaw;
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
-        bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 1500);
+        bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
 
         const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
@@ -775,7 +775,7 @@
         }
 
         const distTrack = Math.hypot(bikeRoot.position.x - TRACK_CX, bikeRoot.position.z - TRACK_CZ);
-        const zoneName = world.isCustomMapLoaded() ? "CUSTOM MAP" : Math.abs(distTrack - TRACK_R) < 18 ? "APEX CIRCUIT" : bikeRoot.position.z < -170 && Math.abs(bikeRoot.position.x) < 18 ? "HIGHWAY" : "DOWNTOWN";
+        const zoneName = bikeRoot.position.x > 1980 && Math.abs(bikeRoot.position.z + 140) < 95 ? "SNOW TOWN" : bikeRoot.position.x > 1650 && bikeRoot.position.x < 1850 && Math.abs(bikeRoot.position.z + 140) < 95 ? "WINTER VILLAGE" : bikeRoot.position.x > 820 && bikeRoot.position.x < 1000 && Math.abs(bikeRoot.position.z + 260) < 90 ? "MOUNTAIN ROAD" : Math.abs(distTrack - TRACK_R) < 18 ? "APEX CIRCUIT" : bikeRoot.position.z < -170 && Math.abs(bikeRoot.position.x) < 18 ? "HIGHWAY" : "DOWNTOWN";
         document.getElementById("zoneLobbyTag").textContent = zoneName;
         if (zoneName === "APEX CIRCUIT") { bonusCD -= dt; if (speed > 18 && bonusCD <= 0) { const pay = 250 * stuntSystem.getBoostMultiplier(); state.cash += pay; bonusCD = 4; showToast(`TRACK SECTOR +$${pay}`); } }
 
