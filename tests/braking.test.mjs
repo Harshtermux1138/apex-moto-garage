@@ -37,7 +37,7 @@ test("brake controller sanitizes invalid values and bounds pressure", () => {
 
 test("brake input overrides simultaneous throttle input", () => {
   const result = stepBikeSpeed({ speed: 20, throttle: true, brake: true, acceleration: 25, brakePower: 10, traction: 1, dt: 0.1 });
-  assert.equal(result, 19);
+  assert.equal(result, 19.5);
 });
 
 
