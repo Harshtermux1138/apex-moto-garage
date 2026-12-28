@@ -701,6 +701,7 @@ test("minimap shows the generated city street network and race loop rather than 
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
   assert.ok(gps.includes('mapExpanded?"FULL CITY • 2 LEVELS":"MEGA CITY"'));
+  assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
 });
 
 
