@@ -176,11 +176,34 @@ function loadProps(group, rails, winter) {
 }
 
 export function createApexWorld(scene, dirLight, options = {}) {
-  const winter = options.theme !== "city";
+  const winter = options.theme === "winter";
   const track = { cx: 185, cz: -340, r: 95 };
   // The authored city districts replace the previous generated track/map.
   const environment = addEnvironmentRealism(scene, track, { winter });
   const traffic = [];
+  const fuelStations = [];
+  function addFuelStation(x, z, label) {
+    const station = new THREE.Group();
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, metalness: 0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.48 });
+    const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.34, metalness: 0.18 });
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(12, 0.45, 8), canopyMat);
+    canopy.position.y = 4.4; canopy.castShadow = true; station.add(canopy);
+    for (const px of [-5.2, 5.2]) for (const pz of [-3.2, 3.2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.2, 0.24), trimMat);
+      post.position.set(px, 2.1, pz); post.castShadow = true; station.add(post);
+    }
+    for (const px of [-2.4, 2.4]) {
+      const pump = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.45, 0.7), pumpMat);
+      pump.position.set(px, 0.95, 0); pump.castShadow = true; station.add(pump);
+    }
+    station.position.set(x, 0, z);
+    mapAssetGroup.add(station);
+    fuelStations.push({ x, z, label, radius: 19 });
+  }
+  addFuelStation(40, -80, "Los Angeles Fuel");
+  addFuelStation(1460, -80, "Manhattan Fuel");
+  addFuelStation(2880, -80, "Seattle Fuel");
   const streetLamps = [];
   const streetLampLights = [];
   const groundMeshes = [];
@@ -252,6 +275,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.root = null;
     district.bounds = null;
     district.grounds = [];
+    loadedDistrictBounds.delete(district.id);
     district.state = "idle";
   }
 
@@ -360,7 +384,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     streetLampLights.forEach((light) => { light.visible = lampsOn; });
     roadMat.roughness = isRaining ? 0.24 : 0.72;
     roadMat.normalScale.setScalar(isRaining ? 0.16 : 0.42);
-    ringMat.roughness = isRaining ? 0.26 : 0.7;
   }
 
   applyTimeOfDay();
