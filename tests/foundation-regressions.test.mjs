@@ -17,20 +17,23 @@ test("weather never calls Color.set on a texture background", async () => {
   assert.ok(weather.includes("if (scene.background?.isColor) scene.background.setHex(next.fog);"));
 });
 
-test("Downtown Los Angeles and Northport are selectable authored city maps", async () => {
+test("Procedural Mega City is primary and Northport remains the alternate map", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
-  assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
-  assert.ok(html.includes("Downtown Los Angeles"));
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(html.includes('cityMap: "procedural-mega-city"'));
+  assert.ok(html.includes('state.cityMap = ["procedural-mega-city", "northport"].includes(state.cityMap)'));
+  assert.ok(html.includes('{ id: "procedural-mega-city", name: "Procedural Mega City", file: null }'));
   assert.ok(html.includes("Northport Winter Metropolis"));
+  assert.ok(!html.includes("Downtown Los Angeles"));
   assert.ok(html.includes('cityQuickBtn.addEventListener("click", () => {'));
-  assert.ok(!html.includes("data-city-map"));
-  assert.ok(!html.includes("Frostbay Megalopolis"));
-  assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Procedural Mega City" }'));
   assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
-  assert.ok(world.includes("/Road|Roadway|RoadSurface|DriveLane|Drivable|LaneSurface|LaneMark|Street|Highway|Bridge|Asphalt|Tarmac|Carriageway|Expressway|Motorway|Ramp/i"));
-  assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
-  assert.ok(world.includes('Object.hasOwn(cityMaps, options.cityMap)'));
+  assert.ok(world.includes("buildProceduralCity(THREE, roadMat)"));
+  assert.ok(world.includes('district.id !== "procedural-mega-city"'));
+  assert.ok(city.includes("InstancedMesh"));
+  assert.ok(city.includes("Procedural_RoadSurface_Drivable"));
+  assert.ok(city.includes("deckHeight = 8.5"));
 });
 
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
