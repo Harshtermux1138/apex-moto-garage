@@ -4,6 +4,7 @@ import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
 import { addEnvironmentRealism } from "./game/environment-realism.js";
 import { makeMicroSurfaceMaps } from "./game/surface-materials.js";
+import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
 
 function makeRoadTexture() {
@@ -174,19 +175,6 @@ function loadProps(group, rails, winter) {
   });
 }
 
-function getSkyPaletteByHour(hour) {
-  if (hour >= 6 && hour < 8.5) {
-    return { sky: 0xf59e0b, fog: 0xd97706, sun: 0xffe4b5, sunInt: 1.5, isNight: false };
-  }
-  if (hour >= 8.5 && hour < 17) {
-    return { sky: 0x7db3e6, fog: 0xb6d0e8, sun: 0xfff8e7, sunInt: 2.0, isNight: false };
-  }
-  if (hour >= 17 && hour < 19.5) {
-    return { sky: 0x1e1b3a, fog: 0x2e254f, sun: 0xffb38a, sunInt: 1.15, isNight: true };
-  }
-  return { sky: 0x060b16, fog: 0x0b1324, sun: 0x93c5fd, sunInt: 0.6, isNight: true };
-}
-
 export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme !== "city";
   const track = { cx: 185, cz: -340, r: 95 };
@@ -194,8 +182,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const environment = addEnvironmentRealism(scene, track, { winter });
   const traffic = [];
   const streetLamps = [];
+  const streetLampLights = [];
   const groundMeshes = [];
-  let isRaining = false;
+  let isRaining = false, isNight = false, currentHour = new Date().getHours();
   let lastClockCheck = 0;
   const loadedDistrictBounds = new Map();
   function isCustomMapLoaded(x, z) {
@@ -306,6 +295,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const bulbGeo = new THREE.SphereGeometry(0.38, 8, 8);
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
+  let lampIndex = 0;
   for (let z = 140; z >= -640; z -= 55) {
     for (const side of [-16, 16]) {
       const pole = new THREE.Mesh(poleGeo, poleMat);
@@ -315,6 +305,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
       pole.add(bulb);
       fallbackGroup.add(pole);
       streetLamps.push(bulb);
+      if (lampIndex++ % 4 === 0) {
+        const lampLight = new THREE.PointLight(0xffe8a6, 16, 30, 2);
+        bulb.add(lampLight);
+        streetLampLights.push(lampLight);
+      }
     }
   }
 
@@ -477,19 +472,23 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const winterSky = winter ? makeWinterSky() : null;
 
   function applyTimeOfDay() {
+    const now = new Date();
+    currentHour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+    const p = getSkyPaletteByHour(currentHour);
+    isNight = p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
     if (winter) {
       scene.background = winterSky;
-      scene.fog.color.setHex(0xcfdcea);
-      scene.fog.density = 0.0011;
-      dirLight.color.setHex(0xfff4e0);
-      dirLight.intensity = 1.9;
-      streetLamps.forEach((b) => { b.visible = false; });
+      scene.backgroundIntensity = isNight ? 0.34 : 0.95;
+      scene.fog.color.setHex(isNight ? 0x17243a : 0xcfdcea);
+      scene.fog.density = isRaining ? 0.0028 : isNight ? 0.00155 : 0.0011;
+      dirLight.color.setHex(isNight ? 0x93c5fd : 0xfff4e0);
+      dirLight.intensity = (isNight ? 0.62 : 1.9) * (isRaining ? 0.65 : 1);
+      streetLamps.forEach((b) => { b.visible = isNight; });
+      streetLampLights.forEach((light) => { light.visible = isNight; });
       return;
     }
-    const now = new Date();
-    const hour = now.getHours() + now.getMinutes() / 60;
-    const p = getSkyPaletteByHour(hour);
+    scene.backgroundIntensity = 1;
     if (scene.background?.userData?.key !== p.sky) {
       scene.background?.dispose?.();
       scene.background = makeSky(new THREE.Color(p.sky).multiplyScalar(0.55).getHex(), p.fog);
@@ -503,7 +502,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
       dirLight.color.setHex(p.sun);
       dirLight.intensity = isRaining ? p.sunInt * 0.65 : p.sunInt;
     }
-    streetLamps.forEach((b) => { b.visible = p.isNight || isRaining; });
+    const lampsOn = isNight || isRaining;
+    streetLamps.forEach((b) => { b.visible = lampsOn; });
+    streetLampLights.forEach((light) => { light.visible = lampsOn; });
     roadMat.roughness = isRaining ? 0.24 : 0.72;
     roadMat.normalScale.setScalar(isRaining ? 0.16 : 0.42);
     ringMat.roughness = isRaining ? 0.26 : 0.7;
@@ -545,6 +546,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations,
     isCustomMapLoaded,
     getGroundHeight,
+    isNight: () => isNight,
+    isRaining: () => isRaining,
     setWeather,
     update(pos) {
       const nowMs = performance.now();
@@ -553,7 +556,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
         applyTimeOfDay();
       }
       if (dirLight) {
-        dirLight.position.set(pos.x + 85, 145, pos.z + 65);
+        const sun = getSunPosition(currentHour);
+        dirLight.position.set(pos.x + sun.x, sun.y, pos.z + sun.z);
         dirLight.target.position.copy(pos);
         dirLight.target.updateMatrixWorld();
       }
