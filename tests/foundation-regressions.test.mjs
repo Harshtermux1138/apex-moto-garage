@@ -445,3 +445,21 @@ test("gear changes briefly disengage and progressively re-engage the clutch", as
   assert.ok(html.includes("engineTorqueMultiplier(smoothedRpm) * clutchEngagement"));
   assert.ok(html.includes("clutchEngagement: clutchEngagement *"));
 });
+
+test("brake controller distributes pressure front/rear and limits deceleration with ABS", async () => {
+  const braking = await read("../game/braking.mjs");
+  const html = await read("../index.html");
+  assert.ok(braking.includes("frontPressure: input * frontShare * absModulation"));
+  assert.ok(braking.includes("rearPressure: input * rearShare * absModulation"));
+  assert.ok(braking.includes("const controlledDeceleration = frontDemand * frontModulation + rearDemand * rearModulation"));
+  assert.ok(html.includes("stepBrakeSystem({"));
+  assert.ok(html.includes("brakePower: braking.brakePower"));
+});
+
+test("ABS brake output remains bounded on wet and snow grip", async () => {
+  const braking = await read("../game/braking.mjs");
+  assert.ok(braking.includes("const totalGripForce = 9.81 * tyreGrip * 1.08"));
+  assert.ok(braking.includes("const frontLoadShare = clamp(0.58 + input * 0.12, 0.55, 0.72)"));
+  assert.ok(braking.includes("absActive: input > 0 && absActive"));
+  assert.ok(braking.includes("clamp(finite(grip, 1), 0.1, 1.5)"));
+});
