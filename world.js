@@ -434,8 +434,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     update(pos) {
       for (const district of districts) {
         const distance = Math.hypot(pos.x - district.centerX, pos.z);
-        if (distance < 1550) loadDistrict(district);
-        else if (distance > 1950 && district.state === "loaded") disposeDistrict(district);
+        if (distance < 1050) loadDistrict(district);
+        else if (distance > 1450 && district.state === "loaded") disposeDistrict(district);
       }
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
