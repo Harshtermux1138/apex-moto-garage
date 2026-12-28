@@ -112,3 +112,10 @@ test("shared world supports up to twenty riders before creating another shard", 
   assert.notEqual(next.roomId, joined.roomId);
   assert.equal(next.players.length, 1);
 });
+test("server accepts only known bike models for remote rider snapshots", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"));
+  assert.equal(manager.setBike("one", "street-motorcycle"), true);
+  assert.equal(manager.snapshot(manager.roomForUser("one")).players[0].bike, "street-motorcycle");
+  assert.equal(manager.setBike("one", "untrusted-model.glb"), false);
+});
