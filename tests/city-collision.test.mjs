@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { circleOverlapsAabb, isCityBuildingObstacle } from "../game/city-collision.mjs";
+import { circleOverlapsAabb, isCityBuildingObstacle, sweptCircleAabbFirstHit } from "../game/city-collision.mjs";
 
 test("circle-versus-AABB helper detects contact and preserves clear space", () => {
   const building = { minX: 5, maxX: 15, minZ: -8, maxZ: 8 };
@@ -40,4 +40,13 @@ test("road contact keeps a wider vertical continuity window for ramps and bridge
   const source = await (await import("node:fs/promises")).readFile(new URL("../world.js", import.meta.url), "utf8");
   assert.match(source, /return Math\.abs\(nearest\.point\.y - currentY\) <= 9\.0 \? nearest\.point\.y : null/);
   assert.match(source, /Roadway\|RoadSurface\|DriveLane\|Drivable/);
+});
+
+
+test("swept circle AABB catches thin walls between frames without path sampling", () => {
+  const wall = { minX: 5, maxX: 5.2, minZ: -2, maxZ: 2 };
+  const hit = sweptCircleAabbFirstHit(0, 0, 10, 0, 0.5, wall);
+  assert.ok(hit !== null);
+  assert.ok(hit > 0.4 && hit < 0.5);
+  assert.equal(sweptCircleAabbFirstHit(0, 4, 10, 0, 0.5, wall), null);
 });
