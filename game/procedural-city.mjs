@@ -6,6 +6,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const roadLines = [-1800, -1200, -600, 0, 600, 1200, 1800];
   const positions = [];
   const indices = [];
+  const rampSupportSites = [];
   const uvs = [];
   const addQuad = (x0, z0, x1, z1, y0 = 0.035, y1 = y0) => {
     const base = positions.length / 3;
@@ -145,6 +146,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
       const smooth = t*t*(3-2*t);
       const y = deckHeight + (crossDeckHeight - deckHeight) * smooth;
       samples.push([x, y, z]);
+      if (i > 5 && i < segments && i % 6 === 0) rampSupportSites.push([x, y, z]);
     }
     const base = positions.length / 3;
     for (let i = 0; i <= segments; i++) {
@@ -322,6 +324,20 @@ export function buildProceduralCity(THREE, roadMaterial) {
       minZ: z - depth / 2, maxZ: z + depth / 2
     });
   };
+  // Concrete columns support the sweeping connector decks at intervals.
+  const rampPiers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.9 }), rampSupportSites.length);
+  rampPiers.name = "Procedural_Instanced_Curved_Ramp_Piers";
+  rampSupportSites.forEach(([x, y, z], i) => {
+    dummy.position.set(x, y / 2, z);
+    dummy.scale.set(1.65, Math.max(1, y), 1.65);
+    dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    rampPiers.setMatrixAt(i, dummy.matrix);
+    addObstacle(x, y / 2, z, 1.9, Math.max(1, y), 1.9, "curved-ramp-pier");
+  });
+  rampPiers.instanceMatrix.needsUpdate = true;
+  rampPiers.computeBoundingSphere();
+  root.add(rampPiers);
   const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa8b4, roughness: 0.82, vertexColors: true });
   const roofUnits = new THREE.InstancedMesh(roofGeometry, roofMaterial, maxBuildings);
   roofUnits.name = "Procedural_Instanced_Rooftop_Details";
