@@ -16,24 +16,11 @@ test("weather never calls Color.set on a texture background", async () => {
   assert.ok(weather.includes("if (scene.background?.isColor) scene.background.setHex(next.fog);"));
 });
 
-test("only Downtown Los Angeles is exposed as a playable city map", async () => {
-  const html = await read("../index.html");
-  const world = await read("../world.js");
-  assert.ok(html.includes('cityMap: "los-angeles"'));
-  assert.ok(html.includes('state.cityMap = "los-angeles"'));
-  assert.ok(html.includes("Downtown Los Angeles"));
-  assert.ok(!html.includes("data-city-map"));
-  assert.ok(!html.includes("Frostbay Megalopolis"));
-  assert.ok(world.includes('const selectedMapId = "los-angeles"'));
-  assert.ok(world.includes('url: "./glbs/downtown-los-angeles.glb"'));
-});
-
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
-  assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
-  assert.ok(!world.includes("./glbs/midtown-manhattan.glb"));
-  assert.ok(!world.includes("./glbs/downtown-seattle.glb"));
+  assert.ok(world.includes('url: "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(world.includes('url: "./glbs/midtown-manhattan.glb"'));
+  assert.ok(world.includes('url: "./glbs/downtown-seattle.glb"'));
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
@@ -90,8 +77,8 @@ test("city GLB material preparation helper is defined before use", async () => {
 test("selected city district invokes the map-loaded callback with its map id", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
-  assert.ok(world.includes('const selectedMapId = "los-angeles"'));
-  assert.ok(world.includes('url: "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(world.includes('const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "frostbay"'));
+  assert.ok(world.includes('url: "./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"'));
   assert.ok(world.includes("ring <= 16"));
 });
 
@@ -379,6 +366,7 @@ test("live cloud-save owner policies explicitly reject anonymous sessions", asyn
   assert.ok(migration.includes("for insert to authenticated"));
   assert.ok(migration.includes("for update to authenticated"));
 });
+
 
 
 
