@@ -111,8 +111,8 @@ export class RoomManager {
       existing.name = cleanName(user.name || existing.name);
       return this.summary(room);
     }
-    if (this.users.has(user.id)) this.leave(user.id);
     if (room.players.size >= this.maxPlayers) throw new Error("Room is full");
+    if (this.users.has(user.id)) this.leave(user.id);
     this.#addPlayer(room, user, now);
     return this.summary(room);
   }
