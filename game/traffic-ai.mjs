@@ -42,7 +42,7 @@ export function stepTraffic(traffic, dt, { wrapMin = -690, wrapMax = -210 } = {}
 
     if (car.position.z < wrapMin) {
       car.position.z = wrapMax;
-      data.lane = Math.round(Math.random() * (LANES.length - 1));
+      data.lane = i % LANES.length;
       data.targetLane = data.lane;
       car.position.x = LANES[data.lane];
       data.aiSpeed = data.baseSpeed;
