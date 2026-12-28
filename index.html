@@ -186,6 +186,7 @@
     import { createEngineSound } from "./game/sound.js";
     import { createCrash } from "./game/crash.js";
     import { createGlbRider, POSES } from "./game/rider-glb.js";
+    import { createWeatherSystem } from "./game/weather.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -362,6 +363,7 @@
     flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.65, 1.5);
     bikePitchGroup.add(flame);
     bikeRoot.add(bikePitchGroup); scene.add(bikeRoot);
+    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city" });
 
     const world = createApexWorld(scene, dirLight, {
       supabaseUrl: SUPABASE_URL,
@@ -814,6 +816,7 @@
         updateExtras(dt);
         autoQuality(now);
       }
+      liveWeather.update(dt, bikeRoot.position);
       renderer.render(scene, cam);
       requestAnimationFrame(tick);
     }
