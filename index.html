@@ -773,12 +773,6 @@
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
-        for (const wp of wheelParts) {
-          wp.obj.rotateX(((speed * dt) / 0.35) * wp.dir);
-          const travel = wp.axle === "front" ? suspension.frontTravel : suspension.rearTravel;
-          wp.obj.position.y = wp.baseY + travel;
-        }
-
         bikeRoot.rotation.y = yaw;
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean, 1 - Math.exp(-7 * dt));
@@ -803,6 +797,11 @@
         });
         bikePitchGroup.position.y = suspension.heave;
         bikePitchGroup.rotation.x = pitch + suspension.pitch;
+        for (const wp of wheelParts) {
+          wp.obj.rotateX(((speed * dt) / 0.35) * wp.dir);
+          const travel = wp.axle === "front" ? suspension.frontTravel : suspension.rearTravel;
+          wp.obj.position.y = wp.baseY + travel;
+        }
 
         // Only run legacy grid colliders when using the fallback city (never on custom map.glb)
         if (!world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {

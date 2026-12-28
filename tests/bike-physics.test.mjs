@@ -14,11 +14,18 @@ test("wet or snowy grip reduces drive acceleration", () => {
   assert.ok(wet < dry);
 });
 
-test("braking reduces forward speed and preserves reverse cap", () => {
+test("braking reduces forward speed without crossing into reverse", () => {
   const slowed = stepBikeSpeed({ speed: 20, brake: true, brakePower: 38, dt: 0.05 });
   assert.ok(slowed < 20);
-  const reverse = stepBikeSpeed({ speed: -9.9, brake: true, dt: 0.05 });
-  assert.equal(reverse, -10);
+  assert.ok(slowed >= 0);
+  const nearStop = stepBikeSpeed({ speed: 0.2, brake: true, brakePower: 38, dt: 0.05 });
+  assert.equal(nearStop, 0);
+});
+
+test("braking while rolling backwards slows reverse motion toward zero", () => {
+  const reverse = stepBikeSpeed({ speed: -9.9, brake: true, brakePower: 38, dt: 0.05 });
+  assert.ok(reverse > -9.9);
+  assert.ok(reverse <= 0);
 });
 
 test("coasting applies smooth exponential drag", () => {

@@ -17,6 +17,7 @@ const ASSETS = [
   "./game/bike-physics.mjs",
   "./game/input-state.mjs",
   "./game/suspension.mjs",
+  "./game/motorcycle-dynamics.mjs",
   "./game/traffic-ai.mjs",
   "./game/track-assets.js",
   "./game/environment-realism.js",
