@@ -7,6 +7,8 @@ export function stepTraffic(traffic, dt, { wrapMin = -690, wrapMax = -210, playe
   const step = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
   for (let i = 0; i < traffic.length; i++) {
     const car = traffic[i];
+    car.rotation ||= { y: 0 };
+    car.rotation.y ??= 0;
     car.userData ||= {};
     const data = car.userData;
     data.baseSpeed ??= Number(data.spd) || 14;
