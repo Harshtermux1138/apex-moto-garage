@@ -80,7 +80,15 @@ export class MultiplayerClient {
         brake: input?.brake === true,
         boost: input?.boost === true,
         steer: Math.max(-1, Math.min(1, Number(input?.steer) || 0)),
-        bike: ["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"].includes(input?.bike) ? input.bike : "race-sport-bike"
+        bike: ["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"].includes(input?.bike) ? input.bike : "race-sport-bike",
+        acceleration: Math.max(0, Math.min(80, Number(input?.acceleration) || 18)),
+        brakePower: Math.max(0, Math.min(100, Number(input?.brakePower) || 38)),
+        traction: Math.max(0.35, Math.min(1.2, Number(input?.traction) || 1)),
+        speedLimit: Math.max(1, Math.min(80, Number(input?.speedLimit) || 62)),
+        idleDrag: Math.max(0, Math.min(8, Number(input?.idleDrag) || 1.5)),
+        engineBrake: Math.max(0, Math.min(2, Number(input?.engineBrake) || 0.35)),
+        aeroDrag: Math.max(0, Math.min(0.01, Number(input?.aeroDrag) || 0.00035)),
+        turnRate: Math.max(0, Math.min(6, Number(input?.turnRate) || 1.25))
       }
     });
   }
