@@ -21,22 +21,42 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   mapCanvas.height = 240;
   Object.assign(mapCanvas.style, {
     position: "fixed", right: "12px", top: "54px", width: "112px", height: "112px",
-    borderRadius: "12px", border: "1px solid rgba(125,211,252,.75)",
-    background: "rgba(7,12,22,.92)", zIndex: "11", pointerEvents: "none", display: "block"
+    borderRadius: "50%", border: "2px solid rgba(125,211,252,.85)",
+    background: "rgba(7,12,22,.96)", zIndex: "11", pointerEvents: "auto", display: "block",
+    touchAction: "manipulation", cursor: "pointer", boxShadow: "0 5px 24px rgba(0,0,0,.55)"
   });
   mapCanvas.id = "minimap";
   mapCanvas.setAttribute("aria-label", "Live minimap showing nearby roads and rider direction");
   document.body.appendChild(mapCanvas);
   const ctx = mapCanvas.getContext("2d");
-  let mapVisible = true, lastDrawAt = 0;
+  let mapVisible = true, mapExpanded = false, lastDrawAt = 0, lastPosition = null, lastYaw = 0;
+
+  mapCanvas.title = "Tap to expand or shrink the live map";
+  mapCanvas.addEventListener("click", () => {
+    mapExpanded = !mapExpanded;
+    const size = mapExpanded ? 640 : 240;
+    mapCanvas.width = size; mapCanvas.height = size;
+    Object.assign(mapCanvas.style, mapExpanded ? {
+      width: "min(82vw, 620px)", height: "min(82vw, 620px)",
+      top: "50%", right: "auto", left: "50%", transform: "translate(-50%, -50%)",
+      zIndex: "120", border: "3px solid rgba(125,211,252,.95)", borderRadius: "50%"
+    } : {
+      width: "112px", height: "112px", top: "54px", right: "12px",
+      left: "auto", transform: "none", zIndex: "11",
+      border: "2px solid rgba(125,211,252,.85)", borderRadius: "50%"
+    });
+    lastDrawAt = 0;
+    if (lastPosition) drawMinimap(lastPosition, lastYaw, performance.now());
+  });
 
   function drawMinimap(pos, yaw = 0, now = performance.now()) {
     if (!mapVisible || now - lastDrawAt < 90) return;
-    lastDrawAt = now;
-    const cx = 120, cy = 120, scale = mapId === "procedural-mega-city" ? 0.052 : 0.075;
-    ctx.clearRect(0, 0, 240, 240);
-    ctx.fillStyle = "#101b27"; ctx.fillRect(0, 0, 240, 240);
-    ctx.save(); ctx.beginPath(); ctx.roundRect(5, 5, 230, 230, 18); ctx.clip();
+    lastDrawAt = now; lastPosition = pos; lastYaw = yaw;
+    const size = mapCanvas.width, cx = size / 2, cy = size / 2;
+    const scale = mapId === "procedural-mega-city" ? (mapExpanded ? 640 / 4400 : 0.052) : (mapExpanded ? 640 / 4400 : 0.075);
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = "#101b27"; ctx.fillRect(0, 0, size, size);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, size * 0.485, 0, Math.PI * 2); ctx.clip();
     ctx.translate(cx, cy); ctx.rotate(yaw);
     const point = (x, z) => [(x - pos.x) * scale, (z - pos.z) * scale];
     const stroke = (points, width, color, dash = []) => {
@@ -61,9 +81,11 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       stroke([[0,-2100],[0,-1550],[0,1550],[0,2100]], 7, "#fbbf24");
       stroke([[0,-2100],[0,-1550],[0,1550],[0,2100]], 1.2, "#fff4c2", [6,5]);
     } else {
+      // Northport's exact GLB road graph is not yet extracted; avoid presenting
+      // a fabricated square grid as if it were the real road layout.
       ctx.fillStyle="#cbd5e1";ctx.font="bold 12px system-ui";ctx.textAlign="center";
-      ctx.fillText("NORTHPORT",0,0);
-      ctx.font="10px system-ui";ctx.fillText("ROAD MAP",0,15);
+      ctx.fillText("NORTHPORT MAP DATA",0,-8);
+      ctx.font="10px system-ui";ctx.fillText("ROAD GRAPH PENDING",0,10);
     }
     if (activeIdx >= 0) {
       const wp = waypoints[activeIdx], [px,pz] = point(wp.pos.x,wp.pos.z);
@@ -73,9 +95,9 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     ctx.restore();
     ctx.fillStyle="#f97316";ctx.strokeStyle="#fff";ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(cx,cy-13);ctx.lineTo(cx-9,cy+10);ctx.lineTo(cx,cy+5);ctx.lineTo(cx+9,cy+10);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,20);
-    ctx.fillStyle="rgba(5,12,22,.82)";ctx.beginPath();ctx.roundRect(8,202,72,25,7);ctx.fill();
-    ctx.fillStyle="#e2e8f0";ctx.font="bold 10px system-ui";ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT",15,219);
+    ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,Math.max(18,size*0.08));
+    ctx.fillStyle="rgba(5,12,22,.82)";ctx.beginPath();ctx.roundRect(size*0.035,size*0.84,size*0.40,size*0.105,7);ctx.fill();
+    ctx.fillStyle="#e2e8f0";ctx.font="bold 10px system-ui";ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT",size*0.065,size*0.91);
   }
   function cycleWaypoint() {
     activeIdx = (activeIdx + 1) % (waypoints.length + 1);
