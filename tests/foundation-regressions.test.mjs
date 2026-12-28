@@ -24,7 +24,7 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
-  assert.ok(world.includes("raycaster.intersectObjects(cityMeshes, false)"));
+  assert.ok(world.includes("raycaster.intersectObjects(fallbackGroundMeshes, false)"));
 });
 
 test("selected city district invokes the map-loaded callback with its map id", async () => {
