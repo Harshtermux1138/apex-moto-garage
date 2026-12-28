@@ -532,3 +532,14 @@ test("sound engine reacts to tyre slip, ABS pulses and gear changes", async () =
   assert.ok(sound.includes("set(skidGain.gain, 0, 0.03)"));
   assert.ok(html.includes("braking.frontPressure + braking.rearPressure, braking.absActive, tyreResponse.slipRatio"));
 });
+
+
+test("ABS and traction control settings persist and feed live simulation", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes('safeLocalStorageGet("apex_abs") !== "off"'));
+  assert.ok(html.includes('safeLocalStorageGet("apex_tc") !== "off"'));
+  assert.ok(html.includes('id="bAbs"'));
+  assert.ok(html.includes('id="bTc"'));
+  assert.ok(html.includes("tractionControl: tractionControlEnabled"));
+  assert.ok(html.includes("absEnabled"));
+});
