@@ -184,7 +184,7 @@ function prepareCityMaterials(root) {
       for (const [key, texture] of Object.entries(material)) {
         if (!texture?.isTexture) continue;
         if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(8, texture.anisotropy || 1);
+        texture.anisotropy = Math.min(4, texture.anisotropy || 1);
         texture.needsUpdate = true;
       }
       if ("envMapIntensity" in material && !Number.isFinite(material.envMapIntensity)) {
@@ -206,6 +206,33 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const streetLampLights = [];
   const groundMeshes = [];
   const fallbackGroundMeshes = [];
+  const groundCellSize = 64;
+  const groundSpatialIndex = new Map();
+  const overflowGroundMeshes = { ground: [], fallback: [] };
+  function groundCellKey(x, z) { return `${x},${z}`; }
+  function indexGroundMesh(mesh, kind) {
+    const bounds = new THREE.Box3().setFromObject(mesh);
+    if (bounds.isEmpty()) return;
+    const minX = Math.floor(bounds.min.x / groundCellSize), maxX = Math.floor(bounds.max.x / groundCellSize);
+    const minZ = Math.floor(bounds.min.z / groundCellSize), maxZ = Math.floor(bounds.max.z / groundCellSize);
+    // Avoid indexing pathological city-wide meshes into hundreds of cells.
+    if ((maxX - minX + 1) * (maxZ - minZ + 1) > 256) {
+      // Keep very large road/terrain meshes queryable without duplicating them
+      // into hundreds of grid buckets.
+      overflowGroundMeshes[kind].push(mesh);
+      return;
+    }
+    for (let gx = minX; gx <= maxX; gx++) for (let gz = minZ; gz <= maxZ; gz++) {
+      const key = groundCellKey(gx, gz);
+      let bucket = groundSpatialIndex.get(key);
+      if (!bucket) { bucket = { ground: [], fallback: [] }; groundSpatialIndex.set(key, bucket); }
+      if (!bucket[kind].includes(mesh)) bucket[kind].push(mesh);
+    }
+  }
+  function groundCandidates(x, z, kind) {
+    const local = groundSpatialIndex.get(groundCellKey(Math.floor(x / groundCellSize), Math.floor(z / groundCellSize)))?.[kind] || [];
+    return overflowGroundMeshes[kind].length ? local.concat(overflowGroundMeshes[kind]) : local;
+  }
   let isRaining = false, isNight = false, currentHour = new Date().getHours();
   let lastClockCheck = 0;
   const loadedDistrictBounds = new Map();
@@ -306,6 +333,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.meshes = [];
     district.fallbackGrounds = [];
     loadedDistrictBounds.delete(district.id);
+    groundSpatialIndex.clear();
+    overflowGroundMeshes.ground.length = 0;
+    overflowGroundMeshes.fallback.length = 0;
     lastGroundSampleAt = 0;
     district.state = "idle";
   }
@@ -371,6 +401,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
       district.bounds = new THREE.Box3().setFromObject(root);
       district.grounds.forEach((mesh) => groundMeshes.push(mesh));
       district.fallbackGrounds.forEach((mesh) => fallbackGroundMeshes.push(mesh));
+      district.grounds.forEach((mesh) => indexGroundMesh(mesh, "ground"));
+      district.fallbackGrounds.forEach((mesh) => indexGroundMesh(mesh, "fallback"));
       district.state = "loaded";
       district.failures = 0;
       district.retryAt = 0;
@@ -484,10 +516,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
     // Prefer authored road/ground meshes. If their names were not recognized or
     // the rider is over an unclassified road tile, fall back to nearby low city
     // surfaces instead of treating a roof as the road.
-    let hits = groundMeshes.length ? raycaster.intersectObjects(groundMeshes, false) : [];
+    const nearbyGrounds = groundCandidates(x, z, "ground");
+    let hits = nearbyGrounds.length ? raycaster.intersectObjects(nearbyGrounds, false) : [];
     let valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
-    if (!valid.length && fallbackGroundMeshes.length) {
-      hits = raycaster.intersectObjects(fallbackGroundMeshes, false);
+    const nearbyFallbacks = groundCandidates(x, z, "fallback");
+    if (!valid.length && nearbyFallbacks.length) {
+      hits = raycaster.intersectObjects(nearbyFallbacks, false);
       valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
     }
     if (!valid.length) return Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null;

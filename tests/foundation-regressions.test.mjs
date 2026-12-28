@@ -24,13 +24,27 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
-  assert.ok(world.includes("raycaster.intersectObjects(fallbackGroundMeshes, false)"));
+  assert.ok(world.includes('groundCandidates(x, z, "fallback")'));
 });
 
 test("city GLB keeps its authored street elevation instead of shifting to lowest bounds", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("City GLBs are authored in metres with their streets at world Y=0."));
   assert.ok(!world.includes("root.position.y -= sourceBounds.min.y"));
+});
+
+test("mobile renderer starts at low resolution and disables city shadow maps", async () => {
+  const realism = await read("../game/realism.js");
+  assert.ok(realism.includes('low: { scale: 0.62, maxDpr: 0.9, shadows: false }'));
+  assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
+});
+
+test("city ground raycasts use a local spatial cell instead of every loaded mesh", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("const groundSpatialIndex = new Map()"));
+  assert.ok(world.includes('groundCandidates(x, z, "ground")'));
+  assert.ok(world.includes('groundCandidates(x, z, "fallback")'));
+  assert.ok(world.includes("groundSpatialIndex.clear()"));
 });
 
 test("city GLB material preparation helper is defined before use", async () => {
