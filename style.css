@@ -322,6 +322,7 @@ body.hud-hidden .top-group:last-child{display:none!important}
   .card{max-height:calc(100dvh - 12px);width:min(100%,480px);overflow-y:auto}
   .primary-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
   .garage-subtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .garage-bike-grid{grid-template-columns:1fr}
 }
 @media(max-width:390px) and (orientation:portrait){
   .top-group .pill-btn:not(.icon-only){padding-left:5px;padding-right:5px}
