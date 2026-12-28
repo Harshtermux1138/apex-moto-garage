@@ -43,6 +43,9 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
   assert.ok(world.includes('groundCandidates(x, z, "ground")'));
   assert.ok(world.includes("object.userData.apexDrivable = true"));
+  assert.ok(world.includes("const isDriveableSurface = roadLike || isGround || isBroadFlatSurface"));
+  assert.ok(world.includes("isInsideMapBounds(x, z)"));
+  assert.ok(html.includes("!world.isInsideMapBounds(bikeRoot.position.x, bikeRoot.position.z)"));
 });
 
 test("city fallback ground detection uses relative GLB elevation, not world Y=0", async () => {
