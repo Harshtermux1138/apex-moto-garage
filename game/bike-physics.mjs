@@ -16,7 +16,7 @@ export function stepBikeSpeed({
 } = {}) {
   const n = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
   const step = Math.min(0.05, Math.max(0, n(dt)));
-  const grip = Math.min(1, Math.max(0.35, n(traction, 1)));
+  const grip = Math.min(1, Math.max(0.35, Math.min(1.2, n(traction, 1))));
   let next = n(speed);
 
   if (throttle) {
