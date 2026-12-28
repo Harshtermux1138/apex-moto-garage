@@ -84,6 +84,37 @@ export function buildProceduralCity(THREE, roadMaterial) {
     }
   };
   addPathRoad(loopPath, loopWidth);
+
+  // Signature Ring Interchange: a complete elevated circular expressway with
+  // four gradual ground-to-ring access ramps. This is indexed drivable road
+  // geometry in the world mesh, not a decorative minimap line.
+  const ringRadius = 760, ringWidth = 42, ringHeight = 8.5;
+  const ringPath = [];
+  for (let i = 0; i < 160; i++) {
+    const a = (i / 160) * Math.PI * 2;
+    ringPath.push([Math.cos(a) * ringRadius, Math.sin(a) * ringRadius]);
+  }
+  addPathRoad(ringPath, ringWidth, ringHeight);
+  const addRingAccessRamp = (angle) => {
+    const segments = 24, outer = 1220, inner = ringRadius + 18, half = 15;
+    const base = positions.length / 3;
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments, smooth = t * t * (3 - 2 * t);
+      const radius = outer + (inner - outer) * t;
+      const y = ringHeight * smooth;
+      const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+      const nx = -Math.sin(angle) * half, nz = Math.cos(angle) * half;
+      positions.push(x + nx, y, z + nz, x - nx, y, z - nz);
+      uvs.push(0, t * 3, 1, t * 3);
+    }
+    for (let i = 0; i < segments; i++) {
+      const a = base + i * 2, b = a + 2;
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const supportRadius = (outer + inner) * 0.5;
+    rampSupportSites.push([Math.cos(angle) * supportRadius, ringHeight * 0.5, Math.sin(angle) * supportRadius]);
+  };
+  for (let i = 0; i < 4; i++) addRingAccessRamp(i * Math.PI / 2);
   // Elevated central expressway has proper ground-level approaches at the
   // north and south junctions, then climbs smoothly to a clear overpass deck.
   const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400, deckHeight = 8.5;
