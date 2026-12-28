@@ -18,3 +18,17 @@ test("winter tyres provide the best snow grip", () => {
 test("unknown compounds and weather fall back safely", () => {
   assert.equal(getTyreGrip({ compound: "unknown", weather: "unknown" }), getTyreGrip({ compound: "street", weather: "clear" }));
 });
+
+
+test("wet grip decreases progressively as rainfall intensity increases", () => {
+  const light = getTyreGrip({ compound: "street", weather: "rain", precipitation: 0.2 });
+  const heavy = getTyreGrip({ compound: "street", weather: "rain", precipitation: 6 });
+  assert.ok(light < 1);
+  assert.ok(heavy < light);
+});
+
+test("rain compound retains an advantage as precipitation increases", () => {
+  const street = getTyreGrip({ compound: "street", weather: "storm", precipitation: 5 });
+  const rain = getTyreGrip({ compound: "rain", weather: "storm", precipitation: 5 });
+  assert.ok(rain > street);
+});
