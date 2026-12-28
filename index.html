@@ -1132,8 +1132,8 @@
           fuelPill.dataset.low = state.fuel <= 2 ? "true" : "false";
           refuelBtn.hidden = !riding || !fuelStation || Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY - 0.01;
           refuelBtn.textContent = fuelStation ? `REFUEL · ${Math.ceil(litresNeeded(state.fuel, FUEL_CAPACITY) * FUEL_PRICE_PER_LITRE)}` : "REFUEL";
-        }
           hudUpdateAt = now;
+        }
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
         const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
