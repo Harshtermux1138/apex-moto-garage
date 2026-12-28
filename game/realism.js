@@ -1,13 +1,14 @@
 // One adaptive renderer-quality owner. Hysteresis prevents quality oscillation.
 export function createRealismController(renderer) {
   const presets = {
-    low: { scale: 0.82, maxDpr: 1, shadows: false },
-    medium: { scale: 1, maxDpr: 1.35, shadows: true },
-    high: { scale: 1.08, maxDpr: 1.65, shadows: true }
+    low: { scale: 0.72, maxDpr: 0.9, shadows: false },
+    medium: { scale: 0.86, maxDpr: 1.1, shadows: false },
+    high: { scale: 1, maxDpr: 1.35, shadows: true }
   };
   const memory = Number(navigator.deviceMemory) || 4;
   const cores = Number(navigator.hardwareConcurrency) || 4;
-  const baseline = memory <= 3 || cores <= 4 ? "low" : "medium";
+  const isMobile = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  const baseline = isMobile || memory <= 4 || cores <= 4 ? "low" : "medium";
   const order = ["low", "medium", "high"];
   let current = baseline, sampleTotal = 0, sampleCount = 0, windowStart = 0;
   let slowWindows = 0, fastWindows = 0;
