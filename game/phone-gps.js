@@ -76,10 +76,22 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
         stroke([[road,-2200],[road,2200]], .8, "rgba(231,238,245,.55)", [4,5]);
         stroke([[-2200,road],[2200,road]], .8, "rgba(231,238,245,.55)", [4,5]);
       }
-      stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]], 7, "#38bdf8");
-      stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]], 1.1, "#d9f4ff", [5,4]);
-      stroke([[0,-2100],[0,-1550],[0,1550],[0,2100]], 7, "#fbbf24");
-      stroke([[0,-2100],[0,-1550],[0,1550],[0,2100]], 1.2, "#fff4c2", [6,5]);
+      const edge = 2050, radius = 200, tangent = edge - radius, loop = [];
+      const arc = (x, z, from, to) => {
+        for (let i = 0; i <= 12; i++) {
+          const a = from + (to - from) * i / 12;
+          loop.push([x + Math.cos(a) * radius, z + Math.sin(a) * radius]);
+        }
+      };
+      loop.push([-tangent,-edge],[tangent,-edge]); arc(tangent,-tangent,-Math.PI/2,0);
+      loop.push([edge,tangent]); arc(tangent,tangent,0,Math.PI/2);
+      loop.push([-tangent,edge]); arc(-tangent,tangent,Math.PI/2,Math.PI);
+      loop.push([-edge,-tangent]); arc(-tangent,-tangent,Math.PI,Math.PI*1.5);
+      loop.push(loop[0]);
+      stroke(loop, 7, "#38bdf8");
+      stroke(loop, 1.1, "#d9f4ff", [5,4]);
+      stroke([[0,-1800],[0,-1400],[0,1400],[0,1800]], 7, "#fbbf24");
+      stroke([[0,-1800],[0,-1400],[0,1400],[0,1800]], 1.2, "#fff4c2", [6,5]);
     } else {
       // Northport's exact GLB road graph is not yet extracted; avoid presenting
       // a fabricated square grid as if it were the real road layout.
