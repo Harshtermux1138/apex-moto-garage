@@ -512,10 +512,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
         // not building walls. Treating their body meshes as solid city obstacles
         // produces a sudden backward shove when the motorcycle touches a car.
         const isVehicle = /(?:^|[\s_.-])(Car|Vehicle|Traffic|Automobile|Bus|Truck|Van)(?:$|[\s_.-])/i.test(meshNames + " " + materialNames);
-        if (roadLike) {
-          district.drivable.push(object);
-          object.userData.apexDrivable = true;
-        }
         let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
           meshBounds = new THREE.Box3().setFromObject(object);
@@ -526,9 +522,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
             && meshBounds.max.y <= sourceBounds.min.y + cityVerticalSpan * 0.42;
           if (isBroadFlatSurface && !isGround) district.fallbackGrounds.push(object);
         }
-        object.receiveShadow = isGround;
+        // Every walkable horizontal city surface is part of the riding world:
+        // streets, pavements, plazas, parking decks and broad open-ground slabs.
+        // Vertical buildings, facades and vehicles remain separate collision/visual objects.
+        const isDriveableSurface = roadLike || isGround || isBroadFlatSurface;
+        if (isDriveableSurface) {
+          district.drivable.push(object);
+          object.userData.apexDrivable = true;
+        }
+        object.receiveShadow = isGround || isBroadFlatSurface;
         object.frustumCulled = true;
-        if (isGround) district.grounds.push(object);
+        if (isGround || isBroadFlatSurface) district.grounds.push(object);
         if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface, isVehicle)) {
           // Broad phase only: index the real mesh, not its filled rectangular bounds.
           // The resolver raycasts triangles so gaps between buildings remain driveable.
@@ -798,6 +802,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
     traffic,
     fuelStations,
     isCustomMapLoaded,
+    // True only while the bike remains inside the authored map's horizontal bounds.
+    isInsideMapBounds(x, z) {
+      return isCustomMapLoaded(x, z);
+    },
     getGroundHeight,
     // Height of real road under a point, or null off the road.
     getRoadHeight(x, z, currentY = null) {
