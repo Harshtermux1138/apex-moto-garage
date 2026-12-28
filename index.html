@@ -959,9 +959,12 @@
     const RANKS = ["NEW RIDER", "STREET RIDER", "PASS HUNTER", "APEX PRO", "APEX LEGEND"];
     const tagPos = new THREE.Vector3();
     let xpSeen = state.xp, xpClock = 0;
+    let extrasHudAt = 0;
     function updateExtras(dt) {
-      xpFill.style.width = `${(state.xp % 500) / 5}%`;
       xpClock += dt;
+      if (performance.now() - extrasHudAt < 50) return;
+      extrasHudAt = performance.now();
+      xpFill.style.width = `${(state.xp % 500) / 5}%`;
       if (xpClock > 2) {
         const gain = Math.floor(state.xp - xpSeen);
         if (gain > 0) { xpPop.textContent = `+${gain} XP`; xpSeen += gain; }
@@ -983,7 +986,9 @@
       reseat: () => seatRider((BIKES[state.bike] || BIKES[0]).model)
     });
     let last = performance.now(), bonusCD = 0, hitCD = 0, safeTime = 0, hitCar = null;
-    let terrainSampleAt = 0, terrainPitch = 0, terrainRoll = 0;
+    let terrainSampleAt = 0, terrainSideSampleAt = 0, terrainPitch = 0, terrainRoll = 0;
+    let wheelGroundY = null, wheelGroundSampleAt = 0, wheelGroundSampleX = 0, wheelGroundSampleZ = 0;
+    let hudUpdateAt = 0;
 
     function startCrash(car) {
       hitCar = car;
@@ -1001,7 +1006,8 @@
       yaw = Number.isFinite(spot.yaw) ? spot.yaw : yaw;
       speed = 0; pitch = 0; liftOffset = 0; fallVelocity = 0;
       bikeRoot.rotation.set(0, yaw, 0);
-      terrainPitch = 0; terrainRoll = 0; terrainSampleAt = 0;
+      terrainPitch = 0; terrainRoll = 0; terrainSampleAt = 0; terrainSideSampleAt = 0;
+      wheelGroundY = null; wheelGroundSampleAt = 0;
       bikePitchGroup.rotation.set(0, 0, 0);
       bikePitchGroup.position.y = 0;
       serverSnapshot = null;
@@ -1095,9 +1101,11 @@
           lateralAcceleration: Math.tan(Math.abs(bikeRoot.rotation.z)) * 9.81,
           tractionControl: tractionControlEnabled
         });
-        assistHud.textContent = `ABS ${absEnabled ? (braking.absActive ? "ACTIVE" : "READY") : "OFF"} · TC ${tractionControlEnabled ? (tyreResponse.intervention ? "ACTIVE" : "READY") : "OFF"}`;
-        assistHud.dataset.abs = absEnabled ? (braking.absActive ? "active" : "ready") : "off";
-        assistHud.dataset.tc = tractionControlEnabled ? (tyreResponse.intervention ? "active" : "ready") : "off";
+        if (now - hudUpdateAt >= 100) {
+          assistHud.textContent = `ABS ${absEnabled ? (braking.absActive ? "ACTIVE" : "READY") : "OFF"} · TC ${tractionControlEnabled ? (tyreResponse.intervention ? "ACTIVE" : "READY") : "OFF"}`;
+          assistHud.dataset.abs = absEnabled ? (braking.absActive ? "active" : "ready") : "off";
+          assistHud.dataset.tc = tractionControlEnabled ? (tyreResponse.intervention ? "active" : "ready") : "off";
+        }
         const speedBeforePhysicsStep = speed;
         speed = stepBikeSpeed({
           speed,
@@ -1119,10 +1127,13 @@
         const riding = lobby.classList.contains("hidden");
         if (riding) state.fuel = stepFuel(state.fuel, { dt, speed, throttle: (input.gas || input.nitro) && state.fuel > 0, rpmRatio: smoothedRpm, capacity: FUEL_CAPACITY });
         const fuelStation = nearestFuelStation();
-        fuelValue.textContent = `${state.fuel.toFixed(1)} L`;
-        fuelPill.dataset.low = state.fuel <= 2 ? "true" : "false";
-        refuelBtn.hidden = !riding || !fuelStation || Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY - 0.01;
-        refuelBtn.textContent = fuelStation ? `REFUEL · ${Math.ceil(litresNeeded(state.fuel, FUEL_CAPACITY) * FUEL_PRICE_PER_LITRE)}` : "REFUEL";
+        if (now - hudUpdateAt >= 100) {
+          fuelValue.textContent = `${state.fuel.toFixed(1)} L`;
+          fuelPill.dataset.low = state.fuel <= 2 ? "true" : "false";
+          refuelBtn.hidden = !riding || !fuelStation || Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY - 0.01;
+          refuelBtn.textContent = fuelStation ? `REFUEL · ${Math.ceil(litresNeeded(state.fuel, FUEL_CAPACITY) * FUEL_PRICE_PER_LITRE)}` : "REFUEL";
+        }
+          hudUpdateAt = now;
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
         const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
@@ -1134,25 +1145,35 @@
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
         bikeRoot.rotation.y = yaw;
-        // Four road raycasts are expensive on mobile CPUs. Sample at
-        // 220 ms while moving, and only once while stationary; cached chassis
-        // attitude is smoothly held between samples.
-        if (terrainSampleAt === 0 || (Math.abs(speed) > 0.5 && now - terrainSampleAt >= 220)) {
+        // Front/rear contact is sampled more often than side-to-side attitude.
+        // The wheel-pair midpoint is also the chassis ground height, avoiding a
+        // separate centre ray that can disagree on triangular ramps and hills.
+        const moving = Math.abs(speed) > 0.5;
+        if (terrainSampleAt === 0 || (moving && now - terrainSampleAt >= 100)) {
           terrainSampleAt = now;
+          const sampleSides = terrainSideSampleAt === 0 || now - terrainSideSampleAt >= 300;
+          if (sampleSides) terrainSideSampleAt = now;
+          const sampleX = bikeRoot.position.x, sampleZ = bikeRoot.position.z;
           const wheelHeights = world.getWheelGroundHeights(
-            bikeRoot.position.x, bikeRoot.position.z, yaw, groundY
+            sampleX, sampleZ, yaw, groundY, 1.35, 0.56, sampleSides
           );
           if (wheelHeights.front !== null && wheelHeights.rear !== null) {
+            wheelGroundY = (wheelHeights.front + wheelHeights.rear) * 0.5;
+            wheelGroundSampleAt = now;
+            wheelGroundSampleX = sampleX;
+            wheelGroundSampleZ = sampleZ;
             const targetPitch = THREE.MathUtils.clamp(
               Math.atan2(wheelHeights.front - wheelHeights.rear, 1.35), -0.48, 0.48
             );
-            terrainPitch = THREE.MathUtils.lerp(terrainPitch, targetPitch, 0.58);
+            terrainPitch = THREE.MathUtils.lerp(terrainPitch, targetPitch, 0.42);
+          } else {
+            wheelGroundY = null;
           }
-          if (wheelHeights.left !== null && wheelHeights.right !== null) {
+          if (sampleSides && wheelHeights.left !== null && wheelHeights.right !== null) {
             const targetRoll = THREE.MathUtils.clamp(
               Math.atan2(wheelHeights.right - wheelHeights.left, 0.56), -0.38, 0.38
             );
-            terrainRoll = THREE.MathUtils.lerp(terrainRoll, targetRoll, 0.58);
+            terrainRoll = THREE.MathUtils.lerp(terrainRoll, targetRoll, 0.5);
           }
         }
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
@@ -1204,7 +1225,12 @@
         // Keep road-level selection anchored to the last confirmed road height.
         // The bike body can be airborne or below the road after a slow frame; using
         // its transient Y here can select the wrong deck or miss the road entirely.
-        const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY);
+        const wheelContactFresh = wheelGroundY !== null
+          && now - wheelGroundSampleAt <= 140
+          && Math.hypot(bikeRoot.position.x - wheelGroundSampleX, bikeRoot.position.z - wheelGroundSampleZ) <= 3.0;
+        const rayGround = wheelContactFresh
+          ? wheelGroundY
+          : world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY);
         // Swept landing: accept the road when descending through its contact band,
         // even if a long frame has already moved the bike below the road plane.
         const groundedOnRoad = rayGround !== null && bikeRoot.position.y <= rayGround + 1.8;
