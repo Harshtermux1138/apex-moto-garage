@@ -134,6 +134,7 @@
     </div>
 
     <div class="tach-wrap hideable">
+      <div id="assistHud" class="assist-hud">ABS READY · TC READY</div>
       <canvas id="tachCanvas" width="380" height="360"></canvas>
       <div class="tach-readout">
         <span class="tach-gear" id="gear">N</span>
@@ -420,6 +421,7 @@
     scene.add(dirLight); scene.add(dirLight.target);
 
     const toastEl = document.getElementById("toast");
+    const assistHud = document.getElementById("assistHud");
     let toastTimer = null;
     function showToast(msg, col = "#fde047") {
       toastEl.textContent = msg; toastEl.style.color = col; toastEl.classList.add("show");
@@ -1071,6 +1073,9 @@
           lateralAcceleration: Math.tan(Math.abs(bikeRoot.rotation.z)) * 9.81,
           tractionControl: true
         });
+        assistHud.textContent = `ABS ${braking.absActive ? "ACTIVE" : "READY"} · TC ${tyreResponse.intervention ? "ACTIVE" : "READY"}`;
+        assistHud.dataset.abs = braking.absActive ? "active" : "ready";
+        assistHud.dataset.tc = tyreResponse.intervention ? "active" : "ready";
         const speedBeforePhysicsStep = speed;
         speed = stepBikeSpeed({
           speed,
