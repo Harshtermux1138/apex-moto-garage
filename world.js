@@ -259,6 +259,64 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const local = groundSpatialIndex.get(groundCellKey(Math.floor(x / groundCellSize), Math.floor(z / groundCellSize)))?.[kind] || [];
     return overflowGroundMeshes[kind].length ? local.concat(overflowGroundMeshes[kind]) : local;
   }
+
+  const frostbayCollisionMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  function buildFrostbayCollisionChunks(sourceMesh, district) {
+    const geometry = sourceMesh.geometry;
+    const position = geometry?.attributes?.position;
+    if (!position) return;
+    const index = geometry.index;
+    const total = index ? index.count : position.count;
+    const groups = geometry.groups?.length ? geometry.groups : [{ start: 0, count: total, materialIndex: 0 }];
+    const cells = new Map();
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    const materials = Array.isArray(sourceMesh.material) ? sourceMesh.material : [sourceMesh.material];
+    const solidName = /FM_(Tower_|Midrise_|Facade_|Struct_DarkSteel|Bridge_CrimsonSteel|Seawall_Concrete|Viaduct_Concrete)/i;
+    for (const group of groups) {
+      const material = materials[group.materialIndex || 0];
+      if (!solidName.test(material?.name || "")) continue;
+      const start = Math.max(0, group.start || 0);
+      const end = Math.min(total, start + (group.count ?? total));
+      for (let offset = start; offset + 2 < end; offset += 3) {
+        const ia = index ? index.getX(offset) : offset;
+        const ib = index ? index.getX(offset + 1) : offset + 1;
+        const ic = index ? index.getX(offset + 2) : offset + 2;
+        va.fromBufferAttribute(position, ia); vb.fromBufferAttribute(position, ib); vc.fromBufferAttribute(position, ic);
+        sourceMesh.localToWorld(va); sourceMesh.localToWorld(vb); sourceMesh.localToWorld(vc);
+        const minX = Math.min(va.x, vb.x, vc.x), maxX = Math.max(va.x, vb.x, vc.x);
+        const minZ = Math.min(va.z, vb.z, vc.z), maxZ = Math.max(va.z, vb.z, vc.z);
+        const minCellX = Math.floor(minX / cityObstacleCellSize), maxCellX = Math.floor(maxX / cityObstacleCellSize);
+        const minCellZ = Math.floor(minZ / cityObstacleCellSize), maxCellZ = Math.floor(maxZ / cityObstacleCellSize);
+        const cellsWide = (maxCellX - minCellX + 1) * (maxCellZ - minCellZ + 1);
+        const centroidX = (va.x + vb.x + vc.x) / 3, centroidZ = (va.z + vb.z + vc.z) / 3;
+        const targets = [];
+        if (cellsWide > 9) targets.push([Math.floor(centroidX / cityObstacleCellSize), Math.floor(centroidZ / cityObstacleCellSize)]);
+        else for (let cx = minCellX; cx <= maxCellX; cx++) for (let cz = minCellZ; cz <= maxCellZ; cz++) targets.push([cx, cz]);
+        for (const [cx, cz] of targets) {
+          const key = groundCellKey(cx, cz);
+          let bucket = cells.get(key);
+          if (!bucket) { bucket = []; cells.set(key, bucket); }
+          bucket.push(va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z);
+        }
+      }
+    }
+    for (const [key, values] of cells) {
+      if (!values.length) continue;
+      const chunkGeometry = new THREE.BufferGeometry();
+      chunkGeometry.setAttribute("position", new THREE.Float32BufferAttribute(values, 3));
+      chunkGeometry.computeBoundingBox();
+      chunkGeometry.computeBoundingSphere();
+      const mesh = new THREE.Mesh(chunkGeometry, frostbayCollisionMaterial);
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrixWorld(true);
+      const bounds = chunkGeometry.boundingBox;
+      const obstacle = { mesh, minX: bounds.min.x - 0.1, maxX: bounds.max.x + 0.1, minZ: bounds.min.z - 0.1, maxZ: bounds.max.z + 0.1 };
+      let bucket = cityObstacleIndex.get(key);
+      if (!bucket) { bucket = []; cityObstacleIndex.set(key, bucket); }
+      bucket.push(obstacle);
+      district.collisionMeshes.push(mesh);
+    }
+  }
   let isRaining = false, isNight = false, currentHour = new Date().getHours();
   let lastClockCheck = 0;
   const loadedDistrictBounds = new Map();
@@ -314,7 +372,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   // Exactly one authored city is loaded for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
-    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], fallbackGrounds: [], drivable: [], failures: 0, retryAt: 0 }
+    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], fallbackGrounds: [], drivable: [], collisionMeshes: [], failures: 0, retryAt: 0 }
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
@@ -360,6 +418,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.meshes = [];
     district.fallbackGrounds = [];
     district.drivable = [];
+    for (const collider of district.collisionMeshes) collider.geometry?.dispose?.();
+    district.collisionMeshes = [];
     loadedDistrictBounds.delete(district.id);
     groundSpatialIndex.clear();
     cityObstacleIndex.clear();
@@ -431,9 +491,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        const frostbayColliderIsLocal = district.id !== "frostbay"
-          || (meshSize && meshSize.x <= 150 && meshSize.z <= 150 && meshSize.y <= 180);
-        if (object.geometry?.boundingBox && frostbayColliderIsLocal && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
+        if (district.id === "frostbay" && object.geometry?.boundingBox && !isGround && !isBroadFlatSurface) {
+          // Split merged building/facade triangles into small spatial chunks. This
+          // preserves solid walls without raycasting an entire city-wide GLB mesh.
+          buildFrostbayCollisionChunks(object, district);
+        } else if (district.id !== "frostbay" && object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
           // Broad phase only: index the real mesh, not its filled rectangular bounds.
           // The resolver raycasts triangles so gaps between buildings remain driveable.
           const obstacleBounds = meshBounds.clone();
