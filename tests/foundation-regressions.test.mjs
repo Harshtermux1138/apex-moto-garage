@@ -113,3 +113,20 @@ test("mobile riding HUD and garage cards have narrow-screen layout rules", async
   assert.ok(css.includes(".garage-bike-grid{grid-template-columns:1fr}"));
   assert.ok(css.includes("@media(max-height:520px) and (orientation:landscape)"));
 });
+
+
+test("dedicated garage shortcut and useful minimap toggle replace teleport/GPS placeholders", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes('id="bikesRailBtn" type="button" aria-label="Garage"'));
+  assert.ok(html.includes('id="mapRailBtn"'));
+  assert.ok(html.includes('phoneGps.toggleMap()'));
+  assert.ok(!html.includes('id="tpBtn"'));
+  assert.ok(!html.includes('id="gpsRailBtn"'));
+  assert.ok(!html.includes('id="shopRailBtn"'));
+});
+
+test("map visibility can be toggled without disabling waypoint rendering", async () => {
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(gps.includes("function toggleMap()"));
+  assert.ok(gps.includes("return { update, cycleWaypoint, toggleMap }"));
+});
