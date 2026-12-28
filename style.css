@@ -412,9 +412,16 @@ body.hud-hidden .top-group:first-child > #menuBtn{display:inline-flex!important;
 .setup-row input{width:100%;accent-color:#38bdf8}
 .setup-row small{font-size:9px;color:#94a3b8}
 
-#modal.garage{background:transparent;backdrop-filter:none;justify-content:flex-end;padding:8px}
-#modal.garage .card{width:min(52%,430px);background:rgba(11,16,25,.94)}
-@media (orientation:portrait){#modal.garage{align-items:flex-end;justify-content:center}#modal.garage .card{width:100%;max-height:56dvh}}
+/* Garage is a dedicated full-screen workspace, separate from ride HUD and utility pages. */
+#modal.garage{background:rgba(3,7,14,.97);backdrop-filter:blur(14px);justify-content:center;align-items:stretch;padding:12px}
+#modal.garage .card{width:min(100%,1040px);max-width:1040px;height:100%;max-height:none;background:linear-gradient(145deg,#101b2b,#080e18);border:1px solid rgba(96,165,250,.35);border-radius:16px;padding:clamp(12px,2vw,22px);gap:14px}
+#modal.garage .card h2{font-size:18px;letter-spacing:1.8px}
+#modal.garage .primary-tabs{display:none}
+#modal.garage .garage-subtabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:8px;border-radius:12px;background:rgba(2,6,14,.55)}
+#modal.garage .garage-subtabs .tab{min-width:0;padding:12px 6px;font-size:10px}
+#modal.garage #tabBody{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:4px}
+@media(max-width:600px){#modal.garage{padding:5px}#modal.garage .card{padding:10px;gap:9px}#modal.garage .garage-subtabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#modal.garage .garage-subtabs .tab{padding:10px 3px;font-size:9px}}
+@media (orientation:portrait){#modal.garage .card{width:100%;max-height:none;height:100%}}
 .garage-subtabs.visible{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dyno-canvas{width:100%;border-radius:9px;background:#05080f;border:1px solid rgba(148,163,184,.2)}
 .dyno-read{font-size:11px;font-weight:900;color:#e2e8f0;font-variant-numeric:tabular-nums}
@@ -444,3 +451,7 @@ body.hud-hidden #menuBtn{opacity:.5}
 #restoreUiBtn:active{transform:scale(.96)}
 #minimap{z-index:11!important;right:12px!important;top:calc(env(safe-area-inset-top,0px) + 54px)!important;width:112px!important;height:112px!important;border-radius:12px!important;border:1px solid rgba(125,211,252,.75)!important;box-shadow:0 5px 18px #0009}
 @media(max-width:520px){#minimap{width:92px!important;height:92px!important;right:8px!important;top:calc(env(safe-area-inset-top,0px) + 48px)!important}}
+
+/* Keep the hide/restore controls above all riding overlays and accept touch input. */
+body.hud-hidden #restoreUiBtn{display:inline-flex!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important}
+#hideUiBtn{touch-action:manipulation;pointer-events:auto}
