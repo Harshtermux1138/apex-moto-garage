@@ -80,6 +80,9 @@ export class MultiplayerClient {
         brake: input?.brake === true,
         boost: input?.boost === true,
         steer: Math.max(-1, Math.min(1, Number(input?.steer) || 0)),
+        gear: Math.max(1, Math.min(6, Math.floor(Number(input?.gear) || 1))),
+        rpmRatio: Math.max(0, Math.min(1, Number(input?.rpmRatio) || 0.14)),
+        brakeLevel: Math.max(1, Math.min(10, Math.floor(Number(input?.brakeLevel) || 1))),
         bike: ["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"].includes(input?.bike) ? input.bike : "race-sport-bike"
       }
     });
