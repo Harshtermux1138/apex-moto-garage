@@ -377,6 +377,7 @@
     headlightLight.position.set(0, 0.82, -0.42);
     headlightLight.target.position.set(0, 0.52, -24);
     headlightLight.castShadow = false;
+    headlightLight.visible = false;
     bikePitchGroup.add(headlightLight, headlightLight.target);
 
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
