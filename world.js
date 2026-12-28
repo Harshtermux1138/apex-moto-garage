@@ -281,11 +281,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations.push({ x, z, label, radius: 19 });
   }
   const cityMaps = {
+    frostbay: { url: "./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb", label: "Frostbay Megalopolis" },
     "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Los Angeles" },
     manhattan: { url: "./glbs/midtown-manhattan.glb", label: "Manhattan" },
     seattle: { url: "./glbs/downtown-seattle.glb", label: "Seattle" }
   };
-  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles";
+  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "frostbay";
   const selectedMap = cityMaps[selectedMapId];
   addFuelStation(40, -80, selectedMap.label + " Fuel");
   // Exactly one authored city is loaded for this session; switching maps reloads
@@ -614,12 +615,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const candidates = [];
     // Search the centre first, then a deterministic grid for a real road hit.
     candidates.push([preferredX, preferredZ]);
-    for (let ring = 1; ring <= 8; ring++) {
+    // Search a wider, finer grid: a harbour or park can occupy the exact map centre.
+    for (let ring = 1; ring <= 16; ring++) {
       for (let ix = -ring; ix <= ring; ix++) for (let iz = -ring; iz <= ring; iz++) {
         if (Math.max(Math.abs(ix), Math.abs(iz)) !== ring) continue;
         candidates.push([
-          preferredX + ix * Math.max(12, (size.x - marginX * 2) / 16),
-          preferredZ + iz * Math.max(12, (size.z - marginZ * 2) / 16)
+          preferredX + ix * Math.max(12, (size.x - marginX * 2) / 28),
+          preferredZ + iz * Math.max(12, (size.z - marginZ * 2) / 28)
         ]);
       }
     }

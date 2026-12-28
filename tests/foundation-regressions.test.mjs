@@ -72,7 +72,9 @@ test("city GLB material preparation helper is defined before use", async () => {
 test("selected city district invokes the map-loaded callback with its map id", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
-  assert.ok(world.includes('const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles"'));
+  assert.ok(world.includes('const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "frostbay"'));
+  assert.ok(world.includes('url: "./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"'));
+  assert.ok(world.includes("ring <= 16"));
 });
 
 test("fuel HUD updates its value without removing the refuel button", async () => {
@@ -255,6 +257,11 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   const html = await read("../index.html");
   const world = await read("../world.js");
   assert.ok(!html.includes("SPAWNS[0]"));
+  assert.ok(html.includes('{ id: "frostbay", name: "Frostbay Megalopolis"'));
+  assert.ok(html.includes('if (!saved.frostbayDefaultApplied) { state.map = "city"; state.cityMap = "frostbay"; state.frostbayDefaultApplied = true; }'));
+  assert.ok(html.includes("bikeRoot.visible = false"));
+  assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
+  assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
   assert.ok(html.includes("world.findGroundPosition(box, c.x, c.z)"));
   assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z)"));
   assert.ok(world.includes("function findGroundPosition(bounds, preferredX = 0, preferredZ = 0)"));

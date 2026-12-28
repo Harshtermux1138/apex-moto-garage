@@ -297,7 +297,7 @@
       masterGain.gain.setTargetAtTime(recorded ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
     }
 
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "city", cityMap: "los-angeles", tyreCompound: "street", fuel: 18, records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "city", cityMap: "frostbay", tyreCompound: "street", fuel: 18, records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     let riderAccount = null, riderAccountError = null, cloudSave = null;
@@ -311,7 +311,10 @@
       console.warn("Rider account unavailable; continuing with local save:", error.message);
     }
     const state = sanitizeSaveData(saved, defState, { bikeCount: BIKES.length, tyreCompounds: Object.keys(TYRE_COMPOUNDS), dnaProfiles: Object.keys(DNA_PROFILES), fuelCapacity: 18 });
-    if (!["los-angeles", "manhattan", "seattle"].includes(state.cityMap)) state.cityMap = "los-angeles";
+    // One-time migration: move existing installs onto the new Frostbay world,
+    // then preserve any map the rider chooses afterwards.
+    if (!saved.frostbayDefaultApplied) { state.map = "city"; state.cityMap = "frostbay"; state.frostbayDefaultApplied = true; }
+    if (!["frostbay", "los-angeles", "manhattan", "seattle"].includes(state.cityMap)) state.cityMap = "frostbay";
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
@@ -342,6 +345,7 @@
     const realismController = createRealismController(renderer);
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
     const CITY_MAPS = [
+      { id: "frostbay", name: "Frostbay Megalopolis", file: "Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb" },
       { id: "los-angeles", name: "Los Angeles", file: "downtown-los-angeles.glb" },
       { id: "manhattan", name: "Manhattan", file: "midtown-manhattan.glb" },
       { id: "seattle", name: "Seattle", file: "downtown-seattle.glb" }
@@ -432,7 +436,9 @@
     flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.65, 1.5);
     bikePitchGroup.add(flame);
     bikeRoot.add(bikePitchGroup); scene.add(bikeRoot);
+    if (state.map === "city") bikeRoot.visible = false;
     let world = null;
+    let mapSpawnBounds = null, mapSpawnRetryAt = 0, mapSpawnReady = state.map !== "city";
     const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", onCondition: (condition) => world?.setWeather(condition) });
 
     world = createApexWorld(scene, dirLight, {
@@ -442,7 +448,7 @@
       theme: state.map,
       cityMap: state.cityMap,
       onDistrictState: (id, status, detail = {}) => {
-        const label = ({ "los-angeles": "LOS ANGELES", manhattan: "MANHATTAN", seattle: "SEATTLE" })[id] || id.toUpperCase();
+        const label = ({ frostbay: "FROSTBAY MEGALOPOLIS", "los-angeles": "LOS ANGELES", manhattan: "MANHATTAN", seattle: "SEATTLE" })[id] || id.toUpperCase();
         if (status === "loading") {
           const pct = Number.isFinite(detail.progress) ? " " + detail.progress + "%" : "";
           mapHud.textContent = "LOADING " + label + " CITY" + pct;
@@ -457,26 +463,26 @@
       onMapLoaded: (_root, box, mapId) => {
         mapHud.style.display = "none";
         if (box && !box.isEmpty()) {
+          mapSpawnBounds = box.clone();
           const c = new THREE.Vector3();
           box.getCenter(c);
-          // Spawn only after finding an actual authored road/ground surface.
+          // Never spawn at the bounding-box top (often a skyscraper roof).
+          // Reveal the rider only after a real surface ray hit.
           const spawn = world.findGroundPosition(box, c.x, c.z);
           if (spawn) {
             bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z);
             groundY = spawn.y;
             previousGroundY = spawn.y;
+            bikeRoot.visible = true;
+            mapSpawnReady = true;
           } else {
-            // Keep the rider above the city bounds and expose a clear diagnostic;
-            // never silently place the bike at world Y=0 under an elevated GLB.
-            groundY = box.max.y + 1.5;
-            previousGroundY = groundY;
-            bikeRoot.position.set(c.x, groundY + 0.08, c.z);
-            mapHud.textContent = "CITY LOADED · SEARCHING FOR ROAD SURFACE";
+            mapSpawnRetryAt = performance.now() + 900;
+            mapHud.textContent = "MAP LOADED · LOCATING A SAFE ROAD SPAWN…";
             mapHud.style.display = "block";
           }
         }
         liftOffset = 0;
-        showToast((mapId || "CITY").toUpperCase() + " MAP LOADED", "#38bdf8");
+        if (mapSpawnReady) showToast((mapId || "CITY").toUpperCase() + " MAP LOADED", "#38bdf8");
       }
     });
     world.setWeather(liveWeather.state);
@@ -795,7 +801,7 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>World Theme</b><small>Switch between city and winter lighting/weather style</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div><div class="garage-section-label">SELECT YOUR CITY · ONE MAP ACTIVE</div><div class="dna-grid city-map-grid">${CITY_MAPS.map((m) => `<button class="dna-card ${state.cityMap === m.id ? "active" : ""}" data-city-map="${m.id}" type="button"><b>${m.name}</b><small>${m.file}<br>${state.cityMap === m.id ? "CURRENT MAP" : "Tap to load this city"}</small></button>`).join("")}</div><p class="online-note">Only the selected city is loaded, reducing memory and GPU load. You can switch cities here at any time; the game will restart at the new city.</p>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>World Theme</b><small>Switch between city and winter lighting/weather style</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div><div class="garage-section-label">SELECT YOUR MAP · ONE MAP ACTIVE</div><div class="dna-grid city-map-grid">${CITY_MAPS.map((m) => `<button class="dna-card ${state.cityMap === m.id ? "active" : ""}" data-city-map="${m.id}" type="button"><b>${m.name}</b><small>${m.file}<br>${state.cityMap === m.id ? "CURRENT MAP" : "Tap to load this city"}</small></button>`).join("")}</div><p class="online-note">Only the selected map is loaded, reducing memory and GPU load. Frostbay is the new large highway-and-harbour world. Switching maps restarts the game.</p>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
         tabBody.querySelectorAll("[data-city-map]").forEach((button) => { button.onclick = () => { const next = button.dataset.cityMap; if (!CITY_MAPS.some((m) => m.id === next) || next === state.cityMap) return; state.cityMap = next; saveLocal(); location.reload(); }; });
@@ -902,6 +908,18 @@
     function tick(now) {
       const frameMs = Math.max(0.1, Math.min(now - last, 250));
       const dt = Math.min(frameMs / 1000, 0.05); last = now;
+      if (state.map === "city" && !mapSpawnReady && mapSpawnBounds && now >= mapSpawnRetryAt) {
+        mapSpawnRetryAt = now + 1200;
+        const spawn = world.findGroundPosition(mapSpawnBounds, 0, 0);
+        if (spawn) {
+          bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z);
+          groundY = previousGroundY = spawn.y;
+          bikeRoot.visible = true;
+          mapSpawnReady = true;
+          mapHud.style.display = "none";
+          showToast("SAFE ROAD SPAWN FOUND", "#38bdf8");
+        }
+      }
       // Feed the real display-frame interval (not the simulation's 50 ms clamp)
       // into adaptive quality so 90/120 Hz devices are measured correctly.
       realismController.sample(frameMs, now, !document.hidden);
