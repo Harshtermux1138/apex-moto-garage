@@ -951,6 +951,7 @@
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean, 1 - Math.exp(-7 * dt));
         glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, braking: input.brake, wheelie: pitch, dt });
+        const previousBikeX = bikeRoot.position.x, previousBikeZ = bikeRoot.position.z;
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
 
@@ -967,6 +968,16 @@
           const yawError = Math.atan2(Math.sin(serverSnapshot.yaw - yaw), Math.cos(serverSnapshot.yaw - yaw));
           yaw += yawError * correction;
           speed = THREE.MathUtils.lerp(speed, Number(serverSnapshot.speed) || 0, correction * 0.55);
+        }
+
+        if (world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
+          const cityHit = world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.92);
+          if (cityHit.collided) {
+            bikeRoot.position.x = cityHit.x;
+            bikeRoot.position.z = cityHit.z;
+            speed *= 0.42;
+            if (hitCD <= 0) { hitCD = 0.7; showToast("BUILDING / WALL", "#f87171"); buzz(55); }
+          }
         }
 
         const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
