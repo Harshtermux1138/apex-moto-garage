@@ -367,8 +367,6 @@
       { id: "northport", name: "Northport Winter Metropolis", file: "glbs/northport-winter-loop.glb" }
     ];
     const selectedCity = CITY_MAPS.find((city) => city.id === state.cityMap) || CITY_MAPS[0];
-    const cityQuickBtn = document.getElementById("cityQuickBtn");
-    cityQuickBtn.textContent = "CITY · " + (selectedCity.id === "northport" ? "NORTHPORT" : "LOS ANGELES");
     const mapHud = (() => {
       const el = document.createElement("div");
       el.id = "apex-map-status";
@@ -779,14 +777,6 @@
       document.getElementById("mapLbl").textContent = visible ? "MAP ON" : "MAP OFF";
       showToast(visible ? "MINIMAP ON" : "MINIMAP OFF", "#38bdf8");
     };
-    cityQuickBtn.onclick = () => {
-      const nextCity = CITY_MAPS.find((city) => city.id !== state.cityMap) || CITY_MAPS[0];
-      state.cityMap = nextCity.id;
-      saveLocal();
-      cityQuickBtn.disabled = true;
-      cityQuickBtn.textContent = "LOADING · " + nextCity.name.toUpperCase();
-      location.reload();
-    };
     const dayKey = (offset = 0) => new Date(Date.now() + offset * 86400000).toDateString();
     document.getElementById("giftBtn").onclick = () => {
       if (state.giftDay === dayKey()) { showToast("COME BACK TOMORROW", "#94a3b8"); return; }
@@ -850,8 +840,15 @@
     function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); renderTab(); }
     const cityQuickBtn = document.getElementById("cityQuickBtn");
     if (cityQuickBtn) {
-      cityQuickBtn.textContent = "CITY · " + selectedCity.name.toUpperCase();
-      cityQuickBtn.addEventListener("click", () => openModal("settings"));
+      cityQuickBtn.textContent = "CITY · " + (selectedCity.id === "northport" ? "NORTHPORT" : "LOS ANGELES");
+      cityQuickBtn.addEventListener("click", () => {
+        const nextCity = CITY_MAPS.find((city) => city.id !== state.cityMap) || CITY_MAPS[0];
+        state.cityMap = nextCity.id;
+        saveLocal();
+        cityQuickBtn.disabled = true;
+        cityQuickBtn.textContent = "LOADING · " + (nextCity.id === "northport" ? "NORTHPORT" : "LOS ANGELES");
+        location.reload();
+      });
     }
     function renderTab() {
       if (activeTab === "dna") {
