@@ -370,3 +370,21 @@ body.hud-hidden .top-group:last-child{display:none!important}
 
 
 body.hud-hidden .top-group:first-child > #menuBtn{display:inline-flex!important;pointer-events:auto!important}
+
+
+/* Mobile HUD collision and steering touch refinements */
+@media(max-width:600px){
+  .arrow-row{gap:8px}
+  .arrow-btn{width:60px;height:64px;min-width:60px;min-height:64px;border-radius:14px}
+  .arrow-btn svg{width:58px;height:58px;stroke-width:2.9}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #liveWeather{top:38px!important;right:6px!important;max-width:170px!important;z-index:14!important}
+  .right-rail{top:72px!important}
+  #minimap{top:112px!important}
+  .steer-stack{left:8px;bottom:42px;gap:2px}
+  .arrow-row{gap:8px}
+  .arrow-btn{width:70px;height:72px;min-width:70px;min-height:72px;border-radius:15px}
+  .arrow-btn svg{width:66px;height:66px;stroke-width:2.9}
+  .wheelie-btn{width:50px;height:42px}
+}
