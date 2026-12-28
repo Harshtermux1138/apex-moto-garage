@@ -1057,7 +1057,7 @@
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const gearCapSpd = manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd;
         const weatherKind = liveWeather.state.kind;
-        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind });
+        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind, precipitation: liveWeather.state.precipitation });
         const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
 
         clutchEngagement = Math.min(1, clutchEngagement + dt * 5.5);
