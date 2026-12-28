@@ -69,6 +69,7 @@ export class MultiplayerClient {
   joinWorld(worldId = "global") { return this.send("join_world", { worldId: String(worldId || "global") }); }
   quickMatch() { return this.send("quick_match"); }
   leaveRoom() { return this.send("leave_room"); }
+  setBike(bike) { return this.send("select_bike", { bike: String(bike || "") }); }
   setSpawn(spawn) {
     return this.send("spawn", { spawn: { x: Number(spawn?.x) || 0, z: Number(spawn?.z) || 0, yaw: Number(spawn?.yaw) || 0 } });
   }
