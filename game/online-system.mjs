@@ -152,7 +152,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     return client;
   }
   async function connect() {
-    const connection = ensureClient();
+    const connection = await ensureClient();
     if (!connection.authenticated) {
       setStatus("Connecting to Render…");
       await connection.connect();
