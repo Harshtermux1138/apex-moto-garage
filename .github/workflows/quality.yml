@@ -26,6 +26,10 @@ jobs:
           node --check server/guest-auth.mjs
           node --check server/index.mjs
           node --input-type=module --check < game/realism.js
+          node --input-type=module --check < game/track-assets.js
+          node --input-type=module --check < game/environment-realism.js
+          node --input-type=module --check < game/surface-materials.js
+          node --input-type=module --check < world.js
       - name: Install multiplayer server dependencies
         run: npm ci --prefix server
       - name: Run deterministic gameplay and multiplayer tests
