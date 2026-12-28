@@ -23,6 +23,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addQuad(x - width / 2, -extent, x + width / 2, extent);
   }
   for (const z of roadLines) {
+    // Replace the centre ground boulevard with the elevated east-west expressway below.
+    if (z === 0) continue;
     const width = Math.abs(z) === 1800 ? 38 : 30;
     addQuad(-extent, z - width / 2, extent, z + width / 2);
   }
@@ -100,6 +102,30 @@ export function buildProceduralCity(THREE, roadMaterial) {
     indices.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
   }
   addQuad(-flyoverWidth / 2, -deckStart, flyoverWidth / 2, deckStart, deckHeight, deckHeight);
+
+  // Second, east-west expressway crosses the north-south deck at a separate
+  // height. Four gradual approaches connect both elevated highways back to
+  // the ground boulevard grid, creating a real two-level interchange.
+  const crossWidth = 38, crossRampStart = 1800, crossDeckStart = 1400, crossDeckHeight = 17;
+  for (let i = 0; i < rampSteps; i++) {
+    const tA = i / rampSteps, tB = (i + 1) / rampSteps;
+    const hA = crossDeckHeight * (tA * tA * (3 - 2 * tA));
+    const hB = crossDeckHeight * (tB * tB * (3 - 2 * tB));
+    const xA = -crossRampStart + (crossRampStart - crossDeckStart) * tA;
+    const xB = -crossRampStart + (crossRampStart - crossDeckStart) * tB;
+    let base = positions.length / 3;
+    positions.push(xA,hA,-crossWidth/2, xA,hA,crossWidth/2, xB,hB,crossWidth/2, xB,hB,-crossWidth/2);
+    uvs.push(0,tA,1,tA,1,tB,0,tB);
+    indices.push(base,base+2,base+1,base,base+3,base+2);
+
+    const xrA = crossRampStart - (crossRampStart - crossDeckStart) * tA;
+    const xrB = crossRampStart - (crossRampStart - crossDeckStart) * tB;
+    base = positions.length / 3;
+    positions.push(xrA,hA,-crossWidth/2, xrA,hA,crossWidth/2, xrB,hB,crossWidth/2, xrB,hB,-crossWidth/2);
+    uvs.push(0,tA,1,tA,1,tB,0,tB);
+    indices.push(base,base+2,base+1,base,base+3,base+2);
+  }
+  addQuad(-crossDeckStart, -crossWidth/2, crossDeckStart, crossWidth/2, crossDeckHeight, crossDeckHeight);
   const roadGeometry = new THREE.BufferGeometry();
   roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
@@ -128,6 +154,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     for (let z = -extent + 24; z < extent; z += 48) addMark(x - 0.16, z, x + 0.16, z + 22);
   }
   for (const z of roadLines) {
+    if (z === 0) continue;
     for (const laneOffset of [-7.5, 7.5]) {
       for (let x = -extent + 28; x < extent; x += 48) addMark(x, z + laneOffset - 0.13, x + 22, z + laneOffset + 0.13);
     }
@@ -137,6 +164,11 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addMark(-0.16, z, 0.16, z + 22, deckHeight + 0.045);
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
     addMark(11.2, z, 11.5, z + 22, deckHeight + 0.045);
+  }
+  for (let x = -crossDeckStart + 35; x < crossDeckStart; x += 48) {
+    addMark(x, -0.16, x + 22, 0.16, crossDeckHeight + 0.045);
+    addMark(x, -11.5, x + 22, -11.2, crossDeckHeight + 0.045);
+    addMark(x, 11.2, x + 22, 11.5, crossDeckHeight + 0.045);
   }
   // Curved circuit markings follow the same sampled path as the road mesh.
   const addPathMark = (a, b, width = 0.32, y = 0.078) => {
@@ -354,6 +386,34 @@ export function buildProceduralCity(THREE, roadMaterial) {
   }
   rails.instanceMatrix.needsUpdate = true;
   root.add(piers, rails);
+
+  // Matching supports and guardrails keep the east-west upper deck visually
+  // grounded and give its elevated edges the same collision treatment.
+  const crossPierCount = 24;
+  const crossPiers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.9 }), crossPierCount * 2);
+  const crossRails = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1.1, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0xd3dbe0, roughness: 0.7, metalness: 0.12 }), 2);
+  for (let i = 0; i < crossPierCount; i++) {
+    const x = -crossDeckStart + 50 + i * ((crossDeckStart * 2 - 100) / (crossPierCount - 1));
+    for (const z of [-19, 19]) {
+      dummy.position.set(x, crossDeckHeight / 2, z);
+      dummy.scale.set(1.4, crossDeckHeight, 1.4);
+      dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+      crossPiers.setMatrixAt(i * 2 + (z > 0 ? 1 : 0), dummy.matrix);
+      addObstacle(x, crossDeckHeight / 2, z, 1.8, crossDeckHeight, 1.8, "cross-flyover-pier");
+    }
+  }
+  crossPiers.instanceMatrix.needsUpdate = true;
+  for (const z of [-18.5, 18.5]) {
+    dummy.position.set(0, crossDeckHeight + 0.55, z);
+    dummy.scale.set(crossDeckStart * 2, 1.1, 0.5);
+    dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    crossRails.setMatrixAt(z > 0 ? 1 : 0, dummy.matrix);
+    addObstacle(0, crossDeckHeight + 0.55, z, crossDeckStart * 2, 1.2, 0.75, "cross-flyover-guardrail");
+  }
+  crossRails.instanceMatrix.needsUpdate = true;
+  root.add(crossPiers, crossRails);
 
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
