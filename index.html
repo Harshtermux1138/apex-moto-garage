@@ -428,7 +428,7 @@
     }
 
     const START_SPAWN = state.map === "city" ? { x: 0, z: 45 } : { x: 6, z: -175 };
-    let yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0;
+    let yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0, fallVelocity = 0;
     const suspensionState = { heave: 0, heaveVelocity: 0, pitch: 0, pitchVelocity: 0 };
     let previousGroundY = 0;
 
@@ -495,7 +495,7 @@
           // so a generic bounds-centre search would spawn under the highway.
           // Exact centroid of a verified triangle in the GLB asphalt index buffer.
           const frostbayGroundY = mapId === "frostbay"
-            ? world.getGroundHeight(3.4624, -94.1754, 12)
+            ? world.getGroundHeight(3.4624, -94.1754, null)
             : null;
           // Do not mark the bike spawned from a guessed deck height. If the
           // asphalt ray misses during initial GLB setup, let the retry loop
@@ -508,6 +508,7 @@
             bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z); online?.resync();
             groundY = spawn.y;
             previousGroundY = spawn.y;
+            rescue.setFallback({ ...spawn, yaw: 0 });
             bikeRoot.visible = true;
             mapSpawnReady = true;
           } else {
@@ -990,24 +991,32 @@
       showToast("CRASH!", "#f87171"); buzz(350);
       engineSound?.play("decel", 0.7, 1);
     }
-    function resetBike() {
-      const spot = rescue.take();
-      if (!spot) return showToast("NO SAFE SPOT YET", "#f87171");
-      bikeRoot.position.set(spot.x, spot.y + 0.08, spot.z);
-      groundY = previousGroundY = spot.y; yaw = spot.yaw; speed = 0; liftOffset = 0;
+    function placeAtSafeSpot(spot, message = "BACK ON THE ROAD") {
+      if (!spot) return false;
+      bikeRoot.position.set(spot.x, spot.y + 0.12, spot.z);
+      groundY = previousGroundY = spot.y;
+      yaw = Number.isFinite(spot.yaw) ? spot.yaw : yaw;
+      speed = 0; pitch = 0; liftOffset = 0; fallVelocity = 0;
+      bikeRoot.rotation.set(0, yaw, 0);
+      bikePitchGroup.rotation.set(0, 0, 0);
+      bikePitchGroup.position.y = 0;
       serverSnapshot = null;
+      safeTime = 2.5;
       online.resync();
-      showToast("BACK ON THE ROAD", "#4ade80");
+      showToast(message, "#4ade80");
+      return true;
+    }
+    function resetBike() {
+      const spot = rescue.take({ x: bikeRoot.position.x, y: bikeRoot.position.y, z: bikeRoot.position.z });
+      if (!placeAtSafeSpot(spot)) showToast("NO SAFE ROAD CHECKPOINT", "#f87171");
     }
     function respawn() {
       crash.end();
       if (hitCar) { hitCar.position.z -= 90; if (hitCar.position.z < -690) hitCar.position.z += 480; hitCar = null; }
-      yaw = bikeRoot.rotation.y; liftOffset = 0;
-      bikeRoot.position.y = groundY + 0.08;
-      online.resync();
+      const spot = rescue.take({ x: bikeRoot.position.x, z: bikeRoot.position.z })
+        || { x: bikeRoot.position.x, y: groundY, z: bikeRoot.position.z, yaw };
+      placeAtSafeSpot(spot, "BACK ON THE BIKE");
       cam.position.set(bikeRoot.position.x + Math.sin(yaw) * 4.2, bikeRoot.position.y + 2.4, bikeRoot.position.z + Math.cos(yaw) * 4.2);
-      safeTime = 2.5;
-      showToast("BACK ON THE BIKE", "#4ade80");
     }
     function stepCrash(dt, now) {
       const done = crash.update(dt);
@@ -1036,6 +1045,7 @@
         if (spawn) {
           bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z); online?.resync();
           groundY = previousGroundY = spawn.y;
+          rescue.setFallback({ ...spawn, yaw: 0 });
           bikeRoot.visible = true;
           mapSpawnReady = true;
           mapHud.style.display = "none";
@@ -1123,22 +1133,31 @@
 
         rescueClock += dt;
         if (riding && state.map === "city" && mapSpawnReady && rescueClock >= 0.25) {
-          const trapped = rescue.update(rescueClock, { x: bikeRoot.position.x, z: bikeRoot.position.z, y: bikeRoot.position.y, yaw, speed, roadY: world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z) });
+          const trapped = rescue.update(rescueClock, { x: bikeRoot.position.x, z: bikeRoot.position.z, y: bikeRoot.position.y, yaw, speed, roadY: world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y) });
           rescueClock = 0;
           if (trapped) resetBike();
         }
         const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
-        if (rayGround !== null) {
+        const groundedOnRoad = rayGround !== null
+          && bikeRoot.position.y >= rayGround - 0.35
+          && bikeRoot.position.y - rayGround <= 0.65;
+        if (groundedOnRoad) {
           groundY = THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));
           liftOffset = Math.max(0, liftOffset - dt * 12);
+          fallVelocity = 0;
+          bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.max(0, pitch) * 0.28;
         } else if (world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
-          // Never levitate the bike when a road sample briefly misses. Hold the last
-          // valid ground height and gently remove suspension lift until the next hit.
-          liftOffset = THREE.MathUtils.lerp(liftOffset, 0, 1 - Math.exp(-8 * dt));
+          // No valid road under the bike: let it fall. Holding the previous ground
+          // height here made the motorcycle hover and drive across empty space.
+          fallVelocity = Math.max(-55, fallVelocity - 26 * dt);
+          bikeRoot.position.y += fallVelocity * dt;
+          liftOffset = 0;
+        } else {
+          fallVelocity = 0;
+          bikeRoot.position.y = groundY + 0.08 + Math.max(0, pitch) * 0.28;
         }
-        bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.max(0, pitch) * 0.28;
-        const groundDelta = rayGround !== null ? rayGround - previousGroundY : 0;
-        if (rayGround !== null) previousGroundY = rayGround;
+        const groundDelta = groundedOnRoad ? rayGround - previousGroundY : 0;
+        if (groundedOnRoad) previousGroundY = rayGround;
         const suspension = stepSuspension(suspensionState, {
           dt, speed, throttle: input.gas || input.nitro, brake: input.brake,
           bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7)

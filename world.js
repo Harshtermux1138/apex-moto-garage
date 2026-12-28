@@ -496,18 +496,23 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.geometry?.computeBoundingBox?.();
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         const materialNames = materials.map((material) => material?.name || "").join(" ");
-        const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
-        // Frostbay is exported as eight large merged scene meshes. Only its
-        // expressway mesh is drivable; the snow blanket is scenery, not a road.
+        const parentNames = [object.parent?.name, object.parent?.parent?.name].filter(Boolean).join(" ");
+        const meshNames = [object.name, object.geometry?.name, parentNames].filter(Boolean).join(" ");
+        // Driving surfaces are deliberately narrower than visual ground:
+        // sidewalks, plazas, lawns, curbs and snow blankets must never support a bike.
         const isFrostbayAsphalt = selectedMapId === "frostbay"
           && materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || ""));
         const isFrostbayTerrain = selectedMapId === "frostbay"
           && materials.some((material) => /FM_Urban_SnowyGround|FM_Plaza_SnowStone/i.test(material?.name || ""));
+        const roadLike = /Road|Street|Highway|Bridge|Asphalt|Carriageway|Expressway|DriveLane/i.test(`${meshNames} ${materialNames}`);
         const isGround = selectedMapId === "frostbay"
           ? isFrostbayAsphalt
-          : (/Ground|Street|Road|Highway|Bridge/i.test(meshNames)
-            || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
-        if (isFrostbayAsphalt) district.drivable.push(object);
+          : (roadLike || /Ground/i.test(meshNames)
+            || /Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
+        if (isFrostbayAsphalt || (selectedMapId !== "frostbay" && roadLike && !isFrostbayTerrain)) {
+          district.drivable.push(object);
+          object.userData.apexDrivable = true;
+        }
         let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
           meshBounds = new THREE.Box3().setFromObject(object);
@@ -675,39 +680,37 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const rayOrigin = new THREE.Vector3();
   let lastGroundSampleAt = 0, lastGroundX = NaN, lastGroundZ = NaN, cachedGroundHeight = null;
 
-  function castGroundAt(x, z, currentY = 0) {
+  function castGroundAt(x, z, currentY = null) {
     const district = districts.find((entry) => entry.state === "loaded" && entry.bounds);
-    const minY = district?.bounds?.min.y ?? -500;
-    const maxY = district?.bounds?.max.y ?? 500;
-    // GLB exports do not all share the same vertical origin. Cast through the
-    // complete authored bounds rather than assuming roads are near world Y=0.
-    const originY = Math.max(currentY + 100, maxY + 50, 180);
+    if (!district || !district.drivable.length) return null;
+    const minY = district.bounds.min.y, maxY = district.bounds.max.y;
+    // Cast against road meshes only. A bridge above the rider must not become
+    // the bike's ground just because its triangles are the first ray hit.
+    const originY = Math.max((Number.isFinite(currentY) ? currentY : maxY) + 100, maxY + 50, 180);
     rayOrigin.set(x, originY, z);
     raycaster.set(rayOrigin, downDir);
+    raycaster.near = 0;
     raycaster.far = Math.max(500, originY - minY + 100);
-
-    // The snow blanket and bridge supports are not driveable surfaces.
-    // Prefer only the real asphalt primitive on Frostbay's elevated expressway.
-    if (district?.id === "frostbay" && district.drivable.length) {
-      const asphaltHits = raycaster.intersectObjects(district.drivable, false);
-      const asphaltHit = asphaltHits.find((hit) => {
-        const mats = Array.isArray(hit.object.material) ? hit.object.material : [hit.object.material];
-        return /FM_Wet_Winter_Asphalt/i.test(mats[hit.face?.materialIndex || 0]?.name || "");
-      });
-      if (asphaltHit && asphaltHit.point.y >= minY - 2 && asphaltHit.point.y <= maxY + 2) return asphaltHit.point.y;
-    }
     const nearbyGrounds = groundCandidates(x, z, "ground");
-    const roadHits = nearbyGrounds.length ? raycaster.intersectObjects(nearbyGrounds, false) : [];
-    const validRoadHits = roadHits.filter((hit) => hit.point.y >= minY - 2 && hit.point.y <= maxY + 2);
-    if (validRoadHits.length) return validRoadHits[0].point.y;
-
-    // Only use preclassified low city surfaces as a fallback. Never return a
-    // stale zero-height sample when the ray misses: that pins the bike below
-    // cities whose GLB vertical origin is not zero.
-    const nearbyFallbacks = groundCandidates(x, z, "fallback");
-    const fallbackHits = nearbyFallbacks.length ? raycaster.intersectObjects(nearbyFallbacks, false) : [];
-    const validFallbackHits = fallbackHits.filter((hit) => hit.point.y >= minY - 2 && hit.point.y <= maxY + 2);
-    return validFallbackHits.length ? validFallbackHits[0].point.y : null;
+    const nearbyRoads = nearbyGrounds.filter((mesh) => mesh.userData?.apexDrivable === true);
+    if (!nearbyRoads.length) return null;
+    const hits = raycaster.intersectObjects(nearbyRoads, false);
+    const valid = hits.filter((hit) => {
+      if (hit.point.y < minY - 2 || hit.point.y > maxY + 2 || !hit.face?.normal) return false;
+      const normalY = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y;
+      if (normalY < 0.55) return false;
+      if (district.id !== "frostbay") return true;
+      const mats = Array.isArray(hit.object.material) ? hit.object.material : [hit.object.material];
+      return /FM_Wet_Winter_Asphalt/i.test(mats[hit.face?.materialIndex || 0]?.name || "");
+    });
+    if (!valid.length) return null;
+    // Spawn search passes null and takes the highest real road. During riding,
+    // bind to the road level nearest the bike's current elevation and refuse
+    // large vertical snaps; overpasses remain independent surfaces.
+    if (!Number.isFinite(currentY)) return valid[0].point.y;
+    const nearest = valid.reduce((best, hit) =>
+      !best || Math.abs(hit.point.y - currentY) < Math.abs(best.point.y - currentY) ? hit : best, null);
+    return Math.abs(nearest.point.y - currentY) <= 3.0 ? nearest.point.y : null;
   }
 
   function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
@@ -749,12 +752,15 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return { x, z, collided: false };
   }
 
-  function getGroundHeight(x, z, currentY = 0) {
-    if (!groundMeshes.length && !fallbackGroundMeshes.length) return null;
+  let lastGroundReferenceY = NaN;
+  function getGroundHeight(x, z, currentY = null) {
     const now = performance.now();
-    if (now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75) return cachedGroundHeight;
+    const sameReference = Number.isFinite(currentY) && Number.isFinite(lastGroundReferenceY)
+      ? Math.abs(currentY - lastGroundReferenceY) < 0.55
+      : currentY === lastGroundReferenceY;
+    if (now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.35 && sameReference) return cachedGroundHeight;
     lastGroundSampleAt = now;
-    lastGroundX = x; lastGroundZ = z;
+    lastGroundX = x; lastGroundZ = z; lastGroundReferenceY = currentY;
     cachedGroundHeight = castGroundAt(x, z, currentY);
     return cachedGroundHeight;
   }
@@ -780,7 +786,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     let best = null;
     for (const [x, z] of candidates) {
       if (x < bounds.min.x + marginX || x > bounds.max.x - marginX || z < bounds.min.z + marginZ || z > bounds.max.z - marginZ) continue;
-      const y = castGroundAt(x, z, bounds.max.y);
+      const y = castGroundAt(x, z, null);
       if (y === null) continue;
       const distance = Math.hypot(x - preferredX, z - preferredZ);
       if (!best || distance < best.distance) best = { x, y, z, distance };
@@ -800,15 +806,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     isCustomMapLoaded,
     getGroundHeight,
     // Height of real road under a point, or null off the road.
-    getRoadHeight(x, z) {
-      const district = districts.find((entry) => entry.state === "loaded");
-      if (!district) return null;
-      const meshes = district.id === "frostbay" ? district.drivable : district.grounds;
-      rayOrigin.set(x, (district.bounds?.max.y ?? 500) + 50, z);
-      raycaster.set(rayOrigin, downDir);
-      raycaster.near = 0; raycaster.far = 2000;
-      const hit = raycaster.intersectObjects(meshes, false).find((h) => district.id !== "frostbay" || /FM_Wet_Winter_Asphalt/i.test([].concat(h.object.material)[h.face?.materialIndex || 0]?.name || ""));
-      return hit ? hit.point.y : null;
+    getRoadHeight(x, z, currentY = null) {
+      return castGroundAt(x, z, currentY);
     },
     resolveCityCollision,
     findGroundPosition,

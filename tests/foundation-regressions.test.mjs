@@ -24,7 +24,8 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
-  assert.ok(world.includes('groundCandidates(x, z, "fallback")'));
+  assert.ok(world.includes('groundCandidates(x, z, "ground")'));
+  assert.ok(world.includes("object.userData.apexDrivable = true"));
 });
 
 test("city fallback ground detection uses relative GLB elevation, not world Y=0", async () => {
@@ -52,7 +53,8 @@ test("mobile renderer starts at medium resolution and disables city shadow maps"
 test("city ground cache never reuses a height across distinct wheel or bike samples", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
-  assert.ok(world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75"));
+  assert.ok(world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.35"));
+  assert.ok(world.includes("Math.abs(currentY - lastGroundReferenceY) < 0.55"));
   assert.ok(!world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 8"));
 });
 
@@ -60,7 +62,7 @@ test("city ground raycasts use a local spatial cell instead of every loaded mesh
   const world = await read("../world.js");
   assert.ok(world.includes("const groundSpatialIndex = new Map()"));
   assert.ok(world.includes('groundCandidates(x, z, "ground")'));
-  assert.ok(world.includes('groundCandidates(x, z, "fallback")'));
+  assert.ok(world.includes("nearbyGrounds.filter((mesh) => mesh.userData?.apexDrivable === true)"));
   assert.ok(world.includes("groundSpatialIndex.clear()"));
 });
 
@@ -266,7 +268,7 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
   assert.ok(html.includes("world.findGroundPosition(box, c.x, c.z)"));
-  assert.ok(html.includes("world.getGroundHeight(3.4624, -94.1754, 12)"));
+  assert.ok(html.includes("world.getGroundHeight(3.4624, -94.1754, null)"));
   assert.ok(html.includes("frostbayGroundY === null ? null : { x: 3.4624, z: -94.1754, y: frostbayGroundY }"));
   assert.ok(!html.includes("world.getGroundHeight(3.4624, -94.1754, 12) ?? 11.4374"));
   assert.ok(html.includes("renderer.toneMappingExposure = isFrostbayWorld ? 0.9 : 1.16"));
@@ -275,14 +277,16 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(world.includes("materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || \"\"))"));
   assert.ok(world.includes("district.drivable.push(object)"));
   assert.ok(world.includes("collisionMeshes: [], fallbackGrounds: [], drivable: []"));
-  assert.ok(world.includes("const asphaltHits = raycaster.intersectObjects(district.drivable, false)"));
+  assert.ok(world.includes("const hits = raycaster.intersectObjects(nearbyRoads, false)"));
+  assert.ok(world.includes("const normalY = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y"));
   assert.ok(world.includes("FM_Wet_Winter_Asphalt: [0x303b47"));
   assert.ok(world.includes("FM_Harbor_Bay_Water: [0x17465c"));
   assert.ok(world.includes("function indexFrostbayCollisionMesh(sourceMesh, district)"));
   assert.ok(world.includes("district.collisionMeshes.push(collider)"));
   assert.ok(world.includes("function findGroundPosition(bounds, preferredX = 0, preferredZ = 0)"));
-  assert.ok(world.includes("const originY = Math.max(currentY + 100, maxY + 50, 180)"));
-  assert.ok(world.includes("return validFallbackHits.length ? validFallbackHits[0].point.y : null"));
+  assert.ok(world.includes("Number.isFinite(currentY) ? currentY : maxY"));
+  assert.ok(world.includes("return Math.abs(nearest.point.y - currentY) <= 3.0 ? nearest.point.y : null"));
+  assert.ok(world.includes("if (!nearbyRoads.length) return null"));
   assert.ok(!world.includes("Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null"));
 });
 
@@ -297,7 +301,7 @@ test("Frostbay avoids merged-mesh collision raycasts and only samples its expres
   assert.ok(world.includes("raycaster.intersectObjects(meshes, false)"));
   assert.ok(world.includes("FM_Urban_SnowyGround: [0x8795a3"));
   assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
-  assert.ok(html.includes('world.getGroundHeight(3.4624, -94.1754, 12)'));
+  assert.ok(html.includes('world.getGroundHeight(3.4624, -94.1754, null)'));
 });
 
 test("custom city maps build spatial building obstacles and resolve swept bike movement", async () => {
