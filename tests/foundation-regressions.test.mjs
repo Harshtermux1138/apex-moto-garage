@@ -757,3 +757,23 @@ test("minimap is circular and can be tapped to expand and shrink", async () => {
   assert.ok(gps.includes('right: "56px"'));
   assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.485'));
 });
+
+test("procedural mega city has detailed grass, layered trees, facade architecture and curved interchange ramps", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("new THREE.CanvasTexture(grassCanvas)"));
+  assert.ok(city.includes("Procedural_Instanced_Grass_Blades"));
+  assert.ok(city.includes("Procedural_Instanced_Architectural_Podiums"));
+  assert.ok(city.includes("Procedural_Instanced_Architectural_Fins"));
+  assert.ok(city.includes("new THREE.SphereGeometry(3.5, 12, 9)"));
+  assert.ok(city.includes("addCurvedRamp([0,-520]"));
+  assert.ok(city.includes("addCurvedRamp([0,520]"));
+  assert.ok(city.includes("crossDeckHeight - deckHeight"));
+});
+
+test("expanded procedural minimap shows the full fixed north-up city and curved ramps", async () => {
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
+  assert.ok(gps.includes("mapExpanded ? [x * scale, z * scale]"));
+  assert.ok(gps.includes("FULL CITY • 2 LEVELS"));
+  assert.ok(gps.includes("rampCurve([0,-520]"));
+});
