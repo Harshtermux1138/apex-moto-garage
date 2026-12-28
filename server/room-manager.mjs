@@ -14,8 +14,8 @@ function cleanName(value) {
 }
 
 export class RoomManager {
-  constructor({ maxPlayers = 8, reconnectGraceMs = 20000, codeFactory = makeCode } = {}) {
-    this.maxPlayers = clamp(maxPlayers, 2, 8);
+  constructor({ maxPlayers = 20, reconnectGraceMs = 20000, codeFactory = makeCode } = {}) {
+    this.maxPlayers = clamp(maxPlayers, 2, 20);
     this.reconnectGraceMs = reconnectGraceMs;
     this.codeFactory = codeFactory;
     this.rooms = new Map();
