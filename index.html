@@ -197,6 +197,7 @@
     import { engineTorqueMultiplier } from "./game/drivetrain.mjs";
     import { getTyreGrip, TYRE_COMPOUNDS } from "./game/tyres.mjs";
     import { sanitizeSaveData } from "./game/save-sanitizer.mjs";
+    import { shouldUseHeadlights } from "./game/day-night.mjs";
     import { stepFuel, litresNeeded } from "./game/fuel-system.mjs";
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
@@ -370,8 +371,13 @@
 
     const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 17, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }));
     beamMesh.rotation.x = Math.PI / 2; beamMesh.position.set(0, 0.82, -9.2);
-    beamMesh.visible = state.map === "city"; // headlight beam only shows at night / in the city
+    beamMesh.visible = false;
     bikePitchGroup.add(beamMesh);
+    const headlightLight = new THREE.SpotLight(0xfff1c2, 72, 62, Math.PI / 6, 0.72, 2);
+    headlightLight.position.set(0, 0.82, -0.42);
+    headlightLight.target.position.set(0, 0.52, -24);
+    headlightLight.castShadow = false;
+    bikePitchGroup.add(headlightLight, headlightLight.target);
 
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.35, 8), flameMat);
@@ -581,7 +587,12 @@
 
     let headlightsOn = true, manualGear = false, gearIdx = 1;
     const lightBtn = document.getElementById("lightBtn");
-    lightBtn.onclick = () => { headlightsOn = !headlightsOn; beamMesh.visible = headlightsOn; lightBtn.classList.toggle("active", headlightsOn); showToast(headlightsOn ? "BEAM ON" : "BEAM OFF", "#fde047"); };
+    function syncHeadlights() {
+      const visible = shouldUseHeadlights({ manual: headlightsOn, map: state.map, isNight: world.isNight(), isRaining: world.isRaining() });
+      beamMesh.visible = visible;
+      headlightLight.visible = visible;
+    }
+    lightBtn.onclick = () => { headlightsOn = !headlightsOn; syncHeadlights(); lightBtn.classList.toggle("active", headlightsOn); showToast(headlightsOn ? "BEAM ON" : "BEAM OFF", "#fde047"); };
     function shiftGear(d) { const next = THREE.MathUtils.clamp(gearIdx + d, 1, 6); if (next !== gearIdx) { gearIdx = next; shiftDipTimer = 0.16; shiftCooldown = 0.35; smoothedRpm = Math.max(0.26, smoothedRpm - 0.32); showToast(`GEAR ${gearIdx}`, "#38bdf8"); } }
     document.getElementById("gearUpBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); shiftGear(1); });
     document.getElementById("gearDownBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); shiftGear(-1); });
@@ -787,7 +798,8 @@
     function stepCrash(dt, now) {
       const done = crash.update(dt);
       const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText;
-      world.update(bikeRoot.position);
+      world.update(bikeRoot.position, dt);
+      syncHeadlights();
       const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
       smoothedRpm = THREE.MathUtils.lerp(smoothedRpm, 0.14, 1 - Math.exp(-8 * dt));
       updateEngineSynth(spec, dna, 0, smoothedRpm, 1, false, false, false, dt);
@@ -900,7 +912,8 @@
         safeTime = Math.max(0, safeTime - dt);
         bikePitchGroup.visible = safeTime <= 0 || Math.floor(safeTime * 8) % 2 === 0;
 
-        world.update(bikeRoot.position);
+        world.update(bikeRoot.position, dt);
+        syncHeadlights();
         const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
         const gpsState = phoneGps.update(bikeRoot.position, yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
