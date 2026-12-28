@@ -402,7 +402,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        else if (object.geometry?.boundingBox && meshSize.y > 2.5 && meshSize.x < 120 && meshSize.z < 120 && meshSize.x * meshSize.z < 10000) {
+        if (object.geometry?.boundingBox && meshSize && meshSize.y > 2.5 && meshSize.x < 120 && meshSize.z < 120 && meshSize.x * meshSize.z < 10000) {
           // Cache compact vertical city meshes as solid obstacles; broad ground/plaza surfaces stay out.
           const obstacleBounds = meshBounds.clone();
           obstacleBounds.min.x -= 0.08; obstacleBounds.max.x += 0.08;
