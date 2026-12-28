@@ -206,13 +206,45 @@ export function buildProceduralCity(THREE, roadMaterial) {
 
   // Continuous grass/terrain is a valid low-speed ride surface across parks,
   // open plots and verges; buildings and trunks remain separate solid obstacles.
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(extent * 1.55, 128),
-    new THREE.MeshStandardMaterial({ color: 0x65796e, roughness: 1, metalness: 0, side: THREE.DoubleSide }));
+  // Procedural high-frequency grass texture: keeps the map self-contained while
+  // replacing the previous flat green disk with visible blades, colour variation,
+  // soil flecks and natural patching. The canvas is generated once per map.
+  const grassCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+  let grassMap = null;
+  if (grassCanvas) {
+    grassCanvas.width = grassCanvas.height = 512;
+    const gctx = grassCanvas.getContext("2d");
+    if (gctx) {
+      gctx.fillStyle = "#66865b"; gctx.fillRect(0, 0, 512, 512);
+      let grassSeed = 0x2f6e2b;
+      const grassRandom = () => { grassSeed = (grassSeed * 1664525 + 1013904223) >>> 0; return grassSeed / 4294967296; };
+      for (let i = 0; i < 15500; i++) {
+        const x = grassRandom() * 512, y = grassRandom() * 512;
+        const light = grassRandom();
+        gctx.strokeStyle = light > 0.52 ? "rgba(174,190,111,.34)" : "rgba(30,72,42,.28)";
+        gctx.lineWidth = 0.6 + grassRandom() * 1.2;
+        gctx.beginPath(); gctx.moveTo(x, y); gctx.lineTo(x + (grassRandom() - 0.5) * 4, y - 2 - grassRandom() * 8); gctx.stroke();
+      }
+      for (let i = 0; i < 1100; i++) {
+        gctx.fillStyle = grassRandom() > 0.5 ? "rgba(194,177,121,.10)" : "rgba(23,57,37,.12)";
+        gctx.beginPath(); gctx.arc(grassRandom() * 512, grassRandom() * 512, 1 + grassRandom() * 3, 0, Math.PI * 2); gctx.fill();
+      }
+      grassMap = new THREE.CanvasTexture(grassCanvas);
+      grassMap.wrapS = grassMap.wrapT = THREE.RepeatWrapping;
+      grassMap.repeat.set(42, 42);
+      grassMap.anisotropy = 4;
+      if (THREE.SRGBColorSpace) grassMap.colorSpace = THREE.SRGBColorSpace;
+    }
+  }
+  const groundMaterial = new THREE.MeshStandardMaterial({
+    color: grassMap ? 0xffffff : 0x65796e, map: grassMap, roughness: 1, metalness: 0, side: THREE.DoubleSide
+  });
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(extent * 1.55, 128), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.42;
   ground.name = "Procedural_City_Ground_Drivable";
   ground.userData.apexDrivable = true;
-  ground.receiveShadow = false;
+  ground.receiveShadow = true;
   root.add(ground);
 
   const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -351,20 +383,63 @@ export function buildProceduralCity(THREE, roadMaterial) {
       treeSites.push([x, z + (z > 0 ? -25 : 25)]);
     }
   }
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.55, 4.5, 6),
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.62, 4.8, 8),
     new THREE.MeshStandardMaterial({ color: 0x80624b, roughness: 1 }), treeSites.length);
-  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x4d8064, roughness: 1, flatShading: true }), treeSites.length);
+  const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x4f8757, roughness: 1 });
+  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(3.5, 12, 9), crownMaterial, treeSites.length);
+  const crownClusters = new THREE.InstancedMesh(new THREE.SphereGeometry(2.15, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0x659b5e, roughness: 1 }), treeSites.length * 2);
+  const branchGeometry = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5);
+  const branches = new THREE.InstancedMesh(branchGeometry,
+    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 2);
   for (let i = 0; i < treeSites.length; i++) {
     const [x, z] = treeSites[i], scale = 0.8 + random() * 0.7;
-    dummy.position.set(x, 2.25, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 6.0 * scale, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 2.4, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 6.1 * scale, z); dummy.scale.set(1.12 * scale, 1.2 * scale, 1.08 * scale); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
+    for (let side = 0; side < 2; side++) {
+      const angle = side * Math.PI + 0.45;
+      dummy.position.set(x + Math.cos(angle) * 1.65 * scale, 6.2 * scale, z + Math.sin(angle) * 1.65 * scale);
+      dummy.scale.set(1.0 * scale, 0.88 * scale, 1.0 * scale); dummy.updateMatrix();
+      crownClusters.setMatrixAt(i * 2 + side, dummy.matrix);
+      dummy.position.set(x + Math.cos(angle) * 0.72 * scale, 4.2 * scale, z + Math.sin(angle) * 0.72 * scale);
+      dummy.scale.set(0.8 * scale, 1.35 * scale, 0.8 * scale); dummy.rotation.set(0, 0, Math.PI / 4);
+      dummy.updateMatrix(); branches.setMatrixAt(i * 2 + side, dummy.matrix);
+    }
   }
   trunks.instanceMatrix.needsUpdate = true;
   crowns.instanceMatrix.needsUpdate = true;
-  root.add(trunks, crowns);
+  crownClusters.instanceMatrix.needsUpdate = true;
+  branches.instanceMatrix.needsUpdate = true;
+  root.add(trunks, branches, crowns, crownClusters);
   // Tree trunks are solid at riding height; keep foliage non-blocking.
-  for (const [x, z] of treeSites) addObstacle(x, 2.25, z, 1.25, 4.5, 1.25, "tree-trunk");
+  for (const [x, z] of treeSites) addObstacle(x, 2.4, z, 1.3, 4.8, 1.3, "tree-trunk");
+
+  // One instanced grass-blade batch adds actual 3D tufts to verges and park
+  // parcels. Road corridors and the outer circuit stay clear for riding.
+  const grassBladeCount = 5200;
+  const grassBlades = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.11, 0.72, 0.11),
+    new THREE.MeshStandardMaterial({ color: 0x8bad61, roughness: 1 }), grassBladeCount
+  );
+  grassBlades.name = "Procedural_Instanced_Grass_Blades";
+  let placedGrass = 0, attempts = 0;
+  while (placedGrass < grassBladeCount && attempts < grassBladeCount * 5) {
+    attempts++;
+    const x = (random() - 0.5) * extent * 2.7, z = (random() - 0.5) * extent * 2.7;
+    if (Math.abs(x) > extent * 1.35 || Math.abs(z) > extent * 1.35) continue;
+    if (roadLines.some((line) => Math.abs(x - line) < 27 || Math.abs(z - line) < 27)) continue;
+    if (Math.abs(Math.hypot(x, z) - loopEdge) < loopWidth + 18) continue;
+    if (Math.abs(x) < 30 || Math.abs(z) < 30) continue;
+    dummy.position.set(x, -0.05, z);
+    const height = 0.35 + random() * 0.65;
+    dummy.scale.set(0.7 + random() * 0.8, height, 0.7 + random() * 0.8);
+    dummy.rotation.set((random() - 0.5) * 0.2, random() * Math.PI, (random() - 0.5) * 0.2);
+    dummy.updateMatrix(); grassBlades.setMatrixAt(placedGrass++, dummy.matrix);
+  }
+  grassBlades.count = placedGrass;
+  grassBlades.instanceMatrix.needsUpdate = true;
+  grassBlades.frustumCulled = true;
+  root.add(grassBlades);
 
   // Flyover piers and restrained side rails add readable depth without shadows.
   const pierCount = 32;
