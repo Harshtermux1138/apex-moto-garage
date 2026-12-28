@@ -7,7 +7,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean));
 const MAX_PAYLOAD = 16 * 1024;
-const AUTH_TIMEOUT_MS = 7000;
+const AUTH_TIMEOUT_MS = 15000;
 const MAX_MESSAGES_PER_SECOND = 35;
 
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
