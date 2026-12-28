@@ -125,6 +125,55 @@ function addScenery(group) {
   }
 }
 
+// Uploaded models. The box rails stay if a file fails to load.
+function loadProps(group, rails, winter) {
+  const loader = new GLTFLoader();
+  loader.load("./glbs/w-beam-guardrail.glb", (gltf) => {
+    gltf.scene.updateMatrixWorld(true);
+    const parts = [], box = new THREE.Box3();
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh || !/^Galv/.test(o.material.name)) return;
+      const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      geo.computeBoundingBox();
+      box.union(geo.boundingBox);
+      parts.push({ geo, mat: o.material });
+    });
+    if (!parts.length) return;
+    const length = box.max.x - box.min.x, mid = box.getCenter(new THREE.Vector3());
+    const spots = [];
+    for (const x of [-14.8, 14.8]) {
+      for (let z = -204; z - length >= -708; z -= length) {
+        const c = z - length / 2;
+        if (x > 0 && c - length / 2 < -311 && c + length / 2 > -381) continue; // circuit exit
+        spots.push([x, c]);
+      }
+    }
+    const dummy = new THREE.Object3D();
+    for (const { geo, mat } of parts) {
+      geo.translate(-mid.x, -box.min.y, -mid.z);
+      const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+      spots.forEach(([x, z], i) => {
+        dummy.position.set(x, 0, z);
+        dummy.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      });
+      mesh.castShadow = true;
+      group.add(mesh);
+    }
+    rails.forEach((r) => r.removeFromParent());
+  });
+  if (!winter) return;
+  loader.load("./glbs/classic-snowman.glb", (gltf) => {
+    for (const [x, z] of [[-20.5, -238], [20.5, -262], [-20.5, -430], [20.5, -540]]) {
+      const snowman = gltf.scene.clone(true);
+      snowman.position.set(x, 0.93, z);
+      snowman.rotation.y = x < 0 ? Math.PI / 4 : -Math.PI / 4;
+      group.add(snowman);
+    }
+  });
+}
+
 function getSkyPaletteByHour(hour) {
   if (hour >= 6 && hour < 8.5) {
     return { sky: 0xf59e0b, fog: 0xd97706, sun: 0xffe4b5, sunInt: 1.5, isNight: false };
@@ -206,12 +255,14 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.4 });
   const railGeo = new THREE.BoxGeometry(0.5, 0.7, 33);
+  const rails = [];
   for (let z = -220; z >= -690; z -= 36) {
     for (const x of [-14.8, 14.8]) {
       if (x > 0 && (z === -328 || z === -364)) continue; // exit to the circuit
       const rail = new THREE.Mesh(railGeo, railMat);
       rail.position.set(x, 0.55, z);
       fallbackGroup.add(rail);
+      rails.push(rail);
     }
   }
 
@@ -261,6 +312,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   }
   if (winter) addWinterScenery(fallbackGroup);
   else addScenery(fallbackGroup);
+  loadProps(fallbackGroup, rails, winter);
 
   const customMapGroup = new THREE.Group();
   scene.add(customMapGroup);

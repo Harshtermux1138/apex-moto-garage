@@ -182,13 +182,16 @@
     import { createPhoneGps } from "./game/phone-gps.js";
     import { createQuestSystem } from "./game/quests.js";
     import { buildBike, buildRider } from "./game/models.js";
+    import { createGlbRider, POSES } from "./game/rider-glb.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
     const BIKES = [
-      { id: 0, name: "Apex 400R", file: "bike-1.glb", baseHz: 36, price: 0, maxSpd: 36, accel: 17, yawFix: 0, wheelDir: -1 },
-      { id: 1, name: "Vortex 600RR", file: "bike-2.glb", baseHz: 44, price: 4500, maxSpd: 44, accel: 21, yawFix: Math.PI, wheelDir: 1 },
-      { id: 2, name: "Phantom 1000X", file: "bike-3.glb", baseHz: 52, price: 14000, maxSpd: 52, accel: 25, yawFix: Math.PI, wheelDir: 1 }
+      { id: 0, name: "Apex 400R", model: "race-sport-bike", baseHz: 36, price: 0, maxSpd: 36, accel: 17 },
+      { id: 1, name: "Vortex Street", model: "street-motorcycle", baseHz: 44, price: 4500, maxSpd: 44, accel: 21 },
+      { id: 2, name: "Phantom Tourer", model: "grand-touring-bike", baseHz: 52, price: 14000, maxSpd: 52, accel: 25 },
+      { id: 3, name: "Retro Cafe", model: "cafe-racer", baseHz: 40, price: 8000, maxSpd: 40, accel: 20 },
+      { id: 4, name: "Classic Cafe", model: "classic-cafe-racer", baseHz: 42, price: 11000, maxSpd: 42, accel: 22 }
     ];
     const DNA_PROFILES = {
       apex: { name: "Track Apex", desc: "+Top Speed · Crisp Lean", spdMult: 1.09, accMult: 0.98, turnMult: 1.12, hzOffset: 5 },
@@ -236,7 +239,7 @@
       if (sampleBike === id) return;
       sampleBike = id;
       try {
-        if (!sampleCache.has(id)) sampleCache.set(id, await audioCtx.decodeAudioData(await (await fetch(`./sounds/bikeS-${id + 1}.wav`)).arrayBuffer()));
+        if (!sampleCache.has(id)) sampleCache.set(id, await audioCtx.decodeAudioData(await (await fetch(`./sounds/bikeS-${(id % 3) + 1}.wav`)).arrayBuffer()));
         if (sampleBike !== id) return;
         sample?.stop();
         sample = audioCtx.createBufferSource(); sample.buffer = sampleCache.get(id); sample.loop = true;
@@ -275,7 +278,7 @@
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
     localStorage.setItem("apex_pid", playerId);
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, dna: "apex", steerMode: "buttons", muted: false, sound: "synth", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, sound: "synth", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     const state = { ...defState, ...saved };
@@ -340,11 +343,14 @@
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
-    const { rider: riderGroup, head: headPivot } = buildRider();
+    const riderGroup = new THREE.Group(), simpleRider = buildRider();
+    riderGroup.add(simpleRider.rider);
     bikePitchGroup.add(riderGroup);
+    let headPivot = simpleRider.head, glbRider = null;
 
     const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 17, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }));
     beamMesh.rotation.x = Math.PI / 2; beamMesh.position.set(0, 0.82, -9.2);
+    beamMesh.visible = state.map === "city"; // headlight beam only shows at night / in the city
     bikePitchGroup.add(beamMesh);
 
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
@@ -391,27 +397,47 @@
 
     let wheelParts = [];
     const loader = new GLTFLoader(), bikeCache = new Map();
+    const BIKE_SCALE = 1.1;
+    function seatRider(model) {
+      if (!glbRider) return;
+      glbRider.setPose(POSES[model]);
+      glbRider.group.rotation.y = Math.PI;
+      glbRider.group.scale.setScalar(BIKE_SCALE);
+    }
     function equipBike(id) {
       const spec = BIKES[id] || BIKES[0];
       const mount = (tpl, isGlb) => {
-        bikeHolder.clear(); const c = tpl.clone(true); c.rotation.y = isGlb ? spec.yawFix || 0 : 0;
-        c.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; if (ch.material?.color && (isGlb ? ch.material.metalness > 0.45 : ch.userData.paint)) { ch.material = ch.material.clone(); ch.material.color.setHex(state.color); } } });
-        bikeHolder.add(c);
+        bikeHolder.clear(); const c = tpl.clone(true);
         wheelParts = [];
         c.traverse((ch) => {
-          if (isGlb ? ch.isMesh && /wheel|tire|tyre|rim/i.test(ch.name || "") : ch.userData.spin) wheelParts.push({ obj: ch, dir: isGlb ? spec.wheelDir || -1 : -1 });
+          if (ch.isMesh) {
+            ch.castShadow = true;
+            const paintable = isGlb ? /^Paint_(?!Graphite|Gold|Cream|Black|White)/.test(ch.material.name) : ch.userData.paint;
+            if (paintable && (!isGlb || state.paint !== null)) { ch.material = ch.material.clone(); ch.material.color.setHex(state.paint ?? state.color); }
+          }
+          if (isGlb ? /^Wheel_(Front|Rear)$/.test(ch.name) : ch.userData.spin) wheelParts.push({ obj: ch, dir: isGlb ? 1 : -1 });
         });
+        bikeHolder.add(c);
+        if (isGlb) seatRider(spec.model);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
-      mount(buildBike(state.color), false);
-      if (!BUCKET_BASE) return;
-      loader.load(`${BUCKET_BASE}/${spec.file}`, (gltf) => {
-        const box = new THREE.Box3().setFromObject(gltf.scene), sz = new THREE.Vector3(); box.getSize(sz);
-        gltf.scene.scale.multiplyScalar(2.3 / (Math.max(sz.x, sz.y, sz.z) || 1));
-        box.setFromObject(gltf.scene); gltf.scene.position.y -= box.min.y;
+      mount(buildBike(state.paint ?? state.color), false);
+      loader.load(`./glbs/${spec.model}.glb`, (gltf) => {
+        const drop = [];
+        gltf.scene.traverse((ch) => { if (/_LOD[1-9]|^Puff|^Side_Stand/.test(ch.name)) drop.push(ch); });
+        drop.forEach((ch) => ch.removeFromParent());
+        gltf.scene.scale.setScalar(BIKE_SCALE);
+        gltf.scene.rotation.y = Math.PI;
         bikeCache.set(id, gltf.scene); if (state.bike === id) mount(gltf.scene, true);
-      });
+      }, undefined, () => showToast("BIKE MODEL FAILED TO LOAD", "#f87171"));
     }
+    loader.load("./glbs/mint-animated-realistic-human.glb", (gltf) => {
+      glbRider = createGlbRider(gltf.scene);
+      if (!glbRider) return;
+      riderGroup.clear(); riderGroup.add(glbRider.group);
+      headPivot = glbRider.head;
+      seatRider((BIKES[state.bike] || BIKES[0]).model);
+    });
     equipBike(state.bike);
 
     const lobby = document.getElementById("lobby");
@@ -550,14 +576,16 @@
         tabBody.innerHTML = BIKES.map((b) => `<div class="item"><div><b>${b.name}</b><small>${(b.maxSpd * 3.6) | 0} km/h</small></div><button class="pill-btn" data-bike="${b.id}">${state.bike === b.id ? "RIDING" : state.owned.includes(b.id) ? "SELECT" : "$" + b.price.toLocaleString()}</button></div>`).join("");
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
       } else if (activeTab === "paint") {
-        tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div>`;
-        tabBody.querySelectorAll(".sw").forEach((sw) => { sw.onclick = () => { state.color = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); }; });
+        tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div><button class="pill-btn" id="factoryPaint">FACTORY PAINT</button>`;
+        document.getElementById("factoryPaint").onclick = () => { state.paint = null; equipBike(state.bike); saveLocal(); };
+        tabBody.querySelectorAll(".sw").forEach((sw) => { sw.onclick = () => { state.color = state.paint = Number(sw.dataset.col); equipBike(state.bike); saveLocal(); }; });
       } else if (activeTab === "quests") {
         tabBody.innerHTML = quests.list().map((q) => `<div class="item"><div><b>${q.name} · Lv.${q.tier}</b><small>${q.progress} / ${q.target} ${q.unit}</small></div><span class="reward">$${q.cash.toLocaleString()}</span></div>`).join("");
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
         tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded downloads a few MB per bike</small></div><button class="pill-btn" id="bSound">${state.sound === "recorded" ? "Recorded" : "Synth"}</button></div><div class="item"><div><b>Map</b><small>Restarts the game</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div>`;
+        tabBody.insertAdjacentHTML("beforeend", `<div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
         document.getElementById("bSound").onclick = () => { state.sound = state.sound === "recorded" ? "synth" : "recorded"; saveLocal(); renderTab(); };
       } else {
@@ -649,7 +677,7 @@
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
-        for (const wp of wheelParts) wp.obj.rotation.x += ((speed * dt) / 0.36) * wp.dir;
+        for (const wp of wheelParts) wp.obj.rotateX(((speed * dt) / 0.35) * wp.dir);
 
         bikeRoot.rotation.y = yaw;
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
@@ -709,7 +737,7 @@
         } else {
           riderGroup.visible = true;
           cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * 4.35 * Math.cos(lookPitch), bikeRoot.position.y + 1.38 + Math.sin(lookPitch) * 4.35, bikeRoot.position.z + Math.cos(totalYaw) * 4.35 * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
-          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.05, bikeRoot.position.z);
+          cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.72, bikeRoot.position.z);
         }
 
         if (speed > 1 && lobby.classList.contains("hidden")) { state.cash += speed * dt * 2 * stuntSystem.getBoostMultiplier(); state.xp += speed * dt * 0.4; quests.add("distance", speed * dt); }

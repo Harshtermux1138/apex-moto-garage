@@ -1,0 +1,113 @@
+// Seats a skinned human (facing +Z, metres) on a bike with two-bone IK.
+import * as THREE from "three";
+
+// Per bike, in the bike model's own space: hips, right-side grip and foot peg as [y, z] (x is fixed)
+export const POSES = {
+  "race-sport-bike": { hips: [0.97, -0.33], grip: [0.98, 0.38], peg: [0.42, -0.12] },
+  "street-motorcycle": { hips: [0.93, -0.28], grip: [1.02, 0.36], peg: [0.42, -0.08] },
+  "grand-touring-bike": { hips: [0.84, -0.24], grip: [0.98, 0.34], peg: [0.36, 0.06] },
+  "cafe-racer": { hips: [0.92, -0.3], grip: [0.95, 0.42], peg: [0.4, -0.08] },
+  "classic-cafe-racer": { hips: [0.9, -0.34], grip: [0.9, 0.3], peg: [0.38, -0.12] }
+};
+
+// Tint the top (torso and arms, not hands or head) so it reads as a riding jacket
+function paintJacket(mesh) {
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  if (!mesh.isSkinnedMesh || !skinIndex) return;
+  const jacket = new THREE.Color(0xd0141f), plain = new THREE.Color(0xffffff);
+  const colors = new Float32Array(skinIndex.count * 3);
+  for (let i = 0; i < skinIndex.count; i++) {
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
+    const name = mesh.skeleton.bones[skinIndex.getComponent(i, best)].name;
+    (/Spine|Chest|UpperArm|LowerArm/.test(name) ? jacket : plain).toArray(colors, i * 3);
+  }
+  mesh.geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  mesh.material.vertexColors = true;
+  mesh.material.needsUpdate = true;
+}
+
+const pos = (o) => o.getWorldPosition(new THREE.Vector3());
+
+function aim(bone, child, target) {
+  const from = pos(child).sub(pos(bone)).normalize();
+  const to = target.clone().sub(pos(bone)).normalize();
+  const world = new THREE.Quaternion().setFromUnitVectors(from, to).multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+  bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+  bone.updateWorldMatrix(false, true);
+}
+
+function reach(upper, lower, end, target, pole) {
+  const a = pos(upper);
+  const l1 = a.distanceTo(pos(lower)), l2 = pos(lower).distanceTo(pos(end));
+  const dir = target.clone().sub(a);
+  const d = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.005);
+  dir.normalize();
+  const cos = THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+  const side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
+  const joint = a.clone().addScaledVector(dir, l1 * cos).addScaledVector(side, l1 * Math.sqrt(1 - cos * cos));
+  aim(upper, lower, joint);
+  aim(lower, end, target);
+}
+
+export function createGlbRider(model) {
+  const bone = (n) => model.getObjectByName(n);
+  const bones = ["Hips", "Spine", "Chest", "Neck", "Head", ...["Left", "Right"].flatMap((s) => ["UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"].map((p) => s + p))].map(bone);
+  if (bones.some((b) => !b)) return null;
+  const rest = bones.map((b) => b.quaternion.clone());
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; paintJacket(o); } });
+
+  const helmet = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.15, 28, 20), new THREE.MeshStandardMaterial({ color: 0xc1121f, roughness: 0.18, metalness: 0.4 }));
+  shell.scale.set(1, 1, 1.12);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.154, 28, 12, Math.PI * 0.17, Math.PI * 0.66, Math.PI * 0.34, Math.PI * 0.27), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.05, metalness: 0.9 }));
+  visor.scale.copy(shell.scale);
+  helmet.add(shell, visor);
+
+  const group = new THREE.Group();
+  group.add(model);
+
+  function setPose(p) {
+    // pose in model space, then let the caller's transform apply
+    const parent = group.parent;
+    group.removeFromParent();
+    group.position.set(0, 0, 0);
+    group.quaternion.identity();
+    group.scale.setScalar(1);
+    helmet.removeFromParent();
+    bones.forEach((b, i) => b.quaternion.copy(rest[i]));
+    model.position.set(0, 0, 0);
+    group.updateMatrixWorld(true);
+
+    const [hips, spine, chest, neck, head] = bones;
+    model.position.copy(new THREE.Vector3(0, p.hips[0], p.hips[1]).sub(pos(hips)));
+    group.updateMatrixWorld(true);
+
+    const grip = (s) => new THREE.Vector3(0.29 * s, p.grip[0], p.grip[1]);
+    const armLen = pos(bone("LeftUpperArm")).distanceTo(pos(bone("LeftLowerArm"))) + pos(bone("LeftLowerArm")).distanceTo(pos(bone("LeftHand")));
+    let lean = 0.3;
+    for (; lean < 1.1; lean += 0.04) {
+      spine.rotation.x = lean * 0.75;
+      chest.rotation.x = lean * 0.25;
+      group.updateMatrixWorld(true);
+      if (pos(bone("LeftUpperArm")).distanceTo(grip(1)) <= armLen * 0.96) break;
+    }
+    neck.rotation.x = -lean * 0.45;
+    head.rotation.x = -lean * 0.4;
+    group.updateMatrixWorld(true);
+
+    for (const [name, s] of [["Left", 1], ["Right", -1]]) {
+      reach(bone(`${name}UpperArm`), bone(`${name}LowerArm`), bone(`${name}Hand`), grip(s), new THREE.Vector3(s * 0.6, -1, -0.3));
+      reach(bone(`${name}UpperLeg`), bone(`${name}LowerLeg`), bone(`${name}Foot`), new THREE.Vector3(0.23 * s, p.peg[0], p.peg[1]), new THREE.Vector3(s * 0.25, 0.3, 1));
+    }
+
+    helmet.position.copy(pos(head)).add(new THREE.Vector3(0, 0.1, 0.03));
+    helmet.quaternion.identity();
+    group.add(helmet);
+    group.updateMatrixWorld(true);
+    head.attach(helmet);
+    parent?.add(group);
+  }
+
+  return { group, head: bones[4], setPose };
+}

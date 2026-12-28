@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v12";
+const CACHE = "apex-moto-v13";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,7 +11,8 @@ const ASSETS = [
   "./game/phone-gps.js",
   "./game/quests.js",
   "./game/models.js",
-  "./game/winter.js"
+  "./game/winter.js",
+  "./game/rider-glb.js"
 ];
 
 self.addEventListener("install", (e) => {
@@ -41,7 +42,10 @@ function save(req, res) {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
-  if (url.origin === self.location.origin) {
+  if (url.origin === self.location.origin && url.pathname.endsWith(".glb")) {
+    // Big model files: serve the saved copy (bump CACHE to replace one)
+    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => save(e.request, res))));
+  } else if (url.origin === self.location.origin) {
     // Network first so new deploys show up; cache is the offline fallback
     e.respondWith(
       fetch(e.request).then((res) => save(e.request, res)).catch(() => caches.match(e.request))
