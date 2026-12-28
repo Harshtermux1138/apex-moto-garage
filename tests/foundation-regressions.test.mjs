@@ -49,6 +49,12 @@ test("mobile renderer starts at low resolution and disables city shadow maps", a
   assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
 });
 
+test("city ground cache never reuses a height across distinct wheel or bike samples", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75"));
+  assert.ok(!world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 8"));
+});
+
 test("city ground raycasts use a local spatial cell instead of every loaded mesh", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("const groundSpatialIndex = new Map()"));

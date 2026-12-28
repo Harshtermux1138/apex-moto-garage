@@ -534,7 +534,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   function getGroundHeight(x, z, currentY = 0) {
     if (!groundMeshes.length && !fallbackGroundMeshes.length) return null;
     const now = performance.now();
-    if (now - lastGroundSampleAt < 90 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 8) return cachedGroundHeight;
+    if (now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75) return cachedGroundHeight;
     lastGroundSampleAt = now;
     lastGroundX = x; lastGroundZ = z;
     cachedGroundHeight = castGroundAt(x, z, currentY);
