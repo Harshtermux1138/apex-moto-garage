@@ -174,9 +174,27 @@ function loadProps(group, rails, winter) {
   });
 }
 
-// Prepare authored city GLB materials after loading. Keep this pass conservative:
- // preserve the source PBR values while ensuring texture color spaces and mobile-safe filtering.
-function prepareCityMaterials(root) {
+// Frostbay ships without image textures or UVs, so its default snow/concrete/asphalt
+// factors read as stark white/near-black. Apply a calibrated cold-city PBR palette.
+function prepareCityMaterials(root, mapId) {
+  const palette = {
+    FM_Fresh_WinterSnow: [0xb8c5d1, 0.9, 0.0],
+    FM_Urban_SnowyGround: [0x8795a3, 0.92, 0.0],
+    FM_Seawall_Concrete: [0x667582, 0.88, 0.0],
+    FM_Viaduct_Concrete: [0x5e6c7a, 0.86, 0.0],
+    FM_Plaza_SnowStone: [0x9ba8b4, 0.82, 0.0],
+    FM_Harbor_Bay_Water: [0x17465c, 0.28, 0.12],
+    FM_Wet_Winter_Asphalt: [0x303b47, 0.84, 0.03],
+    FM_Struct_DarkSteel: [0x344454, 0.48, 0.72],
+    FM_Tower_GraniteStone: [0x788491, 0.72, 0.12],
+    FM_Tower_ObsidianGlass: [0x1b3044, 0.2, 0.34],
+    FM_Tower_SteelBlueGlass: [0x294760, 0.24, 0.3],
+    FM_Facade_MullionMetal: [0x425465, 0.42, 0.72],
+    FM_Midrise_WarmStone: [0x9a8977, 0.78, 0.04],
+    FM_Midrise_SlateBrick: [0x65717e, 0.84, 0.05],
+    FM_Nordic_PineGreen: [0x315b49, 0.9, 0.0],
+    FM_Tree_Bark: [0x554238, 0.9, 0.0]
+  };
   root.traverse((object) => {
     if (!object.isMesh) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -188,14 +206,18 @@ function prepareCityMaterials(root) {
         texture.anisotropy = Math.min(4, texture.anisotropy || 1);
         texture.needsUpdate = true;
       }
-      if ("envMapIntensity" in material && !Number.isFinite(material.envMapIntensity)) {
-        material.envMapIntensity = 1;
+      if (mapId === "frostbay" && palette[material.name]) {
+        const [color, roughness, metalness] = palette[material.name];
+        material.color?.setHex(color);
+        material.roughness = roughness;
+        material.metalness = metalness;
+        if (material.name === "FM_Harbor_Bay_Water") material.envMapIntensity = 0.65;
       }
+      if ("envMapIntensity" in material && !Number.isFinite(material.envMapIntensity)) material.envMapIntensity = 1;
       material.needsUpdate = true;
     }
   });
 }
-
 export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme === "winter";
   const track = { cx: 185, cz: -340, r: 95 };
@@ -292,7 +314,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   // Exactly one authored city is loaded for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
-    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], fallbackGrounds: [], failures: 0, retryAt: 0 }
+    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], fallbackGrounds: [], drivable: [], failures: 0, retryAt: 0 }
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
@@ -337,6 +359,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.grounds = [];
     district.meshes = [];
     district.fallbackGrounds = [];
+    district.drivable = [];
     loadedDistrictBounds.delete(district.id);
     groundSpatialIndex.clear();
     cityObstacleIndex.clear();
@@ -392,6 +415,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
         const isGround = /Ground|Street|Road|Highway|Bridge/i.test(meshNames)
           || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
+        const isFrostbayDriveSurface = district.id === "frostbay"
+          && materials.some((material) => /FM_Wet_Winter_Asphalt|Driveable_Road_Surface/i.test(material?.name || ""));
+        if (isFrostbayDriveSurface) district.drivable.push(object);
         let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
           meshBounds = new THREE.Box3().setFromObject(object);
@@ -405,7 +431,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
+        const frostbayColliderIsLocal = district.id !== "frostbay"
+          || (meshSize && meshSize.x <= 150 && meshSize.z <= 150 && meshSize.y <= 180);
+        if (object.geometry?.boundingBox && frostbayColliderIsLocal && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
           // Broad phase only: index the real mesh, not its filled rectangular bounds.
           // The resolver raycasts triangles so gaps between buildings remain driveable.
           const obstacleBounds = meshBounds.clone();
@@ -427,7 +455,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         }
       });
 
-      prepareCityMaterials(root);
+      prepareCityMaterials(root, district.id);
       district.root = root;
       mapAssetGroup.add(root);
       district.bounds = new THREE.Box3().setFromObject(root);
