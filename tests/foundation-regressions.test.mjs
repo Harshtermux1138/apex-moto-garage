@@ -309,3 +309,28 @@ test("custom city maps build spatial building obstacles and resolve swept bike m
   assert.ok(world.includes("overflowCityObstacles"));
   assert.ok(html.includes("world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.48, bikeRoot.position.y)"));
 });
+
+
+test("remote multiplayer riders use active-map ground height instead of a fixed Y", async () => {
+  const online = await read("../game/online-system.mjs");
+  const html = await read("../index.html");
+  assert.ok(online.includes("getGroundHeight = () => null"));
+  assert.ok(online.includes("const sampledHeight = getGroundHeight(remoteX, remoteZ)"));
+  assert.ok(online.includes("item.root.visible = player.connected !== false && groundY !== null"));
+  assert.ok(online.includes("groundY + 0.12"));
+  assert.ok(!online.includes("item.target.set(Number(player.x) || 0, 0.08"));
+  assert.ok(html.includes("getGroundHeight: (x, z) => world.getGroundHeight(x, z, 18)"));
+});
+
+test("Rider recovery endpoint accepts rotate and parses a normal Bearer token", async () => {
+  const endpoint = await read("../supabase/functions/rider-account/index.ts");
+  assert.ok(endpoint.includes('["create", "link", "rotate"].includes(body?.action)'));
+  assert.ok(endpoint.includes('replace(/^Bearer\\s+/i, "")'));
+  assert.ok(!endpoint.includes('replace(/^Bearer\\\\s+/i, "")'));
+});
+
+test("snow pine placement limits weighted terrain faces to its local radius", async () => {
+  const snow = await read("../game/snow-trees.mjs");
+  assert.ok(snow.includes("const minX = center.x - radius, maxX = center.x + radius"));
+  assert.ok(snow.includes("Ignore triangles outside the planting district"));
+});
