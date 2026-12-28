@@ -272,6 +272,7 @@ test("saved winter world theme is preserved after save sanitization", async () =
   const html = await read("../index.html");
   const sanitizer = await read("../game/save-sanitizer.mjs");
   assert.ok(sanitizer.includes('state.map = ["winter", "city"].includes(source.map)'));
+  assert.ok(sanitizer.includes('state.cityMap = ["los-angeles", "northport"].includes(source.cityMap)'));
   assert.ok(!html.includes('if (state.map === "winter") state.map = "city"'));
   assert.ok(html.includes('isWinter: state.map !== "city"'));
 });
