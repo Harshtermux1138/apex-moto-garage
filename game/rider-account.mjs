@@ -12,6 +12,25 @@ function randomBase32(byteCount) {
   return output;
 }
 const emailFor = (riderId) => `rider-${riderId.slice(4).toLowerCase()}@riders.apexmoto.invalid`;
+const DEVICE_IDENTITY_KEY = "apex_rider_identity";
+function readDeviceIdentity() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DEVICE_IDENTITY_KEY) || "null");
+    if (validId(value?.riderId) && validCode(value?.recoveryCode)) return value;
+  } catch {}
+  return null;
+}
+function storeDeviceIdentity(riderId, recoveryCode) {
+  try {
+    localStorage.setItem(DEVICE_IDENTITY_KEY, JSON.stringify({
+      riderId: String(riderId).toUpperCase(),
+      recoveryCode: String(recoveryCode).toUpperCase(),
+      savedAt: Date.now()
+    }));
+  } catch (error) {
+    console.warn("Could not store Rider recovery details on this device:", error?.message);
+  }
+}
 const validId = (value) => /^APX-[A-Z2-7]{8}$/.test(String(value || "").toUpperCase());
 const validCode = (value) => /^[A-Z2-7]{26}$/.test(String(value || "").toUpperCase());
 
@@ -23,6 +42,17 @@ export async function createRiderAccount({ url, publishableKey }) {
   let newRecoveryCode = null;
   let authState = (await supabase.auth.getSession()).data.session || null;
   let user = authState?.user || null;
+  const deviceIdentity = readDeviceIdentity();
+
+  // Supabase persists the signed-in session. The device copy is a recovery fallback
+  // for browser storage resets and lets this phone reopen the same Rider automatically.
+  if (!user && deviceIdentity) {
+    const restored = await supabase.auth.signInWithPassword({
+      email: emailFor(deviceIdentity.riderId),
+      password: deviceIdentity.recoveryCode
+    });
+    if (!restored.error && restored.data.session) user = restored.data.user;
+  }
 
   if (user && !validId(user.user_metadata?.rider_id)) {
     const riderId = `APX-${randomBase32(5)}`;
@@ -30,13 +60,14 @@ export async function createRiderAccount({ url, publishableKey }) {
     const { error } = await supabase.functions.invoke("rider-account", {
       body: { action: "link", riderId, recoveryCode, displayName: user.user_metadata?.display_name || `RIDER-${riderId.slice(4)}` }
     });
-    if (error) throw new Error("Could not secure your existing account with a Rider ID. Please reload to retry.");
+    if (error) throw new Error(`Could not secure your existing account with a Rider ID: ${error.message || "identity service request failed"}`);
     const linked = await supabase.auth.signInWithPassword({
       email: emailFor(riderId), password: recoveryCode
     });
     if (linked.error || !linked.data.session) throw new Error("Rider ID was linked, but sign-in could not be completed.");
     user = linked.data.user;
     newRecoveryCode = recoveryCode;
+    storeDeviceIdentity(riderId, recoveryCode);
   }
 
   if (!user) {
@@ -49,7 +80,7 @@ export async function createRiderAccount({ url, publishableKey }) {
       });
       if (createError) {
         if (/already exists/i.test(createError.message || "")) continue;
-        throw new Error("Could not create your Rider ID. Please reload and try again.");
+        throw new Error(`Could not create your Rider ID: ${createError.message || "identity service request failed"}`);
       }
       const { data, error } = await supabase.auth.signInWithPassword({
         email: emailFor(riderId), password: recoveryCode
@@ -57,6 +88,7 @@ export async function createRiderAccount({ url, publishableKey }) {
       if (error || !data.session) throw new Error("Rider ID was created but could not be opened. Please reload to retry.");
       user = data.user;
       newRecoveryCode = recoveryCode;
+      storeDeviceIdentity(riderId, recoveryCode);
       created = true;
     }
     if (!created) throw new Error("Could not allocate a Rider ID. Please try again.");
@@ -64,11 +96,18 @@ export async function createRiderAccount({ url, publishableKey }) {
 
   const riderId = user.user_metadata?.rider_id;
   if (!validId(riderId)) throw new Error("This session does not have a valid APEX Rider ID.");
+  if (deviceIdentity?.riderId === riderId) storeDeviceIdentity(riderId, deviceIdentity.recoveryCode);
 
   async function loadSave() {
     const { data, error } = await supabase.from("garage_saves")
       .select("save_data,updated_at").eq("user_id", user.id).maybeSingle();
-    if (error) throw error;
+    if (error) {
+      // Identity is still valid if cloud storage is temporarily unavailable.
+      // Keep the player in-game and let the next save retry instead of showing
+      // the misleading "Rider identity service unavailable" screen.
+      console.warn("Cloud save could not be loaded; keeping this device save:", error.message);
+      return null;
+    }
     return data?.save_data && typeof data.save_data === "object" ? { saveData: data.save_data, updatedAt: data.updated_at } : null;
   }
 
@@ -106,6 +145,7 @@ export async function createRiderAccount({ url, publishableKey }) {
     const { data, error } = await supabase.auth.signInWithPassword({ email: emailFor(id), password: code });
     if (error || !data.session) throw new Error("Rider ID or recovery code is incorrect.");
     user = data.user;
+    storeDeviceIdentity(id, code);
     return user;
   }
   return {
