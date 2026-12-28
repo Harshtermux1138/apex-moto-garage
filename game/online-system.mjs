@@ -226,7 +226,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   $("onlineCopyRecovery").onclick = async () => {
     const code = riderAccount?.newRecoveryCode;
     if (!code) return;
-    const bundle = riderAccount.riderId + "\\n" + code;
+    const bundle = riderAccount.riderId + "\n" + code;
     try { await navigator.clipboard.writeText(bundle); setStatus("Rider ID and recovery code copied. Store them privately.", "good"); }
     catch { setStatus("Copy your Rider ID and recovery code manually.", "warning"); }
   };
