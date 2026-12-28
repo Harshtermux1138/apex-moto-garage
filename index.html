@@ -199,7 +199,7 @@
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
     import { stepSuspension } from "./game/suspension.mjs";
-    import { calculateLeanAngle } from "./game/motorcycle-dynamics.mjs";
+    import { calculateLeanAngle, limitCorneringYawRate } from "./game/motorcycle-dynamics.mjs";
     import { HANDLING_PRESETS, cleanHandling, cleanGearing, steerScale, leanRate, gearingScale } from "./game/handling.mjs";
     import { engineTorqueMultiplier } from "./game/drivetrain.mjs";
     import { getTyreGrip, TYRE_COMPOUNDS } from "./game/tyres.mjs";
@@ -1079,7 +1079,8 @@
         refuelBtn.textContent = fuelStation ? `REFUEL · ${Math.ceil(litresNeeded(state.fuel, FUEL_CAPACITY) * FUEL_PRICE_PER_LITRE)}` : "REFUEL";
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
         const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
-        const yawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
+        const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
+        const yawRate = limitCorneringYawRate({ speed, yawRate: requestedYawRate, grip: tyreGrip, maxLean: 0.82 });
         yaw += yawRate * dt;
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { stepTraffic } from "../game/traffic-ai.mjs";
+import { calculateLeanAngle, limitCorneringYawRate } from "../game/motorcycle-dynamics.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -393,3 +394,18 @@ test("live cloud-save owner policies explicitly reject anonymous sessions", asyn
 
 
 
+
+test("cornering yaw rate respects tyre grip and speed-dependent lateral acceleration", () => {
+  const dry = limitCorneringYawRate({ speed: 30, yawRate: 2, grip: 1.1 });
+  const wet = limitCorneringYawRate({ speed: 30, yawRate: 2, grip: 0.55 });
+  assert.ok(Math.abs(wet) < Math.abs(dry));
+  assert.ok(Math.abs(30 * wet) <= 9.81 * 0.55 + 1e-9);
+  assert.ok(Math.abs(30 * dry) <= 9.81 * Math.min(1.1, Math.tan(0.82)) + 1e-9);
+});
+
+test("cornering grip limiter preserves steering direction and handles invalid input", () => {
+  const right = limitCorneringYawRate({ speed: 22, yawRate: -1.4, grip: 0.8 });
+  assert.ok(right < 0);
+  assert.ok(Number.isFinite(limitCorneringYawRate({ speed: NaN, yawRate: Infinity, grip: NaN })));
+  assert.ok(calculateLeanAngle({ speed: 22, yawRate: right }) < 0);
+});
