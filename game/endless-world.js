@@ -78,7 +78,7 @@ function addRoadsideSign(group, side, z, label, materials) {
   group.add(sign);
 }
 
-function makeSegment(index, roadMaterial, groundMaterial, materials, treePrototype) {
+function makeSegment(index, roadMaterial, groundMaterial, materials) {
   const group = new THREE.Group();
   group.name = `apex-endless-segment-${index}`;
   group.position.z = START_Z - index * SEGMENT_LENGTH - SEGMENT_LENGTH / 2;
@@ -172,11 +172,26 @@ export function createEndlessWorld(scene, { winter = false, roadMaterial, ground
     ]
   };
   const chunks = new Map();
+  const sharedTreeGeometries = new Set();
   let treePrototype = null;
+
+  function addTreeModels(group, index) {
+    if (!treePrototype) return;
+    const random = seeded(index * 7919 + 173);
+    for (const side of [-1, 1]) {
+      for (const z of [-82, -24, 42, 88]) {
+        const tree = treePrototype.clone(true);
+        tree.position.set(side * (36 + (Math.abs(z) % 3) * 6), 0, z);
+        tree.rotation.y = random() * Math.PI * 2;
+        group.add(tree);
+      }
+    }
+  }
 
   function ensureSegment(index) {
     if (index < 0 || chunks.has(index)) return;
-    const chunk = makeSegment(index, roadMaterial, groundMaterial, materials, treePrototype);
+    const chunk = makeSegment(index, roadMaterial, groundMaterial, materials);
+    addTreeModels(chunk.group, index);
     scene.add(chunk.group);
     chunks.set(index, chunk);
     groundMeshes.push(...chunk.ground);
@@ -196,7 +211,7 @@ export function createEndlessWorld(scene, { winter = false, roadMaterial, ground
           if (at >= 0) groundMeshes.splice(at, 1);
         }
         chunk.group.traverse((object) => {
-          if (object.isMesh) object.geometry?.dispose?.();
+          if (object.isMesh && !sharedTreeGeometries.has(object.geometry)) object.geometry?.dispose?.();
         });
         chunks.delete(index);
       }
@@ -217,19 +232,10 @@ export function createEndlessWorld(scene, { winter = false, roadMaterial, ground
       if (object.isMesh) {
         object.castShadow = true;
         object.receiveShadow = true;
+        if (object.geometry) sharedTreeGeometries.add(object.geometry);
       }
     });
-    for (const [index, chunk] of chunks) {
-      const random = seeded(index * 7919 + 173);
-      for (const side of [-1, 1]) {
-        for (const z of [-82, -24, 42, 88]) {
-          const tree = treePrototype.clone(true);
-          tree.position.set(side * (36 + (Math.abs(z) % 3) * 6), 0, z);
-          tree.rotation.y = random() * Math.PI * 2;
-          chunk.group.add(tree);
-        }
-      }
-    }
+    for (const [index, chunk] of chunks) addTreeModels(chunk.group, index);
   }, undefined, (error) => {
     console.warn("Apex endless world: tree GLB unavailable; using procedural trees", error);
   });
