@@ -20,7 +20,8 @@ export function sampleRacePath(path, distance = 0) {
   for (const segment of path.segments) {
     if (remaining <= segment.length || segment === path.segments[path.segments.length - 1]) {
       const t = segment.length > 0 ? Math.max(0, Math.min(1, remaining / segment.length)) : 0;
-      return { x: segment.from.x + segment.dx * t, z: segment.from.z + segment.dz * t, yaw: Math.atan2(-segment.dx, -segment.dz) };
+      const yaw = Math.atan2(-segment.dx, -segment.dz);
+      return { x: segment.from.x + segment.dx * t, z: segment.from.z + segment.dz * t, yaw: Object.is(yaw, -0) ? 0 : yaw };
     }
     remaining -= segment.length;
   }
