@@ -41,7 +41,7 @@ export function stepEngineRpm(previousRpm = 0.14, {
   const engagement = clamp(finite(clutchEngagement, 1), 0, 1);
   const pace = Math.abs(finite(speed));
   const coupledRpm = 0.14 + load * 0.78;
-  const freeRevRpm = throttle ? 0.24 + (pace < 1.5 ? 0.66 : 0.18) : 0.14 + load * 0.18;
+  const freeRevRpm = throttle ? 0.42 + 0.48 * Math.exp(-pace / 3) : 0.14 + load * 0.18;
   const target = clamp(coupledRpm * engagement + freeRevRpm * (1 - engagement) + (throttle && engagement > 0.98 ? 0.035 : 0), 0.12, 0.985);
   const response = target > prior ? 8.5 : 5.2;
   return clamp(prior + (target - prior) * (1 - Math.exp(-response * step)), 0.12, 0.985);
