@@ -460,7 +460,7 @@ test("ABS brake output remains bounded on wet and snow grip", async () => {
   const braking = await read("../game/braking.mjs");
   assert.ok(braking.includes("const totalGripForce = 9.81 * tyreGrip * 1.08"));
   assert.ok(braking.includes("const frontLoadShare = clamp(0.58 + input * 0.12, 0.55, 0.72)"));
-  assert.ok(braking.includes("absActive: absEnabled && input > 0 && (frontModulation < 0.999 || rearModulation < 0.999)"));
+  assert.ok(braking.includes("const absActive = absEnabled && input > 0 && (frontModulation < 0.999 || rearModulation < 0.999)"));
   assert.ok(braking.includes("clamp(finite(grip, 1), 0.1, 1.5)"));
 });
 
