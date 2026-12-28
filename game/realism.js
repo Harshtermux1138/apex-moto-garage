@@ -1,22 +1,28 @@
-// One adaptive renderer-quality owner. Hysteresis prevents quality oscillation.
+// Adaptive renderer quality controller tuned for high-refresh displays.
+// It measures the requestAnimationFrame cadence and uses hysteresis so quality
+// changes do not oscillate while the rider moves between heavy city scenes.
 export function createRealismController(renderer) {
   const presets = {
-    low: { scale: 0.58, maxDpr: 0.85, shadows: false },
-    medium: { scale: 0.72, maxDpr: 0.95, shadows: false },
-    high: { scale: 0.9, maxDpr: 1.2, shadows: true }
+    low: { scale: 0.68, maxDpr: 0.9, shadows: false },
+    medium: { scale: 0.82, maxDpr: 1.05, shadows: true },
+    high: { scale: 0.94, maxDpr: 1.35, shadows: true },
+    ultra: { scale: 1, maxDpr: 1.6, shadows: true }
   };
   const memory = Number(navigator.deviceMemory) || 4;
   const cores = Number(navigator.hardwareConcurrency) || 4;
   const isMobile = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-  const baseline = isMobile || memory <= 4 || cores <= 4 ? "low" : "medium";
-  const order = ["low", "medium", "high"];
+  // Start strong on capable devices, but leave thermal/GPU headroom on unknown phones.
+  const baseline = isMobile
+    ? (memory >= 8 && cores >= 8 ? "high" : memory >= 6 && cores >= 6 ? "medium" : "low")
+    : (memory >= 8 && cores >= 8 ? "high" : "medium");
+  const order = ["low", "medium", "high", "ultra"];
   let current = baseline, sampleTotal = 0, sampleCount = 0, windowStart = 0;
   let slowWindows = 0, fastWindows = 0;
 
   function setQuality(name) {
     const selected = Object.hasOwn(presets, name) ? name : baseline;
     const preset = presets[selected];
-    const dpr = Math.max(0.75, Math.min(Number(devicePixelRatio) || 1, preset.maxDpr)) * preset.scale;
+    const dpr = Math.max(0.65, Math.min(Number(devicePixelRatio) || 1, preset.maxDpr)) * preset.scale;
     renderer.setPixelRatio(dpr);
     renderer.shadowMap.enabled = preset.shadows;
     renderer.shadowMap.needsUpdate = true;
@@ -32,16 +38,19 @@ export function createRealismController(renderer) {
     sampleTotal += Math.min(frameMs, 100);
     sampleCount++;
     if (!windowStart) windowStart = now;
-    if (now - windowStart < 3000 || sampleCount < 30) return current;
+    if (now - windowStart < 2500 || sampleCount < 45) return current;
     const average = sampleTotal / sampleCount;
     sampleTotal = 0; sampleCount = 0; windowStart = now;
-    if (average > 25) {
+
+    // 90 FPS needs <=11.1 ms; 120 FPS needs <=8.3 ms. Escalate only
+    // after sustained headroom, and back off gradually when frame pacing slips.
+    if (average > 22) {
       slowWindows++; fastWindows = 0;
-      if (current !== "low") setQuality("low");
-    } else if (average > 19) {
-      slowWindows = 0; fastWindows = 0;
-      if (current === "high") setQuality("medium");
-    } else if (average < 15) {
+      if (slowWindows >= 2 && current !== "low") setQuality("low");
+    } else if (average > 16.5) {
+      slowWindows++; fastWindows = 0;
+      if (slowWindows >= 2 && order.indexOf(current) > 1) setQuality("medium");
+    } else if (average < 11.5) {
       fastWindows++; slowWindows = 0;
       if (fastWindows >= 3) {
         const next = Math.min(order.length - 1, order.indexOf(current) + 1);
