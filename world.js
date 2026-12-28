@@ -201,10 +201,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
   scene.add(fallbackGroup);
 
   const cityFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(1600, 1600),
+    new THREE.PlaneGeometry(3000, 1800),
     new THREE.MeshStandardMaterial({ map: winter ? makeSnowTexture(100) : makeGrassTexture(), roughness: 0.96, metalness: 0 })
   );
   cityFloor.rotation.x = -Math.PI / 2;
+  cityFloor.position.x = 900;
   cityFloor.receiveShadow = true;
   fallbackGroup.add(cityFloor);
   groundMeshes.push(cityFloor);
