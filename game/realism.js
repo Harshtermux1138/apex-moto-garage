@@ -6,10 +6,10 @@ export function createRealismController(renderer) {
   // City GLBs are dense. Start mobile devices with a deliberately lighter
   // render target and no real-time shadow maps, then scale up only with headroom.
   const presets = isMobile ? {
-    low: { scale: 0.72, maxDpr: 1.0, shadows: false },
-    medium: { scale: 0.82, maxDpr: 1.1, shadows: false },
-    high: { scale: 0.90, maxDpr: 1.2, shadows: false },
-    ultra: { scale: 0.96, maxDpr: 1.35, shadows: false }
+    low: { scale: 0.80, maxDpr: 1.0, shadows: false },
+    medium: { scale: 0.90, maxDpr: 1.2, shadows: false },
+    high: { scale: 0.96, maxDpr: 1.35, shadows: false },
+    ultra: { scale: 1.0, maxDpr: 1.5, shadows: false }
   } : {
     low: { scale: 0.78, maxDpr: 1.0, shadows: false },
     medium: { scale: 0.88, maxDpr: 1.2, shadows: false },
@@ -20,9 +20,9 @@ export function createRealismController(renderer) {
   // low-end 4 GB device made the game unnecessarily soft on modern phones.
   const memory = Number(navigator.deviceMemory) || 6;
   const cores = Number(navigator.hardwareConcurrency) || 6;
-  // Start mobile city scenes at Low; measured frame headroom can raise quality safely.
+  // Start mobile city scenes at Medium to avoid visibly soft rendering; adaptive quality can still step down on slow devices.
   const baseline = isMobile
-    ? "low"
+    ? "medium"
     : (memory >= 12 && cores >= 8 ? "ultra" : memory >= 8 && cores >= 8 ? "high" : "medium");
   const order = ["low", "medium", "high", "ultra"];
   let current = baseline, sampleTotal = 0, sampleCount = 0, windowStart = 0;
