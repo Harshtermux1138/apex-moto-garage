@@ -319,7 +319,7 @@ test("Los Angeles collision raycasts use indexed road meshes and swept building 
   assert.ok(world.includes("object.geometry?.boundingBox && isCityBuildingObstacle"));
   assert.ok(world.includes("raycaster.intersectObjects(nearbyRoads, false)"));
   assert.ok(world.includes("sweptCircleAabbFirstHit(previousX, previousZ, dx, dz, radius, obstacle)"));
-  assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
+  assert.ok(world.includes("if (now - lastGroundSampleAt < 55"));
   assert.ok(world.includes("nearbyGrounds.filter((mesh) => mesh.userData?.apexDrivable === true)"));
 });
 
