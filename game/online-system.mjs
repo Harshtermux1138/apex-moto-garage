@@ -17,11 +17,13 @@ function makeRemoteBike(THREE, scene) {
   const accent = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45, roughness: 0.3 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.92 });
   const wheelGeo = new THREE.TorusGeometry(0.34, 0.085, 8, 18);
+  const wheels = [];
   for (const z of [-0.72, 0.72]) {
     const wheel = new THREE.Mesh(wheelGeo, rubber);
     wheel.rotation.y = Math.PI / 2;
     wheel.position.set(0, 0.35, z);
     placeholderBike.add(wheel);
+    wheels.push(wheel);
   }
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 1.08), accent);
   frame.position.set(0, 0.64, 0);
@@ -54,9 +56,15 @@ function makeRemoteBike(THREE, scene) {
       const clone = template.clone(true);
       clone.scale.setScalar(1.1);
       clone.rotation.y = Math.PI;
+      const remove = [];
+      const modelWheels = [];
       clone.traverse((object) => {
+        if (/_LOD[1-9]|^Puff|^Side_Stand/.test(object.name)) remove.push(object);
+        if (object.isMesh && /^Wheel_(Front|Rear)$/.test(object.name)) modelWheels.push(object);
         if (object.isMesh) { object.castShadow = false; object.receiveShadow = false; }
       });
+      remove.forEach((object) => object.removeFromParent());
+      wheels.splice(0, wheels.length, ...modelWheels);
       modelHolder.clear();
       modelHolder.add(clone);
       placeholderBike.visible = false;
@@ -82,7 +90,7 @@ function makeRemoteBike(THREE, scene) {
     });
   }
 
-  return { root, target: new THREE.Vector3(), targetYaw: 0, name: "", setBike };
+  return { root, target: new THREE.Vector3(), targetYaw: 0, targetLean: 0, targetSpeed: 0, hasSnapshot: false, wheels, name: "", setBike };
 }
 
 export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, riderAccount, riderAccountError }) {
@@ -154,7 +162,13 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       item.name = player.name || "Rider";
       item.setBike(player.bike);
       item.target.set(Number(player.x) || 0, 0.08, Number(player.z) || 0);
-      item.targetYaw = Number(player.yaw) || 0;
+      const nextYaw = Number(player.yaw) || 0;
+      const nextSpeed = Number(player.speed) || 0;
+      const yawDelta = Math.atan2(Math.sin(nextYaw - item.targetYaw), Math.cos(nextYaw - item.targetYaw));
+      item.targetLean = item.hasSnapshot ? THREE.MathUtils.clamp(nextSpeed * yawDelta * 20 / 9.81, -0.82, 0.82) : 0;
+      item.targetSpeed = nextSpeed;
+      item.targetYaw = nextYaw;
+      item.hasSnapshot = true;
     }
     for (const [id, item] of remotes) {
       if (!seen.has(id)) { scene.remove(item.root); remotes.delete(id); }
@@ -305,6 +319,8 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       for (const item of remotes.values()) {
         item.root.position.lerp(item.target, 1 - Math.exp(-8 * dt));
         item.root.rotation.y += Math.atan2(Math.sin(item.targetYaw - item.root.rotation.y), Math.cos(item.targetYaw - item.root.rotation.y)) * (1 - Math.exp(-8 * dt));
+        item.root.rotation.z += (item.targetLean - item.root.rotation.z) * (1 - Math.exp(-7 * dt));
+        for (const wheel of item.wheels) wheel.rotateX((item.targetSpeed * dt) / 0.35);
       }
       if (!client?.authenticated || !room || now - lastInputAt < 50) return;
       lastInputAt = now;
