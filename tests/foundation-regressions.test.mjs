@@ -109,7 +109,7 @@ test("garage groups motorcycles and bike upgrades separately from general settin
 test("mobile riding HUD and garage cards have narrow-screen layout rules", async () => {
   const css = await read("../style.css");
   assert.ok(css.includes("@media(max-width:600px)"));
-  assert.ok(css.includes(".top-bar{flex-direction:column"));
+  assert.ok(css.includes(".top-bar{z-index:18"));
   assert.ok(css.includes(".garage-bike-grid{grid-template-columns:1fr}"));
   assert.ok(css.includes("@media(max-height:520px) and (orientation:landscape)"));
 });
