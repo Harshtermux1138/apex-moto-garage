@@ -189,6 +189,7 @@
     import { createWeatherSystem } from "./game/weather.js";
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
+    import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
@@ -446,42 +447,48 @@
     muteBtn.textContent = muted ? "Muted" : "Audio On";
     muteBtn.onclick = () => { muted = !muted; state.muted = muted; saveLocal(); muteBtn.textContent = muted ? "Muted" : "Audio On"; if (muted) stopEngineAudioHard(); else initEngineAudio(); };
 
-    const input = { gas: false, brake: false, left: false, right: false, nitro: false, wheelie: false };
-    const activePointers = new Map(), controlEls = {};
-    function syncInputFromPointers() {
-      const c = { gas: 0, brake: 0, left: 0, right: 0, nitro: 0, wheelie: 0 };
-      for (const p of activePointers.values()) c[p.key]++;
-      for (const k of Object.keys(c)) { input[k] = c[k] > 0; controlEls[k]?.classList.toggle("pressed", input[k]); if (k === "wheelie") controlEls[k]?.classList.toggle("active", input[k]); }
+    const CONTROL_KEYS = ["gas", "brake", "left", "right", "nitro", "wheelie"];
+    const controlState = createInputState(CONTROL_KEYS);
+    const input = controlState.values, controlEls = {};
+    function syncInputUI() {
+      for (const key of CONTROL_KEYS) {
+        controlEls[key]?.classList.toggle("pressed", input[key]);
+        if (key === "wheelie") controlEls[key]?.classList.toggle("active", input[key]);
+      }
+    }
+    function releaseAllControls() {
+      controlState.releaseAll();
+      syncInputUI();
     }
     function bindMultiHold(id, key) {
       const el = document.getElementById(id); controlEls[key] = el;
-      el.addEventListener("pointerdown", (e) => { e.preventDefault(); initEngineAudio(); activePointers.set(e.pointerId, { key }); syncInputFromPointers(); });
-      const rel = (e) => { if (activePointers.delete(e.pointerId)) syncInputFromPointers(); };
-      el.addEventListener("pointerup", rel); el.addEventListener("pointercancel", rel); window.addEventListener("pointerup", rel); window.addEventListener("pointercancel", rel);
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); initEngineAudio();
+        controlState.pressPointer(e.pointerId, key); syncInputUI();
+      });
+      const rel = (e) => { controlState.releasePointer(e.pointerId); syncInputUI(); };
+      el.addEventListener("pointerup", rel); el.addEventListener("pointercancel", rel);
+      window.addEventListener("pointerup", rel); window.addEventListener("pointercancel", rel);
     }
-    ["gas", "brake", "left", "right", "nitro", "wheelie"].forEach((k) => bindMultiHold(k, k));
+    CONTROL_KEYS.forEach((key) => bindMultiHold(key, key));
 
+    const KEY_CONTROLS = {
+      KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake",
+      KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
+      ShiftLeft: "nitro", ShiftRight: "nitro", Space: "wheelie"
+    };
     addEventListener("keydown", (e) => {
-      if (document.activeElement?.tagName === "INPUT") return; initEngineAudio();
-      if (e.code === "KeyW" || e.code === "ArrowUp") input.gas = true;
-      if (e.code === "KeyS" || e.code === "ArrowDown") input.brake = true;
-      if (e.code === "KeyA" || e.code === "ArrowLeft") input.left = true;
-      if (e.code === "KeyD" || e.code === "ArrowRight") input.right = true;
-      if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.nitro = true;
-      if (e.code === "Space") input.wheelie = true;
+      if (document.activeElement?.tagName === "INPUT") return;
+      const key = KEY_CONTROLS[e.code];
+      if (key) { e.preventDefault(); initEngineAudio(); controlState.setKey(key, true); syncInputUI(); }
       if (manualGear && (e.code === "KeyE" || e.code === "Period")) shiftGear(1);
       if (manualGear && (e.code === "KeyQ" || e.code === "Comma")) shiftGear(-1);
     });
     addEventListener("keyup", (e) => {
-      if (e.code === "KeyW" || e.code === "ArrowUp") input.gas = false;
-      if (e.code === "KeyS" || e.code === "ArrowDown") input.brake = false;
-      if (e.code === "KeyA" || e.code === "ArrowLeft") input.left = false;
-      if (e.code === "KeyD" || e.code === "ArrowRight") input.right = false;
-      if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.nitro = false;
-      if (e.code === "Space") input.wheelie = false;
+      const key = KEY_CONTROLS[e.code];
+      if (key) { controlState.setKey(key, false); syncInputUI(); }
     });
-
-    addEventListener("blur", () => { activePointers.clear(); syncInputFromPointers(); });
+    addEventListener("blur", releaseAllControls);
 
     let headlightsOn = true, manualGear = false, gearIdx = 1;
     const lightBtn = document.getElementById("lightBtn");
@@ -630,7 +637,7 @@
     }
 
     addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-    document.addEventListener("visibilitychange", () => { appBackgrounded = document.hidden; if (appBackgrounded) { saveLocal(); stopEngineAudioHard(); } });
+    document.addEventListener("visibilitychange", () => { appBackgrounded = document.hidden; if (appBackgrounded) { releaseAllControls(); saveLocal(); stopEngineAudioHard(); } });
 
     const riderTag = document.getElementById("riderTag"), xpPop = document.getElementById("xpPop"), xpFill = document.getElementById("xpFill");
     const RANKS = ["NEW RIDER", "STREET RIDER", "PASS HUNTER", "APEX PRO", "APEX LEGEND"];
