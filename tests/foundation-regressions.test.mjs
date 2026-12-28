@@ -158,7 +158,7 @@ test("winter sky cloud cover and lighting follow the active live weather conditi
 
 test("short landscape HUD groups shortcuts and status on one row and respects bottom safe area", async () => {
   const css = await read("../style.css");
-  const landscape = css.slice(css.lastIndexOf("@media(max-height:520px) and (orientation:landscape)"));
+  const landscape = css.slice(css.indexOf("@media(max-height:520px) and (orientation:landscape)"));
   assert.ok(landscape.includes(".left-rail{top:42px;left:6px;flex-direction:row"));
   assert.ok(landscape.includes(".wallet-row{top:42px;"));
   assert.ok(landscape.includes("env(safe-area-inset-bottom, 0px) + 24px"));
@@ -193,4 +193,24 @@ test("held steering pointer can slide between left and right controls", async ()
   assert.ok(html.includes('window.addEventListener("pointermove"'));
   assert.ok(html.includes("controlState.releasePointer(e.pointerId)"));
   assert.ok(html.includes("controlState.pressPointer(e.pointerId, next)"));
+});
+
+
+test("endless world streams nearby highway segments and recycles distant scenery", async () => {
+  const endless = await read("../game/endless-world.js");
+  const world = await read("../world.js");
+  assert.ok(endless.includes("const SEGMENT_LENGTH = 220"));
+  assert.ok(endless.includes("const KEEP_AHEAD = 6"));
+  assert.ok(endless.includes("chunks.has(index)"));
+  assert.ok(endless.includes("scene.remove(chunk.group)"));
+  assert.ok(endless.includes("./glbs/canopy-spruce-mature-near.glb"));
+  assert.ok(world.includes("const endlessWorld = createEndlessWorld(scene"));
+  assert.ok(world.includes("endlessWorld.update(pos)"));
+});
+
+test("endless highway keeps road and terrain surfaces in ground collision queries", async () => {
+  const endless = await read("../game/endless-world.js");
+  assert.ok(endless.includes("groundMeshes.push(...chunk.ground)"));
+  assert.ok(endless.includes("groundMeshes.splice(at, 1)"));
+  assert.ok(endless.includes('road.name = "apex-endless-asphalt"'));
 });

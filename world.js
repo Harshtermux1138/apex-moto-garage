@@ -6,6 +6,7 @@ import { addEnvironmentRealism } from "./game/environment-realism.js";
 import { makeMicroSurfaceMaps } from "./game/surface-materials.js";
 import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
+import { createEndlessWorld } from "./game/endless-world.js";
 
 function makeRoadTexture() {
   const c = document.createElement("canvas");
@@ -326,6 +327,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   if (winter) addWinterScenery(fallbackGroup);
   else addScenery(fallbackGroup);
   loadProps(fallbackGroup, rails, winter);
+  const endlessWorld = createEndlessWorld(scene, { winter, roadMaterial: roadMat, groundMeshes });
 
   // Load the three authored districts into one continuous world.
   // Their origins/scales differ, so normalize each asset around its playable ground.
@@ -572,6 +574,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     isRaining: () => isRaining,
     setWeather,
     update(pos) {
+      endlessWorld.update(pos);
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
         lastClockCheck = nowMs;
