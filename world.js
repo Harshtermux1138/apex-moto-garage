@@ -2,8 +2,6 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
-import { addEnvironmentRealism } from "./game/environment-realism.js";
-import { makeMicroSurfaceMaps } from "./game/surface-materials.js";
 import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
 
@@ -179,7 +177,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme === "winter";
   const track = { cx: 185, cz: -340, r: 95 };
   // The authored city districts replace the previous generated track/map.
-  const environment = addEnvironmentRealism(scene, track, { winter });
+  // The authored city GLBs already provide the environment. Do not build the legacy procedural terrain, trees and rocks on top of them.
+  const environment = { setWetness() {} };
   const traffic = [];
   const streetLamps = [];
   const streetLampLights = [];
@@ -195,14 +194,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return false;
   }
 
-  const roadMaps = makeMicroSurfaceMaps(256, 9137);
   const roadMat = new THREE.MeshStandardMaterial({
     map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
-    normalMap: roadMaps.normalMap,
-    roughnessMap: roadMaps.roughnessMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughness: 0.72,
-    metalness: 0.14
+    roughness: 0.82,
+    metalness: 0.08
   });
 
   // Three authored, real-scale city districts are arranged as one traversable map.
@@ -277,6 +272,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.bounds = null;
     district.grounds = [];
     loadedDistrictBounds.delete(district.id);
+    lastGroundSampleAt = 0;
     district.state = "idle";
   }
 
@@ -314,6 +310,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       district.bounds = new THREE.Box3().setFromObject(root);
       district.grounds.forEach((mesh) => groundMeshes.push(mesh));
       district.state = "loaded";
+      lastGroundSampleAt = 0;
       loadedDistrictBounds.set(district.id, district.bounds);
       options.onDistrictLoaded?.(district.id, district.bounds);
       if (district.id === "los-angeles") options.onMapLoaded?.(root, district.bounds);
@@ -401,13 +398,20 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   const raycaster = new THREE.Raycaster();
   const downDir = new THREE.Vector3(0, -1, 0);
+  const rayOrigin = new THREE.Vector3();
+  let lastGroundSampleAt = 0, lastGroundX = NaN, lastGroundZ = NaN, cachedGroundHeight = 0;
 
   function getGroundHeight(x, z, currentY = 0) {
     if (!groundMeshes.length) return 0;
+    const now = performance.now();
+    if (now - lastGroundSampleAt < 90 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 8) return cachedGroundHeight;
+    lastGroundSampleAt = now;
+    lastGroundX = x; lastGroundZ = z;
     const originY = Math.max(currentY + 12, 180);
-    raycaster.set(new THREE.Vector3(x, originY, z), downDir);
+    rayOrigin.set(x, originY, z);
+    raycaster.set(rayOrigin, downDir);
     raycaster.far = originY + 250;
-    const hits = raycaster.intersectObjects(groundMeshes, true);
+    const hits = raycaster.intersectObjects(groundMeshes, false);
     if (!hits.length) return null;
 
     // Pick the highest surface at or just above the bike so it doesn't snap to a roof 60m up
@@ -419,6 +423,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         best = h.point.y;
       }
     }
+    cachedGroundHeight = best;
     return best;
   }
 
