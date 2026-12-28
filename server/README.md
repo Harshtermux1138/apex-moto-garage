@@ -29,7 +29,7 @@ Then send one of:
 - `{"type":"input","input":{"throttle":true,"brake":false,"steer":-0.4,"boost":false}}`
 - `{"type":"leave_room"}`
 
-Server events include `authenticated`, `room_joined`, `snapshot`, `left_room`, `pong`, and `error`.
+Server events include `guest_ready`, `room_joined`, `snapshot`, `left_room`, `pong`, and `error`.
 
 ## Deploy
 Deploy this directory as a Docker service on a host that supports persistent WebSocket connections. Configure all environment variables in the host dashboard, attach a persistent public HTTPS/WSS endpoint, and set the exact game origin in `ALLOWED_ORIGINS`. Keep credentials out of Git. The server does not require Supabase credentials. Guest IDs are identifiers only, not proof of ownership; do not attach sensitive account data or purchases to them.
