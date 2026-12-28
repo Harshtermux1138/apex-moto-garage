@@ -194,6 +194,7 @@
     import { stepSuspension } from "./game/suspension.mjs";
     import { calculateLeanAngle } from "./game/motorcycle-dynamics.mjs";
     import { engineTorqueMultiplier } from "./game/drivetrain.mjs";
+    import { getTyreGrip, TYRE_COMPOUNDS } from "./game/tyres.mjs";
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
@@ -281,7 +282,7 @@
       masterGain.gain.setTargetAtTime(recorded ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
     }
 
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", tyreCompound: "street", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     let riderAccount = null, riderAccountError = null, cloudSave = null;
@@ -633,9 +634,18 @@
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
         tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Map</b><small>Restarts the game</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div>`;
+        const tyreLabel = TYRE_COMPOUNDS[state.tyreCompound]?.label || TYRE_COMPOUNDS.street.label;
+        tabBody.insertAdjacentHTML("afterbegin", `<div class="item"><div><b>Tyre Compound</b><small>Grip adapts to dry, wet and snowy roads</small></div><button class="pill-btn" id="bTyre">${tyreLabel}</button></div>`);
         tabBody.insertAdjacentHTML("beforeend", `<div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
         document.getElementById("bSound").onclick = () => { state.engineMode = state.engineMode === "synth" ? "recorded" : "synth"; saveLocal(); renderTab(); };
+        document.getElementById("bTyre").onclick = () => {
+          const compounds = Object.keys(TYRE_COMPOUNDS);
+          const current = Math.max(0, compounds.indexOf(state.tyreCompound || "street"));
+          state.tyreCompound = compounds[(current + 1) % compounds.length];
+          saveLocal(); renderTab();
+          showToast(`${TYRE_COMPOUNDS[state.tyreCompound].label.toUpperCase()} TYRES`);
+        };
       } else {
         const rem = stuntSystem.getRemainingBoost();
         tabBody.innerHTML = `<div class="code-row"><input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" /><button class="pill-btn" id="codeBtn" type="button">CLAIM</button></div><div class="item"><div><b>2X Cash Boost</b><small>${rem > 0 ? rem + "s remaining" : "Inactive"}</small></div></div><div id="codeMsg"></div>`;
@@ -749,8 +759,8 @@
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const gearCapSpd = manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd;
         const weatherKind = liveWeather.state.kind;
-        const traction = weatherKind === "snow" ? 0.72 : weatherKind === "rain" || weatherKind === "storm" ? 0.86 : 1;
-        const surfaceGrip = THREE.MathUtils.lerp(1, traction, Math.min(1, Math.abs(speed) / 18));
+        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind });
+        const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
 
         speed = stepBikeSpeed({
           speed,
