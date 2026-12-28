@@ -356,7 +356,6 @@
     };
 
     const canvas = document.getElementById("c");
-    const isLosAngelesWorld = state.map === "city";
     const isMobileRenderer = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
@@ -388,22 +387,22 @@
     let perfHudFrames = 0;
     let perfHudFps = 0;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isLosAngelesWorld ? 0.9 : 1.16;
+    renderer.toneMappingExposure = 1.16;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1526);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = isLosAngelesWorld ? 0.48 : 0.85;
+    scene.environmentIntensity = 0.85;
     scene.fog = new THREE.FogExp2(0x132238, 0.0012);
 
-    const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, isLosAngelesWorld ? 950 : 1600);
+    const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1600);
     cam.up.set(0, 1, 0);
     const winter = state.map === "winter";
     if (winter) { renderer.toneMappingExposure = 0.92; scene.environmentIntensity = 0.45; }
-    scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : (isLosAngelesWorld ? 0.85 : 1.35)));
-    const dirLight = new THREE.DirectionalLight(0xe5edf5, isLosAngelesWorld ? 1.65 : 2.6);
+    scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : 1.35));
+    const dirLight = new THREE.DirectionalLight(0xe5edf5, 2.6);
     dirLight.position.set(90, 150, 70); dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(2048, 2048);
     dirLight.shadow.camera.left = -120;
