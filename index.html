@@ -313,7 +313,7 @@
     const state = sanitizeSaveData(saved, defState, { bikeCount: BIKES.length, tyreCompounds: Object.keys(TYRE_COMPOUNDS), dnaProfiles: Object.keys(DNA_PROFILES), fuelCapacity: 18 });
     // One-time migration: move existing installs onto the new Frostbay world,
     // then preserve any map the rider chooses afterwards.
-    if (!saved.frostbayDefaultApplied) { state.cityMap = "frostbay"; state.frostbayDefaultApplied = true; }
+    if (!saved.frostbayDefaultApplied) { state.map = "city"; state.cityMap = "frostbay"; state.frostbayDefaultApplied = true; }
     if (!["frostbay", "los-angeles", "manhattan", "seattle"].includes(state.cityMap)) state.cityMap = "frostbay";
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
