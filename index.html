@@ -459,7 +459,6 @@
         if (box && !box.isEmpty()) {
           const c = new THREE.Vector3();
           box.getCenter(c);
-          SPAWNS[0] = { x: c.x, z: c.z, label: "MAP CENTER" };
           // Place the rider inside the selected city bounds, not at the old winter-world spawn.
           bikeRoot.position.x = c.x;
           bikeRoot.position.z = c.z;
