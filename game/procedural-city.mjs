@@ -6,9 +6,12 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const roadLines = [-1800, -1200, -600, 0, 600, 1200, 1800];
   const positions = [];
   const indices = [];
+  const uvs = [];
   const addQuad = (x0, z0, x1, z1, y0 = 0.035, y1 = y0) => {
     const base = positions.length / 3;
     positions.push(x0, y0, z0, x1, y0, z0, x1, y1, z1, x0, y1, z1);
+    const vertical = Math.abs(z1 - z0) >= Math.abs(x1 - x0);
+    uvs.push(0,0, 1,0, 1,1, 0,1);
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   };
   // Connected 4-lane boulevard grid. The centre north/south corridor is
@@ -51,6 +54,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   addQuad(-flyoverWidth / 2, -deckStart, flyoverWidth / 2, deckStart, deckHeight, deckHeight);
   const roadGeometry = new THREE.BufferGeometry();
   roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   roadGeometry.setIndex(indices);
   roadGeometry.computeVertexNormals();
   roadGeometry.computeBoundingBox();
