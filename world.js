@@ -404,6 +404,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     loadedDistrictBounds.set(district, districtBounds);
     loadedMapAssets += 1;
     options.onDistrictLoaded?.(district, districtBounds);
+    if (district === "road") options.onMapLoaded?.(root, districtBounds);
   }
 
   for (const district of ["road", "village", "town"]) {
