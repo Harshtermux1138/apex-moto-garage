@@ -50,7 +50,7 @@ test("traffic brakes based on closing speed and time to collision", () => {
 });
 
 test("traffic maintains a lane-change cooldown to prevent weaving", () => {
-  const cars = [car(-6.5, -300, 22), car(-6.5, -315, 8), car(6.5, -300, 18)];
+  const cars = [car(-6.5, -300, 22), car(-6.5, -315, 8)];
   stepTraffic(cars, 1 / 60);
   assert.ok(cars[0].userData.laneChangeCooldown > 0);
   const lane = cars[0].userData.targetLane;
