@@ -16,9 +16,13 @@ test("multiplayer input payload is clamped and sanitized", () => {
   client.socket = { readyState: 1, send: (value) => { sent = value; } };
   assert.equal(client.sendInput({ throttle: true, brake: 1, boost: true, steer: 7 }), true);
   const message = JSON.parse(sent);
-  assert.deepEqual(message.input, { throttle: true, brake: false, boost: true, steer: 1, bike: "race-sport-bike" });
+  assert.deepEqual(message.input, { throttle: true, brake: false, boost: true, steer: 1, gear: 1, rpmRatio: 0.14, brakeLevel: 1, bike: "race-sport-bike" });
   client.sendInput({ bike: "grand-touring-bike" });
   assert.equal(JSON.parse(sent).input.bike, "grand-touring-bike");
   client.sendInput({ bike: "../../index.html" });
   assert.equal(JSON.parse(sent).input.bike, "race-sport-bike");
+  client.sendInput({ gear: 99, rpmRatio: -1, brakeLevel: 99 });
+  assert.equal(JSON.parse(sent).input.gear, 6);
+  assert.equal(JSON.parse(sent).input.rpmRatio, 0);
+  assert.equal(JSON.parse(sent).input.brakeLevel, 10);
 });
