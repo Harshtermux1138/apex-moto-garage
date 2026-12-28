@@ -29,9 +29,9 @@ export function createRescue({ keep = 240, offRoadDelay = 1.15 } = {}) {
       let spot = null;
       if (trail.length) {
         if (from && Number.isFinite(from.x) && Number.isFinite(from.z)) {
-          spot = trail.reduce((best, point) =>
-            !best || Math.hypot(point.x - from.x, point.z - from.z) < Math.hypot(best.x - from.x, best.z - from.z)
-              ? point : best, null);
+          const distance = (point) => Math.hypot(point.x - from.x, point.z - from.z,
+            Number.isFinite(from.y) ? (point.y - from.y) * 1.5 : 0);
+          spot = trail.reduce((best, point) => !best || distance(point) < distance(best) ? point : best, null);
         } else {
           spot = trail[trail.length - 1];
         }
