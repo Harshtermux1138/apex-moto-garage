@@ -62,7 +62,7 @@ export function createEngineSound(ctx) {
   skidGain.connect(output);
   skidSource.start();
 
-  let ready = false, wasThrottle = false, wasShifting = false, started = false;
+  let ready = false, wasShifting = false, started = false;
 
   async function load(name, url) {
     const res = await fetch(url);
@@ -147,10 +147,8 @@ export function createEngineSound(ctx) {
       play("start", 0.48, 0);
       started = true;
     }
-    // Add a short, recorded acceleration transient when the rider opens throttle;
-    // the RPM-linked loops remain the continuous engine bed.
-    if (throttle && !wasThrottle && rpm > 0.2) play("rev", 0.2, 1.5);
-    wasThrottle = throttle;
+    // The rev loop already follows throttle and RPM. Do not layer a second
+    // recorded acceleration sample over it; that sounded like two engines.
     return true;
   }
 
