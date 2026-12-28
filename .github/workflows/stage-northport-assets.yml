@@ -22,6 +22,7 @@ jobs:
             install -m 644 "$file" "glbs/northport-kit/$(basename "$file")"
           done
           echo "Main map: $(stat -c%s glbs/northport-winter-loop.glb) bytes"
+          echo "Asset staging branch: $GITHUB_REF_NAME"
           echo "Modular GLBs: $(find glbs/northport-kit -type f -name '*.glb' | wc -l)"
       - name: Commit staged GLB assets
         run: |
