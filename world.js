@@ -551,13 +551,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
       district.state = "loaded";
       district.failures = 0;
       district.retryAt = 0;
-      if (selectedMapId === "frostbay") {
-        const terrain = district.fallbackGrounds.filter((mesh) => [].concat(mesh.material).some((m) => /FM_Urban_SnowyGround|FM_Plaza_SnowStone/i.test(m?.name || "")));
-        const blockers = district.meshes.filter((mesh) => /Skyscrapers|District_Blocks|Expressways|Landmarks|Bridges/i.test(`${mesh.name} ${mesh.parent?.name} ${mesh.geometry?.name}`));
-        const spots = findOpenSpots(terrain, blockers, { center: { x: 3, z: -94 }, count: options.isMobile ? 220 : 420 });
-        root.add(createSnowPines(toLocalSpots(root, spots)));
-        console.info("Snow pines placed:", spots.length);
-      }
       lastGroundSampleAt = 0;
       loadedDistrictBounds.set(district.id, district.bounds);
       options.onDistrictState?.(district.id, "loaded", { meshes: district.grounds.length });
