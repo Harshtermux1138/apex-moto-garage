@@ -93,7 +93,7 @@ function makeRemoteBike(THREE, scene) {
   return { root, target: new THREE.Vector3(), targetYaw: 0, targetLean: 0, targetSpeed: 0, hasSnapshot: false, wheels, name: "", setBike };
 }
 
-export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, riderAccount, riderAccountError }) {
+export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, onLocalSnapshot = () => {}, riderAccount, riderAccountError }) {
   const root = document.createElement("section");
   root.id = "onlinePanel";
   root.innerHTML = `
@@ -150,11 +150,17 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   function clearRemotes() {
     for (const item of remotes.values()) scene.remove(item.root);
     remotes.clear();
+    onLocalSnapshot(null);
   }
   function updateSnapshot(message) {
     const seen = new Set();
+    let localFound = false;
     for (const player of message.players || []) {
-      if (player.id === client?.userId) continue;
+      if (player.id === client?.userId) {
+        localFound = true;
+        onLocalSnapshot({ ...player, receivedAt: performance.now() });
+        continue;
+      }
       seen.add(player.id);
       let item = remotes.get(player.id);
       if (!item) { item = makeRemoteBike(THREE, scene); remotes.set(player.id, item); }
@@ -170,6 +176,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       item.targetYaw = nextYaw;
       item.hasSnapshot = true;
     }
+    if (!localFound) onLocalSnapshot(null);
     for (const [id, item] of remotes) {
       if (!seen.has(id)) { scene.remove(item.root); remotes.delete(id); }
     }
@@ -325,7 +332,12 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       if (!client?.authenticated || !room || now - lastInputAt < 50) return;
       lastInputAt = now;
       const local = getLocalState();
-      client.sendInput({ throttle: local.throttle, brake: local.brake, boost: local.boost, steer: local.steer });
+      client.sendInput({
+        throttle: local.throttle, brake: local.brake, boost: local.boost, steer: local.steer,
+        bike: local.bike, acceleration: local.acceleration, brakePower: local.brakePower,
+        traction: local.traction, speedLimit: local.speedLimit, idleDrag: local.idleDrag,
+        engineBrake: local.engineBrake, aeroDrag: local.aeroDrag, turnRate: local.turnRate
+      });
     },
     destroy() {
       reconnectEnabled = false;
