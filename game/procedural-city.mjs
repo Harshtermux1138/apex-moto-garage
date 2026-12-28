@@ -131,6 +131,40 @@ export function buildProceduralCity(THREE, roadMaterial) {
     indices.push(base,base+2,base+1,base,base+3,base+2);
   }
   addQuad(-crossDeckStart, -crossWidth/2, crossDeckStart, crossWidth/2, crossDeckHeight, crossDeckHeight);
+
+  // Four broad, bank-free curved connector ramps make the interchange read
+  // like a real cloverleaf instead of two isolated straight flyovers. Each
+  // ramp links the 8.5 m deck to the 17 m deck with a smooth height transition.
+  const addCurvedRamp = (p0, p1, p2, p3) => {
+    const segments = 36, half = 15;
+    const samples = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments, u = 1 - t;
+      const x = u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0];
+      const z = u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1];
+      const smooth = t*t*(3-2*t);
+      const y = deckHeight + (crossDeckHeight - deckHeight) * smooth;
+      samples.push([x, y, z]);
+    }
+    const base = positions.length / 3;
+    for (let i = 0; i <= segments; i++) {
+      const prev = samples[Math.max(0, i - 1)], next = samples[Math.min(segments, i + 1)];
+      const dx = next[0] - prev[0], dz = next[2] - prev[2], len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len * half, nz = dx / len * half;
+      const [x, y, z] = samples[i];
+      positions.push(x + nx, y, z + nz, x - nx, y, z - nz);
+      uvs.push(i / segments * 3, 0, i / segments * 3, 1);
+    }
+    for (let i = 0; i < segments; i++) {
+      const a = base + i * 2, b = a + 2;
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  };
+  addCurvedRamp([0,-520], [290,-520], [520,-290], [520,0]);
+  addCurvedRamp([0,520], [290,520], [520,290], [520,0]);
+  addCurvedRamp([0,-520], [-290,-520], [-520,-290], [-520,0]);
+  addCurvedRamp([0,520], [-290,520], [-520,290], [-520,0]);
+
   const roadGeometry = new THREE.BufferGeometry();
   roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
