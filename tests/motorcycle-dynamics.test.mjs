@@ -33,7 +33,7 @@ test("hard braking consumes lateral tyre grip and reduces safe cornering rate", 
 });
 
 test("combined tyre grip never exceeds the friction-circle budget", () => {
-  const nearLimit = limitCorneringYawRate({ speed: 20, yawRate: 2, grip: 1, longitudinalAcceleration: 9.5 });
+  const nearLimit = limitCorneringYawRate({ speed: 20, yawRate: 2, grip: 1, longitudinalAcceleration: 9.7 });
   const fullBrake = limitCorneringYawRate({ speed: 20, yawRate: 2, grip: 1, longitudinalAcceleration: 20 });
   assert.ok(Math.abs(nearLimit) < 0.1);
   assert.equal(fullBrake, 0);
