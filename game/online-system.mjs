@@ -46,8 +46,9 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
         <label>Rider name<input id="onlineName" maxlength="18" autocomplete="nickname" placeholder="Your rider name"></label>
         <label>Email<input id="onlineEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
         <label>Password<input id="onlinePassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
-        <div class="online-actions"><button id="onlineSignIn" type="button">Sign in</button><button id="onlineSignUp" type="button" class="secondary">Create account</button></div>
-        <p class="online-note">Use your Apex rider account. New accounts may need email confirmation.</p>
+        <div class="online-actions"><button id="onlineGuest" type="button">Play as Guest</button></div>
+        <div class="online-actions"><button id="onlineSignIn" type="button" class="secondary">Sign in</button><button id="onlineSignUp" type="button" class="secondary">Create account</button></div>
+        <p class="online-note">Guest play needs no email or password. Guest progress is temporary on this device. Sign in or create an account if you want a permanent rider identity.</p>
       </div>
       <div id="roomView" hidden>
         <div class="online-account"><span id="onlineAccountName">Rider</span><button id="onlineSignOut" type="button" class="secondary small">Sign out</button></div>
@@ -90,7 +91,9 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   function showAccount(user) {
     authView.hidden = !!user;
     roomView.hidden = !user;
-    $("onlineAccountName").textContent = user?.user_metadata?.display_name || user?.email || "Rider";
+    const guest = !!user?.is_anonymous;
+    $("onlineAccountName").textContent = user?.user_metadata?.display_name || user?.email || (guest ? "Guest Rider" : "Rider");
+    $("onlineSignOut").textContent = guest ? "End guest session" : "Sign out";
   }
   function clearRemotes() {
     for (const item of remotes.values()) scene.remove(item.root);
@@ -183,6 +186,15 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     $("onlineSignIn").disabled = $("onlineSignUp").disabled = true;
   }
 
+  $("onlineGuest").onclick = () => runAction(async () => {
+    const name = $("onlineName").value.trim() || "Guest Rider";
+    const { data, error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: name } } });
+    if (error) throw error;
+    session = data.session || null;
+    if (!session) throw new Error("Guest session was not created. Please try again.");
+    showAccount(session.user);
+    setStatus("Playing as guest · you can join a room now", "good");
+  });
   $("onlineSignIn").onclick = () => runAction(async () => {
     const { error } = await supabase.auth.signInWithPassword({ email: $("onlineEmail").value.trim(), password: $("onlinePassword").value });
     if (error) throw error;
