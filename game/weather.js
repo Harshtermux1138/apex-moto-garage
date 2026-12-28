@@ -64,7 +64,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
   const baseIntensity = dirLight.intensity;
   const baseExposure = renderer.toneMappingExposure;
   let condition = describe(2), lastFetch = 0, elapsed = 0, flash = 0;
-  let weatherLocation = "Ahmedabad", temperature = null, wind = 0;
+  let weatherLocation = "Ahmedabad", temperature = null, wind = 0, precipitation = 0;
 
   function setCondition(next) {
     condition = next;
@@ -126,8 +126,9 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
       const current = data.current;
       temperature = current.temperature_2m;
       wind = current.wind_speed_10m || 0;
+      precipitation = Math.max(0, Number(current.precipitation) || 0);
       weatherLocation = point.label;
-      setCondition(describe(current.weather_code));
+      setCondition({ ...describe(current.weather_code), precipitation });
       chip.title = `Humidity ${current.relative_humidity_2m}% · Wind ${Math.round(wind)} km/h · Precipitation ${current.precipitation} mm`;
     } catch {
       chip.textContent = "LOCAL WEATHER · OFFLINE";
@@ -174,5 +175,5 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     renderer.toneMappingExposure = baseExposure;
   }
 
-  return { update, refresh, dispose, get state() { return { ...condition, temperature, wind, location: weatherLocation }; } };
+  return { update, refresh, dispose, get state() { return { ...condition, temperature, wind, precipitation, location: weatherLocation }; } };
 }

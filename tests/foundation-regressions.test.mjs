@@ -514,3 +514,10 @@ test("dashboard displays live ABS and traction-control intervention", async () =
   assert.ok(html.includes('assistHud.dataset.tc = tyreResponse.intervention'));
   assert.ok(css.includes(".assist-hud[data-abs=\"active\"]"));
 });
+
+
+test("both multiplayer snapshots and live physics use precipitation-sensitive grip", async () => {
+  const html = await read("../index.html");
+  const matches = html.match(/getTyreGrip\(\{ compound: state\.tyreCompound, weather: weatherKind, precipitation: liveWeather\.state\.precipitation \}\)/g) || [];
+  assert.equal(matches.length, 2);
+});

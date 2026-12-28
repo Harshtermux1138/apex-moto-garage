@@ -637,7 +637,7 @@
         const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * nitroBoost * gearingScale(state.gearing).accel;
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const weatherKind = liveWeather.state.kind;
-        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind });
+        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind, precipitation: liveWeather.state.precipitation });
         const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
         const turnRate = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         return {
@@ -1057,7 +1057,7 @@
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const gearCapSpd = manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd;
         const weatherKind = liveWeather.state.kind;
-        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind });
+        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind, precipitation: liveWeather.state.precipitation });
         const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
 
         clutchEngagement = Math.min(1, clutchEngagement + dt * 5.5);
