@@ -628,8 +628,8 @@ test("non-critical riding HUD DOM updates are throttled", async () => {
 test("procedural city includes a connected outer race loop and rideable terrain", async () => {
   const city = await read("../game/procedural-city.mjs");
   const world = await read("../world.js");
-  assert.ok(city.includes("const loopEdge = 2050, loopWidth = 44"));
-  assert.ok(city.includes("addQuad(-loopEdge, -loopEdge - loopWidth / 2"));
+  assert.ok(city.includes("const loopEdge = 2050, loopWidth = 44, loopRadius = 200"));
+  assert.ok(city.includes("addPathRoad(loopPath, loopWidth"));
   assert.ok(city.includes("Procedural_City_Ground_Drivable"));
   assert.ok(city.includes("return { root, roads, ground, bounds, extent, obstacles }"));
   assert.ok(world.includes("district.grounds = [generated.roads, generated.ground]"));
@@ -641,7 +641,7 @@ test("live minimap reflects procedural road loop and rider orientation", async (
   const html = await read("../index.html");
   assert.ok(gps.includes("ctx.rotate(yaw)"));
   assert.ok(gps.includes("const loopEdge") === false);
-  assert.ok(gps.includes("[[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050]"));
+  assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
   assert.ok(gps.includes("now - lastDrawAt < 90"));
   assert.ok(html.includes("mapId: state.cityMap"));
 });
@@ -682,15 +682,41 @@ test("procedural city roads have texture UVs on boulevards and both flyover ramp
 
 test("minimap shows the generated city street network and race loop rather than a generic square grid", async () => {
   const gps = await read("../game/phone-gps.js");
-  assert.ok(gps.includes("stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]]"));
+  assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
   assert.ok(gps.includes('ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT"'));
 });
 
 
 test("outer race loop has lane markings on all four sides and skyline landmarks", async () => {
   const city = await read("../game/procedural-city.mjs");
-  assert.ok(city.includes("for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48)"));
-  assert.ok(city.includes("for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48)"));
+  assert.ok(city.includes("const addPathMark = (a, b, width = 0.32, y = 0.078) => {"));
+  assert.ok(city.includes("for (let i = 0; i < loopPath.length; i++)"));
   assert.ok(city.includes("Procedural_Instanced_Landmark_Towers"));
   assert.ok(city.includes('addObstacle(site.x, site.height / 2, site.z'));
+});
+
+
+test("race loop is rounded, closed, and joined to the outer boulevard branches", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("const loopEdge = 2050, loopWidth = 44, loopRadius = 200"));
+  assert.ok(city.includes("addPathRoad(loopPath, loopWidth"));
+  assert.ok(city.includes("loopRadius = 200, loopTangent = loopEdge - loopRadius"));
+  assert.ok(city.includes("const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400"));
+});
+
+test("flyover has smooth north and south hill ramps from ground-level junctions", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("const tA = i / rampSteps, tB = (i + 1) / rampSteps"));
+  assert.ok(city.includes("tA * tA * (3 - 2 * tA)"));
+  assert.ok(city.includes("tC * tC * (3 - 2 * tC)"));
+});
+
+test("minimap is circular and can be tapped to expand and shrink", async () => {
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(gps.includes('mapCanvas.addEventListener("click"'));
+  assert.ok(gps.includes('mapExpanded = !mapExpanded'));
+  assert.ok(gps.includes('width: "min(82vw, 620px)"'));
+  assert.ok(gps.includes('borderRadius: "50%"'));
+  assert.ok(gps.includes('right: "56px"'));
+  assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.485'));
 });

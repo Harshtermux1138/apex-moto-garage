@@ -26,20 +26,64 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const width = Math.abs(z) === 1800 ? 38 : 30;
     addQuad(-extent, z - width / 2, extent, z + width / 2);
   }
-  // A continuous four-sided outer race loop joins the boulevard grid at its
-  // four corners and gives riders a clear long-distance circuit to follow.
-  const loopEdge = 2050, loopWidth = 44;
-  addQuad(-loopEdge, -loopEdge - loopWidth / 2, loopEdge, -loopEdge + loopWidth / 2);
-  addQuad(-loopEdge, loopEdge - loopWidth / 2, loopEdge, loopEdge + loopWidth / 2);
-  addQuad(-loopEdge - loopWidth / 2, -loopEdge, -loopEdge + loopWidth / 2, loopEdge);
-  addQuad(loopEdge - loopWidth / 2, -loopEdge, loopEdge + loopWidth / 2, loopEdge);
-  // Elevated central expressway with long, gradual ramps and a level bridge deck.
-  const flyoverX = 0, flyoverWidth = 38, rampStart = 2100, deckStart = 1550, deckHeight = 8.5;
+  // Rounded racetrack circuit: four long straights joined by sampled 90-degree
+  // bends. Its straight sections meet the outer boulevard branches at +/-1800m.
+  const loopEdge = 2050, loopWidth = 44, loopRadius = 200, loopTangent = loopEdge - loopRadius;
+  const loopPath = [];
+  const addArc = (cx, cz, from, to) => {
+    for (let i = 0; i <= 12; i++) {
+      const a = from + (to - from) * i / 12;
+      const p = [cx + Math.cos(a) * loopRadius, cz + Math.sin(a) * loopRadius];
+      const last = loopPath[loopPath.length - 1];
+      if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.01) loopPath.push(p);
+    }
+  };
+  loopPath.push([-loopTangent, -loopEdge], [loopTangent, -loopEdge]);
+  addArc(loopTangent, -loopTangent, -Math.PI / 2, 0);
+  loopPath.push([loopEdge, loopTangent]);
+  addArc(loopTangent, loopTangent, 0, Math.PI / 2);
+  loopPath.push([-loopTangent, loopEdge]);
+  addArc(-loopTangent, loopTangent, Math.PI / 2, Math.PI);
+  loopPath.push([-loopEdge, -loopTangent]);
+  addArc(-loopTangent, -loopTangent, Math.PI, Math.PI * 1.5);
+  const addPathRoad = (inputPoints, width, y = 0.035) => {
+    const points = inputPoints.slice();
+    if (points.length > 2 && Math.hypot(points[0][0] - points[points.length - 1][0], points[0][1] - points[points.length - 1][1]) < 0.01) points.pop();
+    const count = points.length, half = width / 2, closed = true;
+    const offsets = [], cumulative = [0];
+    for (let i = 0; i < count; i++) {
+      const prev = points[(i - 1 + count) % count], cur = points[i], next = points[(i + 1) % count];
+      const ix = cur[0] - prev[0], iz = cur[1] - prev[1], il = Math.hypot(ix, iz) || 1;
+      const ox = next[0] - cur[0], oz = next[1] - cur[1], ol = Math.hypot(ox, oz) || 1;
+      const n1 = [-iz / il, ix / il], n2 = [-oz / ol, ox / ol];
+      let mx = n1[0] + n2[0], mz = n1[1] + n2[1], ml = Math.hypot(mx, mz) || 1;
+      mx /= ml; mz /= ml;
+      const denom = Math.max(0.5, Math.abs(mx * n2[0] + mz * n2[1]));
+      const miter = Math.min(half / denom, half * 2.2);
+      offsets.push([mx * miter, mz * miter]);
+      if (i > 0) cumulative.push(cumulative[i - 1] + Math.hypot(cur[0] - prev[0], cur[1] - prev[1]));
+    }
+    const base = positions.length / 3;
+    for (let i = 0; i < count; i++) {
+      const [x, z] = points[i], [nx, nz] = offsets[i], u = cumulative[i] / 24;
+      positions.push(x + nx, y, z + nz, x - nx, y, z - nz);
+      uvs.push(u, 0, u, 1);
+    }
+    for (let i = 0; i < count; i++) {
+      const a = base + i * 2, b = base + ((i + 1) % count) * 2;
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  };
+  addPathRoad(loopPath, loopWidth);
+  // Elevated central expressway has proper ground-level approaches at the
+  // north and south junctions, then climbs smoothly to a clear overpass deck.
+  const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400, deckHeight = 8.5;
   const rampSteps = 16;
   for (let i = 0; i < rampSteps; i++) {
     const zA = -rampStart + (rampStart - deckStart) * i / rampSteps;
     const zB = -rampStart + (rampStart - deckStart) * (i + 1) / rampSteps;
-    const yA = deckHeight * i / rampSteps, yB = deckHeight * (i + 1) / rampSteps;
+    const tA = i / rampSteps, tB = (i + 1) / rampSteps;
+    const yA = deckHeight * (tA * tA * (3 - 2 * tA)), yB = deckHeight * (tB * tB * (3 - 2 * tB));
     const base = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yA, zA, flyoverX + flyoverWidth / 2, yA, zA,
       flyoverX + flyoverWidth / 2, yB, zB, flyoverX - flyoverWidth / 2, yB, zB);
@@ -47,7 +91,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     const zC = rampStart - (rampStart - deckStart) * i / rampSteps;
     const zD = rampStart - (rampStart - deckStart) * (i + 1) / rampSteps;
-    const yC = deckHeight * i / rampSteps, yD = deckHeight * (i + 1) / rampSteps;
+    const tC = i / rampSteps, tD = (i + 1) / rampSteps;
+    const yC = deckHeight * (tC * tC * (3 - 2 * tC)), yD = deckHeight * (tD * tD * (3 - 2 * tD));
     const base2 = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yC, zC, flyoverX + flyoverWidth / 2, yC, zC,
       flyoverX + flyoverWidth / 2, yD, zD, flyoverX - flyoverWidth / 2, yD, zD);
@@ -93,22 +138,26 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
     addMark(11.2, z, 11.5, z + 22, deckHeight + 0.045);
   }
-  // Give the outer circuit proper multi-lane markings on all four sides.
-  for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48) {
-    addMark(x, -loopEdge - 0.16, x + 22, -loopEdge + 0.16);
-    addMark(x, loopEdge - 0.16, x + 22, loopEdge + 0.16);
-    addMark(x, -loopEdge - 15.2, x + 22, -loopEdge - 14.9);
-    addMark(x, -loopEdge + 14.9, x + 22, -loopEdge + 15.2);
-    addMark(x, loopEdge - 15.2, x + 22, loopEdge - 14.9);
-    addMark(x, loopEdge + 14.9, x + 22, loopEdge + 15.2);
-  }
-  for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48) {
-    addMark(-loopEdge - 0.16, z, -loopEdge + 0.16, z + 22);
-    addMark(loopEdge - 0.16, z, loopEdge + 0.16, z + 22);
-    addMark(-loopEdge - 15.2, z, -loopEdge - 14.9, z + 22);
-    addMark(-loopEdge + 14.9, z, -loopEdge + 15.2, z + 22);
-    addMark(loopEdge - 15.2, z, loopEdge - 14.9, z + 22);
-    addMark(loopEdge + 14.9, z, loopEdge + 15.2, z + 22);
+  // Curved circuit markings follow the same sampled path as the road mesh.
+  const addPathMark = (a, b, width = 0.32, y = 0.078) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len * width / 2, nz = dx / len * width / 2;
+    const base = markPositions.length / 3;
+    markPositions.push(a[0] + nx, y, a[1] + nz, a[0] - nx, y, a[1] - nz,
+      b[0] - nx, y, b[1] - nz, b[0] + nx, y, b[1] + nz);
+    markIndices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  };
+  for (let i = 0; i < loopPath.length; i++) {
+    const a = loopPath[i], b = loopPath[(i + 1) % loopPath.length];
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len, nz = dx / len;
+    addPathMark([a[0] + nx * 15, a[1] + nz * 15], [b[0] + nx * 15, b[1] + nz * 15], 0.38);
+    addPathMark([a[0] - nx * 15, a[1] - nz * 15], [b[0] - nx * 15, b[1] - nz * 15], 0.38);
+    for (let d = 24; d + 22 < len; d += 48) {
+      const p0 = [a[0] + dx * d / len, a[1] + dz * d / len];
+      const p1 = [a[0] + dx * (d + 22) / len, a[1] + dz * (d + 22) / len];
+      addPathMark(p0, p1, 0.34);
+    }
   }
   const markingGeometry = new THREE.BufferGeometry();
   markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
@@ -120,7 +169,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
 
   // Continuous grass/terrain is a valid low-speed ride surface across parks,
   // open plots and verges; buildings and trunks remain separate solid obstacles.
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(extent * 2 + 160, extent * 2 + 160),
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(extent * 1.55, 128),
     new THREE.MeshStandardMaterial({ color: 0x65796e, roughness: 1, metalness: 0, side: THREE.DoubleSide }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.42;
