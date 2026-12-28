@@ -9,7 +9,7 @@ test("race path samples positions and heading along each segment", () => {
   const path = buildRacePath({x:0,z:0}, [{x:0,z:-10},{x:10,z:-10}]);
   const a = sampleRacePath(path, 5), b = sampleRacePath(path, 15);
   assert.deepEqual({x:a.x,z:a.z},{x:0,z:-5}); assert.equal(a.yaw,0);
-  assert.deepEqual({x:b.x,z:b.z},{x:5,z:-10}); assert.ok(Math.abs(b.yaw--Math.PI/2)<1e-12);
+  assert.deepEqual({x:b.x,z:b.z},{x:5,z:-10}); assert.ok(Math.abs(b.yaw+Math.PI/2)<1e-12);
 });
 test("race path sampling clamps before start and after finish", () => {
   const path = buildRacePath({x:2,z:3},[{x:2,z:-7}]);
