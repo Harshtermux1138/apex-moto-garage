@@ -22,6 +22,24 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
 });
 
+test("road district invokes the legacy map-loaded callback", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes('if (district === "road") options.onMapLoaded?.(root, districtBounds);'));
+});
+
+test("fuel HUD updates its value without removing the refuel button", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes('<span id="fuelValue">18.0 L</span>'));
+  assert.ok(html.includes('fuelValue.textContent = `${state.fuel.toFixed(1)} L`'));
+  assert.ok(!html.includes('fuelPill.textContent = `FUEL'));
+});
+
+test("refuelling requires the rider to be stopped at a station", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes('if (Math.abs(speed) > 0.8) return showToast("STOP BEFORE REFUELLING"'));
+  assert.ok(html.includes('Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY'));
+});
+
 test("one live weather system drives precipitation and world wetness", async () => {
   const weather = await read("../game/weather.js");
   const world = await read("../world.js");
