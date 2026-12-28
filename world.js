@@ -194,7 +194,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme !== "city";
   const track = { cx: 185, cz: -340, r: 95 };
   addTrackAssets(scene, track);
-  const environment = addEnvironmentRealism(scene, track);
+  const environment = addEnvironmentRealism(scene, track, { winter });
   const traffic = [];
   const streetLamps = [];
   const groundMeshes = [];
