@@ -244,8 +244,15 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     try { await navigator.clipboard.writeText(room.code); setStatus("Invite code copied", "good"); }
     catch { $("onlineCode").value = room.code; $("onlineCode").select(); setStatus("Select and copy the invite code"); }
   };
-  root.querySelector("[data-close]").onclick = () => root.classList.remove("open");
-  root.addEventListener("click", (event) => { if (event.target === root) root.classList.remove("open"); });
+  const closePanel = () => {
+    if (riderAccount?.newRecoveryCode && !$("newRiderRecovery").hidden) {
+      setStatus("Save your Rider ID and recovery code before closing this screen.", "warning");
+      return;
+    }
+    root.classList.remove("open");
+  };
+  root.querySelector("[data-close]").onclick = closePanel;
+  root.addEventListener("click", (event) => { if (event.target === root) closePanel(); });
   $("onlineCreate").disabled = $("onlineQuick").disabled = $("onlineJoin").disabled = !canConnect;
   if (!canConnect) setStatus("Auth is ready, but set the Render WSS URL to enable rooms.", "warning");
 
