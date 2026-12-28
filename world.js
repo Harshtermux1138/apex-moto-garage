@@ -176,12 +176,31 @@ function loadProps(group, rails, winter) {
 
 // Prepare authored city GLB materials after loading. Keep this pass conservative:
  // preserve the source PBR values while ensuring texture color spaces and mobile-safe filtering.
-function prepareCityMaterials(root) {
+function prepareCityMaterials(root, mapId = "") {
+  // Frostbay's GLB omits baseColorFactor for several named Blender materials.
+  // glTF defaults those materials to pure white, washing out concrete and steel.
+  const frostbayPalette = {
+    FM_Fresh_WinterSnow: 0xd5dde5,
+    FM_Seawall_Concrete: 0x737f8b,
+    FM_Urban_SnowyGround: 0xb9c5cf,
+    FM_Viaduct_Concrete: 0x7e8994,
+    FM_Plaza_SnowStone: 0xaeb9c4,
+    FM_Struct_DarkSteel: 0x273443,
+    FM_Nordic_PineGreen: 0x29483d,
+    FM_Tower_GraniteStone: 0x687584,
+    FM_Midrise_WarmStone: 0x92877d,
+    FM_Midrise_SlateBrick: 0x465563
+  };
   root.traverse((object) => {
     if (!object.isMesh) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (!material) continue;
+      if (mapId === "frostbay" && Object.hasOwn(frostbayPalette, material.name)) {
+        material.color?.setHex(frostbayPalette[material.name]);
+        material.roughness = Math.max(0.48, material.roughness ?? 0.7);
+        material.metalness = Math.min(0.32, material.metalness ?? 0);
+      }
       for (const [key, texture] of Object.entries(material)) {
         if (!texture?.isTexture) continue;
         if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
@@ -390,8 +409,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         const materialNames = materials.map((material) => material?.name || "").join(" ");
         const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
-        const isGround = /Ground|Street|Road|Highway|Bridge/i.test(meshNames)
-          || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
+        // Frostbay is exported as eight large merged scene meshes. Only its
+        // expressway mesh is drivable; the snow blanket is scenery, not a road.
+        const isGround = selectedMapId === "frostbay"
+          ? /Map_Interconnected_Grand_Expressways/i.test(meshNames)
+          : (/Ground|Street|Road|Highway|Bridge/i.test(meshNames)
+            || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
         let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
           meshBounds = new THREE.Box3().setFromObject(object);
@@ -405,7 +428,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
+        if (selectedMapId !== "frostbay" && object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
           // Broad phase only: index the real mesh, not its filled rectangular bounds.
           // The resolver raycasts triangles so gaps between buildings remain driveable.
           const obstacleBounds = meshBounds.clone();
@@ -427,7 +450,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         }
       });
 
-      prepareCityMaterials(root);
+      prepareCityMaterials(root, selectedMapId);
       district.root = root;
       mapAssetGroup.add(root);
       district.bounds = new THREE.Box3().setFromObject(root);
@@ -560,6 +583,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
   }
 
   function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
+    // Frostbay's source GLB combines entire districts into eight city-wide meshes.
+    // Their bounds are not per-building colliders; raycasting them each frame caused
+    // snagging and severe mobile frame drops. Keep this map freely rideable.
+    if (selectedMapId === "frostbay") return { x, z, collided: false };
     const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
     if (distance < 0.001) return { x, z, collided: false };
     const dirX = dx / distance, dirZ = dz / distance, sideX = -dirZ, sideZ = dirX;
@@ -600,7 +627,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
   function getGroundHeight(x, z, currentY = 0) {
     if (!groundMeshes.length && !fallbackGroundMeshes.length) return null;
     const now = performance.now();
-    if (now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75) return cachedGroundHeight;
+    const frostbay = selectedMapId === "frostbay";
+    if (now - lastGroundSampleAt < (frostbay ? 110 : 45)
+      && Math.hypot(x - lastGroundX, z - lastGroundZ) < (frostbay ? 2.2 : 0.75)) return cachedGroundHeight;
     lastGroundSampleAt = now;
     lastGroundX = x; lastGroundZ = z;
     cachedGroundHeight = castGroundAt(x, z, currentY);
