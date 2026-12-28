@@ -208,6 +208,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const fallbackGroundMeshes = [];
   const groundCellSize = 64;
   const groundSpatialIndex = new Map();
+  const overflowGroundMeshes = { ground: [], fallback: [] };
   function groundCellKey(x, z) { return `${x},${z}`; }
   function indexGroundMesh(mesh, kind) {
     const bounds = new THREE.Box3().setFromObject(mesh);
@@ -215,7 +216,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const minX = Math.floor(bounds.min.x / groundCellSize), maxX = Math.floor(bounds.max.x / groundCellSize);
     const minZ = Math.floor(bounds.min.z / groundCellSize), maxZ = Math.floor(bounds.max.z / groundCellSize);
     // Avoid indexing pathological city-wide meshes into hundreds of cells.
-    if ((maxX - minX + 1) * (maxZ - minZ + 1) > 256) return;
+    if ((maxX - minX + 1) * (maxZ - minZ + 1) > 256) {
+      // Keep very large road/terrain meshes queryable without duplicating them
+      // into hundreds of grid buckets.
+      overflowGroundMeshes[kind].push(mesh);
+      return;
+    }
     for (let gx = minX; gx <= maxX; gx++) for (let gz = minZ; gz <= maxZ; gz++) {
       const key = groundCellKey(gx, gz);
       let bucket = groundSpatialIndex.get(key);
@@ -224,7 +230,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
   }
   function groundCandidates(x, z, kind) {
-    return groundSpatialIndex.get(groundCellKey(Math.floor(x / groundCellSize), Math.floor(z / groundCellSize)))?.[kind] || [];
+    const local = groundSpatialIndex.get(groundCellKey(Math.floor(x / groundCellSize), Math.floor(z / groundCellSize)))?.[kind] || [];
+    return overflowGroundMeshes[kind].length ? local.concat(overflowGroundMeshes[kind]) : local;
   }
   let isRaining = false, isNight = false, currentHour = new Date().getHours();
   let lastClockCheck = 0;
@@ -327,6 +334,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.fallbackGrounds = [];
     loadedDistrictBounds.delete(district.id);
     groundSpatialIndex.clear();
+    overflowGroundMeshes.ground.length = 0;
+    overflowGroundMeshes.fallback.length = 0;
     lastGroundSampleAt = 0;
     district.state = "idle";
   }
