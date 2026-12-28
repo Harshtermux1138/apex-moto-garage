@@ -547,9 +547,34 @@ test("ABS and traction control settings persist and feed live simulation", async
 });
 
 
-test("service worker preloads the default city for offline app startup", async () => {
+test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v71"'));
-  assert.ok(sw.includes('const DEFAULT_CITY_MAP = "./glbs/downtown-los-angeles.glb"'));
-  assert.ok(sw.includes("await cache.add(DEFAULT_CITY_MAP)"));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v72"'));
+  assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
+  assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
+  assert.ok(!sw.includes("DEFAULT_CITY_MAP"));
+  assert.ok(!sw.includes("cache.add(DEFAULT_CITY_MAP)"));
+});
+
+test("startup multiplayer failures do not force the Online Riders overlay open", async () => {
+  const online = await read("../game/online-system.mjs");
+  assert.ok(online.includes('enterGame().catch((joinError) => { setStatus(joinError?.message || "Multiplayer unavailable", "error"); });'));
+  assert.ok(!online.includes('setStatus(joinError?.message || "Multiplayer unavailable", "error"); root.classList.add("open")'));
+});
+
+test("reset has a validated-road and map-spawn fallback without checkpoint history", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes("let spot = rescue.take("));
+  assert.ok(html.includes("world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY)"));
+  assert.ok(html.includes("world.findGroundPosition(mapSpawnBounds, center.x, center.z)"));
+});
+
+test("legacy fallback traffic is hidden on authored city maps", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("car.visible = options.theme !== \"city\""));
+});
+
+test("manifest provides a dedicated maskable icon", async () => {
+  const manifest = JSON.parse(await read("../manifest.json"));
+  assert.ok(manifest.icons.some((icon) => icon.purpose === "maskable" && icon.src === "./icon-maskable.svg"));
 });
