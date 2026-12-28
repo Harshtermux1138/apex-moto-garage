@@ -99,6 +99,9 @@ async function handleMessage(peer, raw) {
   } else if (message.type === "join_room") {
     try { joinPeerRoom(peer, manager.joinRoom(message.code, peer.user)); }
     catch (error) { send(peer.ws, "error", { message: error.message }); }
+  } else if (message.type === "join_world") {
+    try { joinPeerRoom(peer, manager.joinWorld(peer.user, { worldId: message.worldId || "global" })); }
+    catch (error) { send(peer.ws, "error", { message: error.message }); }
   } else if (message.type === "quick_match") {
     joinPeerRoom(peer, manager.quickMatch(peer.user));
   } else if (message.type === "spawn") {
