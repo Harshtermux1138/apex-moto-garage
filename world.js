@@ -509,7 +509,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
           ? isFrostbayAsphalt
           : (/Ground|Street|Road|Highway|Bridge/i.test(meshNames)
             || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
-        if (isFrostbayAsphalt || (selectedMapId !== "frostbay" && roadLike && !isFrostbayTerrain)) district.drivable.push(object);
+        if (isFrostbayAsphalt || (selectedMapId !== "frostbay" && roadLike && !isFrostbayTerrain)) {
+          district.drivable.push(object);
+          object.userData.apexDrivable = true;
+        }
         let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
           meshBounds = new THREE.Box3().setFromObject(object);
@@ -688,7 +691,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
     raycaster.set(rayOrigin, downDir);
     raycaster.near = 0;
     raycaster.far = Math.max(500, originY - minY + 100);
-    const hits = raycaster.intersectObjects(district.drivable, false);
+    const nearbyGrounds = groundCandidates(x, z, "ground");
+    const nearbyRoads = nearbyGrounds.filter((mesh) => mesh.userData?.apexDrivable === true);
+    if (!nearbyRoads.length) return null;
+    const hits = raycaster.intersectObjects(nearbyRoads, false);
     const valid = hits.filter((hit) => {
       if (hit.point.y < minY - 2 || hit.point.y > maxY + 2 || !hit.face?.normal) return false;
       const normalY = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y;
