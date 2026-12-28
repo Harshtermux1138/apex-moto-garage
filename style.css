@@ -299,3 +299,25 @@ body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
   .tach-wrap{bottom:-8px;transform:translateX(-50%) scale(.58);transform-origin:50% 100%}
   .card{max-height:calc(100dvh - 12px)}
 }
+
+
+@media(max-width:600px){
+  .top-bar{flex-direction:column;align-items:stretch;gap:4px}
+  .top-group:first-child{width:100%;max-width:100%;flex-wrap:wrap}
+  .top-group:last-child{width:100%;justify-content:flex-end;margin-left:0}
+  .left-rail,.right-rail{top:84px}
+  #raceHud{top:84px}
+  #comboHud{top:108px}
+  #gpsHud{top:132px}
+}
+@media(max-width:380px){
+  .top-group:first-child #questsBtn,.top-group:first-child #recordsBtn{display:inline-flex}
+  .top-group:first-child{gap:3px}
+  .top-group:first-child .pill-btn{padding-left:6px;padding-right:6px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .top-bar{flex-direction:row;align-items:flex-start}
+  .top-group:first-child{width:auto;max-width:calc(100vw - 155px)}
+  .top-group:last-child{width:auto;justify-content:flex-end}
+  .left-rail,.right-rail{top:46px}
+}
