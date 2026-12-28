@@ -980,7 +980,8 @@
 
     function startCrash(car) {
       hitCar = car;
-      crash.start(speed, yaw);
+      const impactNormal = car ? { x: bikeRoot.position.x - car.position.x, z: bikeRoot.position.z - car.position.z } : null;
+      crash.start(speed, yaw, impactNormal);
       speed = 0; pitch = 0; flameMat.opacity = 0;
       document.getElementById("lines").style.opacity = "0";
       showToast("CRASH!", "#f87171"); buzz(350);
