@@ -236,3 +236,10 @@ test("saved winter world theme is preserved after save sanitization", async () =
   assert.ok(!html.includes('if (state.map === "winter") state.map = "city"'));
   assert.ok(html.includes('isWinter: state.map !== "city"'));
 });
+
+test("city map load does not reference an undefined SPAWNS global", async () => {
+  const html = await read("../index.html");
+  assert.ok(!html.includes("SPAWNS[0]"));
+  assert.ok(html.includes("bikeRoot.position.x = c.x"));
+  assert.ok(html.includes("bikeRoot.position.z = c.z"));
+});
