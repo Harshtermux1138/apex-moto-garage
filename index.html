@@ -800,7 +800,7 @@
         bikePitchGroup.rotation.x = pitch + suspension.pitch;
 
         // Only run legacy grid colliders when using the fallback city (never on custom map.glb)
-        if (!world.isCustomMapLoaded()) {
+        if (!world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
           for (const c of colliders) {
             const dx = bikeRoot.position.x - c.x, dz = bikeRoot.position.z - c.z, ox = (c.halfX + 0.7) - Math.abs(dx), oz = (c.halfZ + 0.7) - Math.abs(dz);
             if (ox > 0 && oz > 0) {
@@ -814,12 +814,12 @@
         safeTime = Math.max(0, safeTime - dt);
         bikePitchGroup.visible = safeTime <= 0 || Math.floor(safeTime * 8) % 2 === 0;
 
-        world.update(bikeRoot.position);
+        world.update(bikeRoot.position, dt);
         const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
         const gpsState = phoneGps.update(bikeRoot.position, yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
 
-        if (!world.isCustomMapLoaded()) {
+        if (!world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
           stepTraffic(traffic, dt);
           for (const car of traffic) {
             const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
