@@ -19,6 +19,7 @@ test("district ground and local bounds are registered for terrain-aware collisio
   const world = await read("../world.js");
   assert.ok(world.includes(": /BackSide_0/i.test(n);"));
   assert.ok(world.includes("loadedDistrictBounds.set(district, districtBounds)"));
+  assert.ok(world.includes('if (district === "road") options.onMapLoaded?.(root, districtBounds);'));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
 });
 
