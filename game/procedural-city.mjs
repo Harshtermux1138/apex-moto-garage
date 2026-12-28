@@ -203,6 +203,17 @@ export function buildProceduralCity(THREE, roadMaterial) {
     }
     for (let x = -extent + 24; x < extent; x += 48) addMark(x, z - 0.16, x + 22, z + 0.16);
   }
+  // Mark the two continuous ground corridors that pass beneath the decks.
+  for (let z = -extent + 28; z < extent; z += 48) {
+    addMark(-0.16, z, 0.16, z + 22);
+    addMark(-11.5, z, -11.2, z + 22);
+    addMark(11.2, z, 11.5, z + 22);
+  }
+  for (let x = -extent + 28; x < extent; x += 48) {
+    addMark(x, -0.16, x + 22, 0.16);
+    addMark(x, -11.5, x + 22, -11.2);
+    addMark(x, 11.2, x + 22, 11.5);
+  }
   for (let z = -deckStart + 35; z < deckStart; z += 48) {
     addMark(-0.16, z, 0.16, z + 22, deckHeight + 0.045);
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
