@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v18";
+const CACHE = "apex-moto-v19";
 const ASSETS = [
   "./",
   "./index.html",
@@ -15,6 +15,7 @@ const ASSETS = [
   "./game/weather.js",
   "./game/realism.js",
   "./game/bike-physics.mjs",
+  "./game/input-state.mjs",
   "./game/rider-glb.js",
   "./game/sound.js", "./game/crash.js"
 ];
