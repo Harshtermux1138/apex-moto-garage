@@ -183,7 +183,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const streetLamps = [];
   const streetLampLights = [];
   const groundMeshes = [];
-  const cityMeshes = [];
+  const fallbackGroundMeshes = [];
   let isRaining = false, isNight = false, currentHour = new Date().getHours();
   let lastClockCheck = 0;
   const loadedDistrictBounds = new Map();
@@ -238,7 +238,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   // Exactly one authored city is loaded for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
-    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], failures: 0, retryAt: 0 }
+    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], fallbackGrounds: [], failures: 0, retryAt: 0 }
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
@@ -263,8 +263,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
       if (index !== -1) groundMeshes.splice(index, 1);
     }
     for (const mesh of district.meshes) {
-      const index = cityMeshes.indexOf(mesh);
-      if (index !== -1) cityMeshes.splice(index, 1);
+      const index = fallbackGroundMeshes.indexOf(mesh);
+      if (index !== -1) fallbackGroundMeshes.splice(index, 1);
     }
     district.root.traverse((object) => {
       if (!object.isMesh) return;
@@ -282,6 +282,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.bounds = null;
     district.grounds = [];
     district.meshes = [];
+    district.fallbackGrounds = [];
     loadedDistrictBounds.delete(district.id);
     lastGroundSampleAt = 0;
     district.state = "idle";
@@ -320,6 +321,16 @@ export function createApexWorld(scene, dirLight, options = {}) {
         if (!object.isMesh) return;
         district.meshes.push(object);
         object.castShadow = false;
+        // Preselect broad, low city surfaces once at load time. This fallback
+        // avoids raycasting every building mesh during gameplay.
+        object.geometry?.computeBoundingBox?.();
+        if (object.geometry?.boundingBox) {
+          const meshBounds = new THREE.Box3().setFromObject(object);
+          const meshSize = meshBounds.getSize(new THREE.Vector3());
+          if (meshBounds.min.y <= 3.2 && meshBounds.max.y <= 4.2 && (meshSize.x > 2 || meshSize.z > 2)) {
+            district.fallbackGrounds.push(object);
+          }
+        }
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         const materialNames = materials.map((material) => material?.name || "").join(" ");
         const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
@@ -335,7 +346,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       mapAssetGroup.add(root);
       district.bounds = new THREE.Box3().setFromObject(root);
       district.grounds.forEach((mesh) => groundMeshes.push(mesh));
-      district.meshes.forEach((mesh) => cityMeshes.push(mesh));
+      district.fallbackGrounds.forEach((mesh) => fallbackGroundMeshes.push(mesh));
       district.state = "loaded";
       district.failures = 0;
       district.retryAt = 0;
@@ -436,7 +447,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   let lastGroundSampleAt = 0, lastGroundX = NaN, lastGroundZ = NaN, cachedGroundHeight = 0;
 
   function getGroundHeight(x, z, currentY = 0) {
-    if (!groundMeshes.length && !cityMeshes.length) return 0;
+    if (!groundMeshes.length && !fallbackGroundMeshes.length) return 0;
     const now = performance.now();
     if (now - lastGroundSampleAt < 90 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 8) return cachedGroundHeight;
     lastGroundSampleAt = now;
@@ -451,8 +462,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     // surfaces instead of treating a roof as the road.
     let hits = groundMeshes.length ? raycaster.intersectObjects(groundMeshes, false) : [];
     let valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
-    if (!valid.length && cityMeshes.length) {
-      hits = raycaster.intersectObjects(cityMeshes, false);
+    if (!valid.length && fallbackGroundMeshes.length) {
+      hits = raycaster.intersectObjects(fallbackGroundMeshes, false);
       valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
     }
     if (!valid.length) return Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null;
