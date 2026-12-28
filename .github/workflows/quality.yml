@@ -18,6 +18,10 @@ jobs:
         run: |
           node --check game/city-collision.mjs
           node --check game/bike-physics.mjs
+          node --check game/braking.mjs
+          node --check game/tyre-dynamics.mjs
+          node --check game/wheel-dynamics.mjs
+          node --check game/crash-dynamics.mjs
           node --check game/input-state.mjs
           node --check game/suspension.mjs
           node --check game/motorcycle-dynamics.mjs
@@ -36,6 +40,9 @@ jobs:
           node --check server/origin-policy.mjs
           node --check server/index.mjs
           node --input-type=module --check < game/realism.js
+          node --input-type=module --check < game/crash.js
+          node --input-type=module --check < game/rider-glb.js
+          node --input-type=module --check < game/sound.js
           node --input-type=module --check < game/track-assets.js
           node --input-type=module --check < game/weather.js
           node --input-type=module --check < game/environment-realism.js
@@ -49,5 +56,5 @@ jobs:
         run: npm ci --prefix server
       - name: Run deterministic gameplay and multiplayer tests
         run: |
-          node --test tests/city-collision.test.mjs tests/save-sanitizer.test.mjs tests/quests.test.mjs tests/bike-physics-parity.test.mjs tests/fuel-system.test.mjs tests/tyres.test.mjs tests/drivetrain.test.mjs tests/motorcycle-dynamics.test.mjs tests/foundation-regressions.test.mjs tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs tests/multiplayer-room-manager.test.mjs tests/multiplayer-origin-policy.test.mjs tests/multiplayer-client.test.mjs tests/multiplayer-guest-auth.test.mjs tests/day-night.test.mjs tests/race-ai.test.mjs tests/rescue.test.mjs
+          node --test tests/city-collision.test.mjs tests/save-sanitizer.test.mjs tests/quests.test.mjs tests/bike-physics-parity.test.mjs tests/fuel-system.test.mjs tests/tyres.test.mjs tests/drivetrain.test.mjs tests/motorcycle-dynamics.test.mjs tests/foundation-regressions.test.mjs tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs tests/multiplayer-room-manager.test.mjs tests/multiplayer-origin-policy.test.mjs tests/multiplayer-client.test.mjs tests/multiplayer-guest-auth.test.mjs tests/day-night.test.mjs tests/race-ai.test.mjs tests/rescue.test.mjs tests/braking.test.mjs tests/tyre-dynamics.test.mjs tests/wheel-dynamics.test.mjs tests/crash-dynamics.test.mjs tests/simulator-integration.test.mjs
           npm test --prefix server
