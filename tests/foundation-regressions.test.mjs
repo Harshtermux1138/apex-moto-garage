@@ -545,3 +545,11 @@ test("ABS and traction control settings persist and feed live simulation", async
   assert.ok(html.includes("tractionControl: tractionControlEnabled"));
   assert.ok(html.includes("absEnabled"));
 });
+
+
+test("service worker preloads the default city for offline app startup", async () => {
+  const sw = await read("../sw.js");
+  assert.ok(sw.includes('const CACHE = "apex-moto-v71"'));
+  assert.ok(sw.includes('const DEFAULT_CITY_MAP = "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(sw.includes("await cache.add(DEFAULT_CITY_MAP)"));
+});
