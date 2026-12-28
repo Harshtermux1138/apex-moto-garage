@@ -6,7 +6,7 @@ import { guestUserFromToken } from "./guest-auth.mjs";
 const PORT = Number(process.env.PORT || 8080);
 const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean));
 const MAX_PAYLOAD = 16 * 1024;
-const AUTH_TIMEOUT_MS = 15000;
+const GUEST_HANDSHAKE_TIMEOUT_MS = 15000;
 const MAX_MESSAGES_PER_SECOND = 35;
 
 const manager = new RoomManager({ maxPlayers: Number(process.env.ROOM_MAX_PLAYERS || 8) });
@@ -110,7 +110,7 @@ http.on("upgrade", (req, socket, head) => {
 
 wss.on("connection", (ws) => {
   const peer = { ws, user: null, roomId: null, messageWindow: Date.now(), messageCount: 0, alive: true };
-  peer.authTimer = setTimeout(() => { if (!peer.user) ws.close(4401, "Guest handshake timeout"); }, AUTH_TIMEOUT_MS);
+  peer.authTimer = setTimeout(() => { if (!peer.user) ws.close(4401, "Guest handshake timeout"); }, GUEST_HANDSHAKE_TIMEOUT_MS);
   peersBySocket.set(ws, peer);
   ws.on("pong", () => { peer.alive = true; });
   ws.on("message", (raw) => {
