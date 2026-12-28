@@ -161,7 +161,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       client = new MultiplayerClient({
         url: serverUrl,
         getAccessToken: async () => (await supabase.auth.getSession()).data.session?.access_token,
-        displayName: $("onlineName").value.trim() || session.user?.user_metadata?.display_name || "Rider",
+        displayName: session.user?.user_metadata?.display_name || "Rider",
         onMessage: handleMessage,
         onStatus: (value) => { if (value === "disconnected") { room = null; renderRoom(); clearRemotes(); setStatus("Disconnected from multiplayer", "error"); } }
       });
