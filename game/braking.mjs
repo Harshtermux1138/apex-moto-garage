@@ -7,7 +7,8 @@ export function stepBrakeSystem({
   brakeInput = 0,
   grip = 1,
   brakePower = 38,
-  frontBias = 0.72
+  frontBias = 0.72,
+  absEnabled = true
 } = {}) {
   const finite = (value, fallback) => Number.isFinite(value) ? value : fallback;
   const input = clamp(finite(brakeInput), 0, 1);
@@ -24,13 +25,13 @@ export function stepBrakeSystem({
   const rearCapacity = totalGripForce * (1 - frontLoadShare);
   const frontDemand = requestedDeceleration * frontShare;
   const rearDemand = requestedDeceleration * rearShare;
-  const frontModulation = frontDemand > 0 ? Math.min(1, frontCapacity / frontDemand) : 1;
-  const rearModulation = rearDemand > 0 ? Math.min(1, rearCapacity / rearDemand) : 1;
+  const frontModulation = absEnabled && frontDemand > 0 ? Math.min(1, frontCapacity / frontDemand) : 1;
+  const rearModulation = absEnabled && rearDemand > 0 ? Math.min(1, rearCapacity / rearDemand) : 1;
   const controlledDeceleration = frontDemand * frontModulation + rearDemand * rearModulation;
   const absModulation = requestedDeceleration > 0
     ? clamp(controlledDeceleration / requestedDeceleration, 0, 1)
     : 1;
-  const absActive = input > 0 && (frontModulation < 0.999 || rearModulation < 0.999);
+  const absActive = absEnabled && input > 0 && (frontModulation < 0.999 || rearModulation < 0.999);
   return {
     brakePower: input > 0 ? controlledDeceleration / tractionScale : 0,
     frontPressure: input * frontShare * frontModulation,
