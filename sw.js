@@ -1,9 +1,11 @@
-const CACHE = "apex-moto-v70";
+const CACHE = "apex-moto-v71";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./manifest.json",
+  // Preload the default 23.9 MB city so the first offline launch has its map.
+  "./glbs/downtown-los-angeles.glb",
   "./supabase-config.js",
   "./world.js",
   "./game/races.js",
