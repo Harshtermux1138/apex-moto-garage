@@ -536,7 +536,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
     if (dirLight) {
       dirLight.color.setHex(weatherKind === "clear" ? p.sun : 0xcbd7e4);
-      dirLight.intensity = p.sunInt * weatherDim;
+      dirLight.intensity = p.sunInt * weatherDim * (selectedMapId === "frostbay" ? 0.78 : 1);
     }
     const lampsOn = isNight || isRaining;
     streetLamps.forEach((b) => { b.visible = lampsOn; });
@@ -619,7 +619,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
       meshes.push(obstacle.mesh);
     }
     if (!meshes.length) return { x, z, collided: false };
-    const heights = [0.42, 0.92, 1.42], lateralOffsets = [-radius * 0.72, 0, radius * 0.72];
+// Frostbay collision candidates are limited to local chunks. Two rider-height sweeps
+    // keep triangle casts bounded on mobile instead of doing nine casts per movement.
+    const heights = districts[0]?.id === "frostbay" ? [0.62, 1.18] : [0.42, 0.92, 1.42];
+    const lateralOffsets = districts[0]?.id === "frostbay" ? [-radius * 0.55, radius * 0.55] : [-radius * 0.72, 0, radius * 0.72];
     let nearest = Infinity;
     const direction = new THREE.Vector3(dirX, 0, dirZ);
     for (const height of heights) for (const lateral of lateralOffsets) {
