@@ -17,7 +17,7 @@ test("weather never calls Color.set on a texture background", async () => {
 
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const world = await read("../world.js");
-  assert.match(world, /district === "town"[\\s\\S]*?BackSide_0/i);
+  assert.match(world, /:\\s*\\/BackSide_0\\/i\\.test\\(n\\)/);
   assert.match(world, /loadedDistrictBounds\\.set\\(district, districtBounds\\)/);
   assert.match(world, /function isCustomMapLoaded\\(x, z\\)/);
 });
