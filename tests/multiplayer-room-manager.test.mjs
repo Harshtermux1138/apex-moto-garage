@@ -84,6 +84,16 @@ test("invalid room code and full rooms are rejected", () => {
   assert.throws(() => manager.joinRoom("NOPE99", user("four")), /not found/);
 });
 
+test("trying to join a full room does not remove the rider from their current room", () => {
+  const manager = new RoomManager({ maxPlayers: 2 });
+  const current = manager.createRoom(user("rider-one"));
+  const full = manager.createRoom(user("rider-two"));
+  manager.joinRoom(full.code, user("rider-three"));
+  assert.throws(() => manager.joinRoom(full.code, user("rider-one")), /full/);
+  assert.equal(manager.roomForUser("rider-one").id, current.roomId);
+  assert.equal(manager.roomForUser("rider-one").players.has("rider-one"), true);
+});
+
 
 test("spawn sync positions riders in the shared world with bounded coordinates", () => {
   const manager = new RoomManager();
