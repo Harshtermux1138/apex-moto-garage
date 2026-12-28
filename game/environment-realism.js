@@ -148,19 +148,21 @@ export function addEnvironmentRealism(scene, track, options = {}) {
   rocks.castShadow = true;
   root.add(rocks);
 
-  const grass = new THREE.InstancedMesh(grassGeo, grassMat, 460);
-  for (let i = 0; i < 460; i++) {
-    const side = i % 2 ? 1 : -1;
-    const x = side * (21 + rand() * 63);
-    const z = -175 - rand() * 570;
-    const s = 0.35 + rand() * 1.05;
-    dummy.position.set(x, 0.45 * s, z);
-    dummy.rotation.set((rand() - 0.5) * 0.35, rand() * 6.28, (rand() - 0.5) * 0.35);
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix();
-    grass.setMatrixAt(i, dummy.matrix);
+  if (!winter) {
+    const grass = new THREE.InstancedMesh(grassGeo, grassMat, 460);
+    for (let i = 0; i < 460; i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = side * (21 + rand() * 63);
+      const z = -175 - rand() * 570;
+      const s = 0.35 + rand() * 1.05;
+      dummy.position.set(x, 0.45 * s, z);
+      dummy.rotation.set((rand() - 0.5) * 0.35, rand() * 6.28, (rand() - 0.5) * 0.35);
+      dummy.scale.set(s, s, s);
+      dummy.updateMatrix();
+      grass.setMatrixAt(i, dummy.matrix);
+    }
+    root.add(grass);
   }
-  root.add(grass);
 
   // Reflective roadside posts and readable route boards.
   const postGeo = new THREE.CylinderGeometry(0.12, 0.15, 1.2, 8);
