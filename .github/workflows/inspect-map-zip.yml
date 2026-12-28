@@ -1,0 +1,28 @@
+name: Inspect Northport map archive
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-map-zip.yml'
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract map archive and create inventory
+        run: |
+          mkdir -p /tmp/northport
+          unzip -q "Map/Northport_Winter_Loop_Highway_City_Kit.zip" -d /tmp/northport
+          find /tmp/northport -type f -printf '%P\t%s bytes\n' | sort > /tmp/northport-inventory.txt
+          cat /tmp/northport-inventory.txt
+          du -ah /tmp/northport | sort -h | tail -30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: northport-map-extracted
+          path: /tmp/northport
+          retention-days: 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: northport-map-inventory
+          path: /tmp/northport-inventory.txt
+          retention-days: 2
