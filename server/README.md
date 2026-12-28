@@ -7,7 +7,7 @@ A small authoritative WebSocket server for anonymous guest multiplayer, shared p
 - Device-local 256-bit guest token; the server hashes it into a stable guest player ID.
 - Private six-character room codes, public shared-world shards, and quick-match rooms.
 - Server-owned player movement; clients send bounded input only, never trusted positions.
-- 20 Hz simulation snapshots, 8-player room cap, bounded inputs, and message rate limits.
+- 20 Hz simulation snapshots, 20-player room cap, bounded inputs, and message rate limits.
 - 20-second disconnect grace period and seat restoration.
 - Health endpoint at `/healthz`.
 
