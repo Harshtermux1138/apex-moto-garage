@@ -412,7 +412,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     raycaster.set(rayOrigin, downDir);
     raycaster.far = originY + 250;
     const hits = raycaster.intersectObjects(groundMeshes, false);
-    if (!hits.length) return null;
+    if (!hits.length) { cachedGroundHeight = null; return null; }
 
     // Pick the highest surface at or just above the bike so it doesn't snap to a roof 60m up
     let best = hits[0].point.y;
