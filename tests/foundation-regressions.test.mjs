@@ -409,3 +409,12 @@ test("cornering grip limiter preserves steering direction and handles invalid in
   assert.ok(Number.isFinite(limitCorneringYawRate({ speed: NaN, yawRate: Infinity, grip: NaN })));
   assert.ok(calculateLeanAngle({ speed: 22, yawRate: right }) < 0);
 });
+
+test("recorded motorcycle audio adds speed-scaled wind and tyre noise", async () => {
+  const sound = await read("../game/sound.js");
+  const html = await read("../index.html");
+  assert.ok(sound.includes('windFilter.type = "bandpass"'));
+  assert.ok(sound.includes("0.18 * Math.pow(pace, 1.45)"));
+  assert.ok(sound.includes("set(windGain.gain, 0, 0.03)"));
+  assert.ok(html.includes("shiftDipTimer > 0, speedAbs"));
+});
