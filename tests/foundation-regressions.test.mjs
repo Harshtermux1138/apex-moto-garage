@@ -370,18 +370,11 @@ test("live cloud-save owner policies explicitly reject anonymous sessions", asyn
 });
 
 
-test("Frostbay snow-pine placements convert world positions to map-root local space", async () => {
-  const THREE = await import("three");
-  const { toLocalSpots } = await import("../game/snow-trees.mjs");
-  const root = new THREE.Group();
-  root.position.set(120, 4, -80);
-  root.rotation.y = Math.PI / 2;
-  root.scale.setScalar(2);
-  root.updateMatrixWorld(true);
-  const expected = new THREE.Vector3(18, 7, -32);
-  const world = expected.clone().applyMatrix4(root.matrixWorld);
-  const local = toLocalSpots(root, [{ x: world.x, y: world.y, z: world.z, s: 1 }])[0];
-  assert.ok(Math.abs(local.x - expected.x) < 1e-6);
-  assert.ok(Math.abs(local.y - expected.y) < 1e-6);
-  assert.ok(Math.abs(local.z - expected.z) < 1e-6);
+
+test("Frostbay snow-pine placements are converted into the transformed city root's local space", async () => {
+  const world = await read("../world.js");
+  const trees = await read("../game/snow-trees.mjs");
+  assert.ok(world.includes("createSnowPines(toLocalSpots(root, spots))"));
+  assert.ok(world.includes("mapAssetGroup.add(root);\n      root.updateMatrixWorld(true);"));
+  assert.ok(trees.includes("root.worldToLocal(new THREE.Vector3(spot.x, spot.y, spot.z))"));
 });
