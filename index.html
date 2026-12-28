@@ -32,13 +32,13 @@
 
   <div id="lobby">
     <div class="lobby-top">
-      <div class="event-pill">Live World Event</div>
+      <div class="event-pill">LIVE MULTIPLAYER WORLD</div>
       <button class="pill-btn" id="lobbyMuteBtn" type="button">Audio On</button>
     </div>
     <div class="lobby-center">
       <div class="logo-title">Apex Moto</div>
-      <button class="play-btn" id="playBtn" type="button">Play</button>
-      <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button">Online Multiplayer</button>
+      <button class="play-btn" id="playBtn" type="button">RIDE ONLINE</button>
+      <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button">ONLINE LOBBY</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage &amp; DNA</button>
     </div>
     <div class="lobby-ver">V2.2 GROUND-LOCK · <span id="zoneLobbyTag">DOWNTOWN</span></div>
@@ -456,7 +456,18 @@
     equipBike(state.bike);
 
     const lobby = document.getElementById("lobby");
-    document.getElementById("playBtn").onclick = () => { initEngineAudio(); if (!muted) setTimeout(() => engineSound?.play("start", 0.7), 250); navigator.wakeLock?.request("screen").catch(() => {}); lobby.classList.add("hidden"); };
+    document.getElementById("playBtn").onclick = async () => {
+      initEngineAudio();
+      try {
+        await online.enterGame();
+        if (!muted) setTimeout(() => engineSound?.play("start", 0.7), 250);
+        navigator.wakeLock?.request("screen").catch(() => {});
+        lobby.classList.add("hidden");
+      } catch (error) {
+        online.open();
+        showToast("MULTIPLAYER CONNECTION REQUIRED", "#f87171");
+      }
+    };
     document.getElementById("lobbyOpenBtn").onclick = () => { lobby.classList.remove("hidden"); stopEngineAudioHard(); };
     const muteBtn = document.getElementById("lobbyMuteBtn");
     muteBtn.textContent = muted ? "Muted" : "Audio On";

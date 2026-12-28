@@ -85,6 +85,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   const authView = $("authView"), roomView = $("roomView"), roomBox = $("onlineRoom");
   let supabase = riderAccount?.supabase || null, client = null, session = null, room = null, lastInputAt = 0, spawnSent = false;
   const remotes = new Map();
+  const roomWaiters = [];
   const canConnect = /^wss:\/\//i.test(serverUrl || "");
 
   function setStatus(message, kind = "") {
@@ -94,7 +95,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   function renderRoom() {
     roomBox.hidden = !room;
     if (!room) return;
-    $("onlineRoomCode").textContent = room.code || "QUICK MATCH";
+    $("onlineRoomCode").textContent = room.worldId ? "GLOBAL WORLD" : room.code || "QUICK MATCH";
     $("onlineRoomCount").textContent = `${room.players?.length || 1} / ${room.maxPlayers || 8} RIDERS`;
     $("onlinePlayers").replaceChildren(...(room.players || []).map((player) => {
       const li = document.createElement("li");
@@ -132,12 +133,13 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   function handleMessage(message) {
     if (message.type === "room_joined") {
       room = message;
+      for (const waiter of roomWaiters.splice(0)) { clearTimeout(waiter.timer); waiter.resolve(message); }
       spawnSent = false;
       renderRoom();
       const local = getLocalState();
       client?.setSpawn({ x: local.x, z: local.z, yaw: local.yaw });
       spawnSent = true;
-      setStatus("Room joined · waiting for riders", "good");
+      setStatus(room.worldId === "global" ? `Shared world connected · ${room.players?.length || 1} riders` : "Room joined · waiting for riders", "good");
     } else if (message.type === "snapshot") {
       updateSnapshot(message);
     } else if (message.type === "left_room") {
@@ -163,7 +165,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
         getAccessToken: async () => (await supabase.auth.getSession()).data.session?.access_token,
         displayName: session.user?.user_metadata?.display_name || "Rider",
         onMessage: handleMessage,
-        onStatus: (value) => { if (value === "disconnected") { room = null; renderRoom(); clearRemotes(); setStatus("Disconnected from multiplayer", "error"); } }
+        onStatus: (value) => { if (value === "disconnected") { room = null; renderRoom(); clearRemotes(); setStatus("Disconnected from multiplayer", "error"); for (const waiter of roomWaiters.splice(0)) { clearTimeout(waiter.timer); waiter.reject(new Error("Multiplayer connection closed")); } } }
       });
     }
     return client;
@@ -176,6 +178,31 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     }
     return connection;
   }
+  let enteringWorld = null;
+  async function enterGame() {
+    if (enteringWorld) return enteringWorld;
+    enteringWorld = (async () => {
+    const connection = await connect();
+    if (room && !room.privateRoom && room.worldId === "global") return room;
+    setStatus("Joining the shared world…");
+    const joined = new Promise((resolve, reject) => {
+      const waiter = { resolve, reject, timer: setTimeout(() => {
+        const index = roomWaiters.indexOf(waiter);
+        if (index >= 0) roomWaiters.splice(index, 1);
+        reject(new Error("The server did not confirm your shared-world entry. Tap Play to retry."));
+      }, 12000) };
+      roomWaiters.push(waiter);
+    });
+    if (!connection.joinWorld("global")) {
+      const waiter = roomWaiters.pop();
+      if (waiter) { clearTimeout(waiter.timer); waiter.reject(new Error("Could not send the shared-world join request")); }
+    }
+    return joined;
+    })();
+    try { return await enteringWorld; }
+    finally { enteringWorld = null; }
+  }
+
   async function runAction(action) {
     try { await action(); }
     catch (error) { setStatus(error?.message || "Could not complete online action", "error"); }
@@ -187,7 +214,10 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       session = data.session || null;
       showAccount(session?.user);
       if (!session) setStatus(riderAccountError?.message || "Restore your Rider ID to continue.", "error");
-      else setStatus(canConnect ? "Rider ID ready · multiplayer available" : "Rider ID ready · multiplayer server unavailable", canConnect ? "good" : "warning");
+      else {
+        setStatus(canConnect ? "Rider ID ready · joining shared world…" : "Rider ID ready · multiplayer server unavailable", canConnect ? "good" : "warning");
+        if (canConnect) enterGame().catch((joinError) => { setStatus(joinError?.message || "Multiplayer unavailable", "error"); root.classList.add("open"); });
+      }
       const code = riderAccount?.newRecoveryCode;
       if (code && session) {
         $("onlineRiderId").textContent = riderAccount.riderId;
@@ -258,6 +288,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
 
   return {
     open() { root.classList.add("open"); },
+    enterGame,
     update(now, dt) {
       for (const item of remotes.values()) {
         item.root.position.lerp(item.target, 1 - Math.exp(-8 * dt));
