@@ -822,7 +822,6 @@
       realismController.sample(dt * 1000, now, !document.hidden);
       if (done || !lobby.classList.contains("hidden")) respawn();
     }
-    let lastMobileRenderAt = 0;
     function tick(now) {
       const dt = Math.min((now - last) / 1000, 0.05); last = now;
       if (!paused && !appBackgrounded && crash.active) stepCrash(dt, now);
@@ -991,10 +990,9 @@
       }
       liveWeather.update(dt, bikeRoot.position);
       online.update(now, dt);
-      if (!isMobileRenderer || now - lastMobileRenderAt >= 1000 / 30) {
-        renderer.render(scene, cam);
-        lastMobileRenderAt = now;
-      }
+      // Render on every display refresh. The adaptive quality controller
+      // adjusts resolution/shadows instead of imposing a 30 FPS mobile cap.
+      renderer.render(scene, cam);
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
