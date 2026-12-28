@@ -339,6 +339,14 @@
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
+    const mapHud = (() => {
+      const el = document.createElement("div");
+      el.id = "apex-map-status";
+      el.style.cssText = "position:fixed;z-index:99998;top:10px;left:50%;transform:translateX(-50%);max-width:min(88vw,420px);padding:8px 12px;background:rgba(3,10,20,.88);color:#dbeafe;font:700 11px/1.4 system-ui,sans-serif;border:1px solid rgba(96,165,250,.45);border-radius:8px;text-align:center;pointer-events:none;letter-spacing:.3px";
+      el.textContent = "LOADING LOS ANGELES CITY…";
+      document.body.appendChild(el);
+      return el;
+    })();
     const perfHud = new URLSearchParams(location.search).has("perf") ? (() => {
       const el = document.createElement("div");
       el.id = "apex-perf-hud";
@@ -424,7 +432,21 @@
       renderer,
       isMobile: isMobileRenderer,
       theme: state.map,
+      onDistrictState: (id, status, detail = {}) => {
+        const label = ({ "los-angeles": "LOS ANGELES", manhattan: "MANHATTAN", seattle: "SEATTLE" })[id] || id.toUpperCase();
+        if (status === "loading") {
+          const pct = Number.isFinite(detail.progress) ? " " + detail.progress + "%" : "";
+          mapHud.textContent = "LOADING " + label + " CITY" + pct;
+          mapHud.style.display = "block";
+        } else if (status === "error" || status === "failed") {
+          mapHud.textContent = status === "failed" ? label + " CITY FAILED TO LOAD — CHECK CONNECTION" : label + " CITY LOAD INTERRUPTED — RETRYING…";
+          mapHud.style.display = "block";
+        } else if (status === "loaded") {
+          if (id === "los-angeles") mapHud.style.display = "none";
+        }
+      },
       onMapLoaded: (_root, box) => {
+        mapHud.style.display = "none";
         if (box && !box.isEmpty()) {
           const c = new THREE.Vector3();
           box.getCenter(c);
