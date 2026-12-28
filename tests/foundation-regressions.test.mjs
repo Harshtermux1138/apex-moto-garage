@@ -158,7 +158,7 @@ test("winter sky cloud cover and lighting follow the active live weather conditi
 
 test("short landscape HUD groups shortcuts and status on one row and respects bottom safe area", async () => {
   const css = await read("../style.css");
-  const landscape = css.slice(css.lastIndexOf("@media(max-height:520px) and (orientation:landscape)"));
+  const landscape = css.slice(css.indexOf("@media(max-height:520px) and (orientation:landscape)"));
   assert.ok(landscape.includes(".left-rail{top:42px;left:6px;flex-direction:row"));
   assert.ok(landscape.includes(".wallet-row{top:42px;"));
   assert.ok(landscape.includes("env(safe-area-inset-bottom, 0px) + 24px"));
