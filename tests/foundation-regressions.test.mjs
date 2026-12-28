@@ -576,7 +576,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v75"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v76"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -700,7 +700,8 @@ test("procedural city roads have texture UVs on boulevards and both flyover ramp
 test("minimap shows the generated city street network and race loop rather than a generic square grid", async () => {
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
-  assert.ok(gps.includes('ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT"'));
+  assert.ok(gps.includes('mapExpanded?"FULL CITY • 2 LEVELS":"MEGA CITY"'));
+  assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
 });
 
 
@@ -756,4 +757,36 @@ test("minimap is circular and can be tapped to expand and shrink", async () => {
   assert.ok(gps.includes('borderRadius: "50%"'));
   assert.ok(gps.includes('right: "56px"'));
   assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.485'));
+});
+
+test("procedural mega city has detailed grass, layered trees, facade architecture and curved interchange ramps", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("new THREE.CanvasTexture(grassCanvas)"));
+  assert.ok(city.includes("Procedural_Instanced_Grass_Blades"));
+  assert.ok(city.includes("Procedural_Instanced_Architectural_Podiums"));
+  assert.ok(city.includes("Procedural_Instanced_Architectural_Fins"));
+  assert.ok(city.includes("new THREE.SphereGeometry(3.5, 12, 9)"));
+  assert.ok(city.includes("addCurvedRamp([0,-520]"));
+  assert.ok(city.includes("addCurvedRamp([0,520]"));
+  assert.ok(city.includes("for (const path of curvedRampPaths)"));
+  assert.ok(city.includes("Edge lines and dashed centre markings follow the curved ramp elevation."));
+  assert.ok(city.includes("addPathMark([a[0], a[2]], [b[0], b[2]], 0.32, y + 0.008)"));
+  assert.ok(city.includes("Procedural_Instanced_Curved_Ramp_Piers"));
+  assert.ok(city.includes("Mark the two continuous ground corridors that pass beneath the decks."));
+  assert.ok(city.includes('"curved-ramp-pier"'));
+  assert.ok(city.includes("crossDeckHeight - deckHeight"));
+});
+
+test("expanded procedural minimap shows the full fixed north-up city and curved ramps", async () => {
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
+  assert.ok(gps.includes("mapExpanded ? [x * scale, z * scale]"));
+  assert.ok(gps.includes("FULL CITY • 2 LEVELS"));
+  assert.ok(gps.includes("rampCurve([0,-520]"));
+});
+
+test("procedural city uses the two-lane central boulevard for moving fallback traffic", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes('selectedMapId === "procedural-mega-city"'));
+  assert.ok(world.includes("car.visible = options.theme !== \"city\" || selectedMapId === \"procedural-mega-city\";"));
 });

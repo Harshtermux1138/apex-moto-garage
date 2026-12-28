@@ -6,6 +6,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const roadLines = [-1800, -1200, -600, 0, 600, 1200, 1800];
   const positions = [];
   const indices = [];
+  const rampSupportSites = [];
+  const curvedRampPaths = [];
   const uvs = [];
   const addQuad = (x0, z0, x1, z1, y0 = 0.035, y1 = y0) => {
     const base = positions.length / 3;
@@ -131,6 +133,42 @@ export function buildProceduralCity(THREE, roadMaterial) {
     indices.push(base,base+2,base+1,base,base+3,base+2);
   }
   addQuad(-crossDeckStart, -crossWidth/2, crossDeckStart, crossWidth/2, crossDeckHeight, crossDeckHeight);
+
+  // Four broad, bank-free curved connector ramps make the interchange read
+  // like a real cloverleaf instead of two isolated straight flyovers. Each
+  // ramp links the 8.5 m deck to the 17 m deck with a smooth height transition.
+  const addCurvedRamp = (p0, p1, p2, p3) => {
+    const segments = 36, half = 15;
+    const samples = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments, u = 1 - t;
+      const x = u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0];
+      const z = u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1];
+      const smooth = t*t*(3-2*t);
+      const y = deckHeight + (crossDeckHeight - deckHeight) * smooth;
+      samples.push([x, y, z]);
+      if (i > 5 && i < segments && i % 6 === 0) rampSupportSites.push([x, y, z]);
+    }
+    curvedRampPaths.push(samples);
+    const base = positions.length / 3;
+    for (let i = 0; i <= segments; i++) {
+      const prev = samples[Math.max(0, i - 1)], next = samples[Math.min(segments, i + 1)];
+      const dx = next[0] - prev[0], dz = next[2] - prev[2], len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len * half, nz = dx / len * half;
+      const [x, y, z] = samples[i];
+      positions.push(x + nx, y, z + nz, x - nx, y, z - nz);
+      uvs.push(i / segments * 3, 0, i / segments * 3, 1);
+    }
+    for (let i = 0; i < segments; i++) {
+      const a = base + i * 2, b = a + 2;
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  };
+  addCurvedRamp([0,-520], [290,-520], [520,-290], [520,0]);
+  addCurvedRamp([0,520], [290,520], [520,290], [520,0]);
+  addCurvedRamp([0,-520], [-290,-520], [-520,-290], [-520,0]);
+  addCurvedRamp([0,520], [-290,520], [-520,290], [-520,0]);
+
   const roadGeometry = new THREE.BufferGeometry();
   roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
@@ -165,6 +203,17 @@ export function buildProceduralCity(THREE, roadMaterial) {
     }
     for (let x = -extent + 24; x < extent; x += 48) addMark(x, z - 0.16, x + 22, z + 0.16);
   }
+  // Mark the two continuous ground corridors that pass beneath the decks.
+  for (let z = -extent + 28; z < extent; z += 48) {
+    addMark(-0.16, z, 0.16, z + 22);
+    addMark(-11.5, z, -11.2, z + 22);
+    addMark(11.2, z, 11.5, z + 22);
+  }
+  for (let x = -extent + 28; x < extent; x += 48) {
+    addMark(x, -0.16, x + 22, 0.16);
+    addMark(x, -11.5, x + 22, -11.2);
+    addMark(x, 11.2, x + 22, 11.5);
+  }
   for (let z = -deckStart + 35; z < deckStart; z += 48) {
     addMark(-0.16, z, 0.16, z + 22, deckHeight + 0.045);
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
@@ -184,6 +233,18 @@ export function buildProceduralCity(THREE, roadMaterial) {
       b[0] - nx, y, b[1] - nz, b[0] + nx, y, b[1] + nz);
     markIndices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   };
+  // Edge lines and dashed centre markings follow the curved ramp elevation.
+  for (const path of curvedRampPaths) {
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1];
+      const dx = b[0] - a[0], dz = b[2] - a[2], len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      const y = (a[1] + b[1]) * 0.5 + 0.065;
+      addPathMark([a[0] + nx * 13.5, a[2] + nz * 13.5], [b[0] + nx * 13.5, b[2] + nz * 13.5], 0.3, y);
+      addPathMark([a[0] - nx * 13.5, a[2] - nz * 13.5], [b[0] - nx * 13.5, b[2] - nz * 13.5], 0.3, y);
+      if (i % 2 === 0) addPathMark([a[0], a[2]], [b[0], b[2]], 0.32, y + 0.008);
+    }
+  }
   for (let i = 0; i < loopPath.length; i++) {
     const a = loopPath[i], b = loopPath[(i + 1) % loopPath.length];
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
@@ -206,13 +267,45 @@ export function buildProceduralCity(THREE, roadMaterial) {
 
   // Continuous grass/terrain is a valid low-speed ride surface across parks,
   // open plots and verges; buildings and trunks remain separate solid obstacles.
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(extent * 1.55, 128),
-    new THREE.MeshStandardMaterial({ color: 0x65796e, roughness: 1, metalness: 0, side: THREE.DoubleSide }));
+  // Procedural high-frequency grass texture: keeps the map self-contained while
+  // replacing the previous flat green disk with visible blades, colour variation,
+  // soil flecks and natural patching. The canvas is generated once per map.
+  const grassCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+  let grassMap = null;
+  if (grassCanvas) {
+    grassCanvas.width = grassCanvas.height = 512;
+    const gctx = grassCanvas.getContext("2d");
+    if (gctx) {
+      gctx.fillStyle = "#66865b"; gctx.fillRect(0, 0, 512, 512);
+      let grassSeed = 0x2f6e2b;
+      const grassRandom = () => { grassSeed = (grassSeed * 1664525 + 1013904223) >>> 0; return grassSeed / 4294967296; };
+      for (let i = 0; i < 15500; i++) {
+        const x = grassRandom() * 512, y = grassRandom() * 512;
+        const light = grassRandom();
+        gctx.strokeStyle = light > 0.52 ? "rgba(174,190,111,.34)" : "rgba(30,72,42,.28)";
+        gctx.lineWidth = 0.6 + grassRandom() * 1.2;
+        gctx.beginPath(); gctx.moveTo(x, y); gctx.lineTo(x + (grassRandom() - 0.5) * 4, y - 2 - grassRandom() * 8); gctx.stroke();
+      }
+      for (let i = 0; i < 1100; i++) {
+        gctx.fillStyle = grassRandom() > 0.5 ? "rgba(194,177,121,.10)" : "rgba(23,57,37,.12)";
+        gctx.beginPath(); gctx.arc(grassRandom() * 512, grassRandom() * 512, 1 + grassRandom() * 3, 0, Math.PI * 2); gctx.fill();
+      }
+      grassMap = new THREE.CanvasTexture(grassCanvas);
+      grassMap.wrapS = grassMap.wrapT = THREE.RepeatWrapping;
+      grassMap.repeat.set(42, 42);
+      grassMap.anisotropy = 4;
+      if (THREE.SRGBColorSpace) grassMap.colorSpace = THREE.SRGBColorSpace;
+    }
+  }
+  const groundMaterial = new THREE.MeshStandardMaterial({
+    color: grassMap ? 0xffffff : 0x65796e, map: grassMap, roughness: 1, metalness: 0, side: THREE.DoubleSide
+  });
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(extent * 1.55, 128), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.42;
   ground.name = "Procedural_City_Ground_Drivable";
   ground.userData.apexDrivable = true;
-  ground.receiveShadow = false;
+  ground.receiveShadow = true;
   root.add(ground);
 
   const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -227,6 +320,17 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 12000);
   windows.name = "Procedural_Instanced_Facade_Details";
   windows.castShadow = false;
+  // Layered podiums and vertical facade fins break up the old plain box
+  // silhouettes and give each block a more intentional contemporary-city form.
+  const podiums = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x8e9da5, roughness: 0.82, metalness: 0.08, vertexColors: true }), maxBuildings);
+  podiums.name = "Procedural_Instanced_Architectural_Podiums";
+  const facadeFins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xc4d0d3, roughness: 0.58, metalness: 0.12 }), maxBuildings * 8);
+  facadeFins.name = "Procedural_Instanced_Architectural_Fins";
+  const balconyBands = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xd4d8d4, roughness: 0.72, metalness: 0.08 }), maxBuildings * 3);
+  balconyBands.name = "Procedural_Instanced_Balcony_Bands";
   const roofGeometry = new THREE.BoxGeometry(1, 1, 1);
   const colliderGeometry = new THREE.BoxGeometry(1, 1, 1);
   const colliderMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -245,6 +349,21 @@ export function buildProceduralCity(THREE, roadMaterial) {
       minZ: z - depth / 2, maxZ: z + depth / 2
     });
   };
+  // Concrete columns support the sweeping connector decks at intervals.
+  const rampPiers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.9 }), rampSupportSites.length);
+  rampPiers.name = "Procedural_Instanced_Curved_Ramp_Piers";
+  const rampDummy = new THREE.Object3D();
+  rampSupportSites.forEach(([x, y, z], i) => {
+    rampDummy.position.set(x, y / 2, z);
+    rampDummy.scale.set(1.65, Math.max(1, y), 1.65);
+    rampDummy.rotation.set(0, 0, 0); rampDummy.updateMatrix();
+    rampPiers.setMatrixAt(i, rampDummy.matrix);
+    addObstacle(x, y / 2, z, 1.9, Math.max(1, y), 1.9, "curved-ramp-pier");
+  });
+  rampPiers.instanceMatrix.needsUpdate = true;
+  rampPiers.computeBoundingSphere();
+  root.add(rampPiers);
   const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa8b4, roughness: 0.82, vertexColors: true });
   const roofUnits = new THREE.InstancedMesh(roofGeometry, roofMaterial, maxBuildings);
   roofUnits.name = "Procedural_Instanced_Rooftop_Details";
@@ -273,6 +392,32 @@ export function buildProceduralCity(THREE, roadMaterial) {
         buildings.setMatrixAt(buildingCount, dummy.matrix);
         color.setHex(palette[Math.floor(random() * palette.length)]);
         buildings.setColorAt(buildingCount, color);
+        // Wider ground-floor podium, repeated vertical fins and a few balcony
+        // ledges create layered facades instead of featureless rectangular slabs.
+        dummy.position.set(x, 3.0, z);
+        dummy.scale.set(width * 1.12, 6, depth * 1.12);
+        dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        podiums.setMatrixAt(buildingCount, dummy.matrix);
+        color.setHex(0x89979b + Math.floor(random() * 0x171717));
+        podiums.setColorAt(buildingCount, color);
+        for (let fin = 0; fin < 4; fin++) {
+          const fx = x - width * 0.38 + fin * (width * 0.76 / 3);
+          for (const side of [-1, 1]) {
+            const fi = buildingCount * 8 + fin * 2 + (side > 0 ? 1 : 0);
+            dummy.position.set(fx, height * 0.52, z + side * (depth / 2 + 0.24));
+            dummy.scale.set(0.72, Math.max(8, height * 0.92), 0.38);
+            dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+            facadeFins.setMatrixAt(fi, dummy.matrix);
+          }
+        }
+        for (let band = 0; band < 3; band++) {
+          const bi = buildingCount * 3 + band;
+          const by = height * (0.28 + band * 0.24);
+          dummy.position.set(x, by, z);
+          dummy.scale.set(width * 1.045, 0.38, depth * 1.045);
+          dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+          balconyBands.setMatrixAt(bi, dummy.matrix);
+        }
         // Compact roof plant/utility block.
         dummy.position.set(x + width * 0.12, height + 1.2, z);
         dummy.scale.set(Math.min(12, width * 0.28), 2.4, Math.min(10, depth * 0.24));
@@ -329,13 +474,14 @@ export function buildProceduralCity(THREE, roadMaterial) {
   buildings.count = buildingCount;
   roofUnits.count = roofCount;
   windows.count = windowCount;
-  buildings.instanceMatrix.needsUpdate = true;
-  roofUnits.instanceMatrix.needsUpdate = true;
-  windows.instanceMatrix.needsUpdate = true;
-  buildings.computeBoundingSphere();
-  roofUnits.computeBoundingSphere();
-  windows.computeBoundingSphere();
-  root.add(buildings, roofUnits, windows, landmarkTowers);
+  podiums.count = buildingCount;
+  facadeFins.count = buildingCount * 8;
+  balconyBands.count = buildingCount * 3;
+  for (const mesh of [buildings, roofUnits, windows, podiums, facadeFins, balconyBands]) {
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }
+  root.add(buildings, podiums, facadeFins, balconyBands, roofUnits, windows, landmarkTowers);
 
   // Simple low-poly street trees, instanced into two draw calls.
   const treeSites = [];
@@ -351,20 +497,63 @@ export function buildProceduralCity(THREE, roadMaterial) {
       treeSites.push([x, z + (z > 0 ? -25 : 25)]);
     }
   }
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.55, 4.5, 6),
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.62, 4.8, 8),
     new THREE.MeshStandardMaterial({ color: 0x80624b, roughness: 1 }), treeSites.length);
-  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x4d8064, roughness: 1, flatShading: true }), treeSites.length);
+  const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x4f8757, roughness: 1 });
+  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(3.5, 12, 9), crownMaterial, treeSites.length);
+  const crownClusters = new THREE.InstancedMesh(new THREE.SphereGeometry(2.15, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0x659b5e, roughness: 1 }), treeSites.length * 2);
+  const branchGeometry = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5);
+  const branches = new THREE.InstancedMesh(branchGeometry,
+    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 2);
   for (let i = 0; i < treeSites.length; i++) {
     const [x, z] = treeSites[i], scale = 0.8 + random() * 0.7;
-    dummy.position.set(x, 2.25, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 6.0 * scale, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 2.4, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 6.1 * scale, z); dummy.scale.set(1.12 * scale, 1.2 * scale, 1.08 * scale); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
+    for (let side = 0; side < 2; side++) {
+      const angle = side * Math.PI + 0.45;
+      dummy.position.set(x + Math.cos(angle) * 1.65 * scale, 6.2 * scale, z + Math.sin(angle) * 1.65 * scale);
+      dummy.scale.set(1.0 * scale, 0.88 * scale, 1.0 * scale); dummy.updateMatrix();
+      crownClusters.setMatrixAt(i * 2 + side, dummy.matrix);
+      dummy.position.set(x + Math.cos(angle) * 0.72 * scale, 4.2 * scale, z + Math.sin(angle) * 0.72 * scale);
+      dummy.scale.set(0.8 * scale, 1.35 * scale, 0.8 * scale); dummy.rotation.set(0, 0, Math.PI / 4);
+      dummy.updateMatrix(); branches.setMatrixAt(i * 2 + side, dummy.matrix);
+    }
   }
   trunks.instanceMatrix.needsUpdate = true;
   crowns.instanceMatrix.needsUpdate = true;
-  root.add(trunks, crowns);
+  crownClusters.instanceMatrix.needsUpdate = true;
+  branches.instanceMatrix.needsUpdate = true;
+  root.add(trunks, branches, crowns, crownClusters);
   // Tree trunks are solid at riding height; keep foliage non-blocking.
-  for (const [x, z] of treeSites) addObstacle(x, 2.25, z, 1.25, 4.5, 1.25, "tree-trunk");
+  for (const [x, z] of treeSites) addObstacle(x, 2.4, z, 1.3, 4.8, 1.3, "tree-trunk");
+
+  // One instanced grass-blade batch adds actual 3D tufts to verges and park
+  // parcels. Road corridors and the outer circuit stay clear for riding.
+  const grassBladeCount = 5200;
+  const grassBlades = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.11, 0.72, 0.11),
+    new THREE.MeshStandardMaterial({ color: 0x8bad61, roughness: 1 }), grassBladeCount
+  );
+  grassBlades.name = "Procedural_Instanced_Grass_Blades";
+  let placedGrass = 0, attempts = 0;
+  while (placedGrass < grassBladeCount && attempts < grassBladeCount * 5) {
+    attempts++;
+    const x = (random() - 0.5) * extent * 2.7, z = (random() - 0.5) * extent * 2.7;
+    if (Math.abs(x) > extent * 1.35 || Math.abs(z) > extent * 1.35) continue;
+    if (roadLines.some((line) => Math.abs(x - line) < 27 || Math.abs(z - line) < 27)) continue;
+    if (Math.abs(Math.hypot(x, z) - loopEdge) < loopWidth + 18) continue;
+    if (Math.abs(x) < 30 || Math.abs(z) < 30) continue;
+    dummy.position.set(x, -0.05, z);
+    const height = 0.35 + random() * 0.65;
+    dummy.scale.set(0.7 + random() * 0.8, height, 0.7 + random() * 0.8);
+    dummy.rotation.set((random() - 0.5) * 0.2, random() * Math.PI, (random() - 0.5) * 0.2);
+    dummy.updateMatrix(); grassBlades.setMatrixAt(placedGrass++, dummy.matrix);
+  }
+  grassBlades.count = placedGrass;
+  grassBlades.instanceMatrix.needsUpdate = true;
+  grassBlades.frustumCulled = true;
+  root.add(grassBlades);
 
   // Flyover piers and restrained side rails add readable depth without shadows.
   const pierCount = 32;
