@@ -735,6 +735,7 @@ test("city has two grade-separated expressways with four gradual ramps", async (
   assert.ok(city.includes("crossRampStart = 1800, crossDeckStart = 1400, crossDeckHeight = 17"));
   assert.ok(city.includes("hA = crossDeckHeight * (tA * tA * (3 - 2 * tA))"));
   assert.ok(city.includes("hB = crossDeckHeight * (tB * tB * (3 - 2 * tB))"));
+  assert.ok(city.includes("indices.push(base,base+1,base+2,base,base+2,base+3); // west approach faces upward for ground raycasts"));
   assert.ok(city.includes("addQuad(-crossDeckStart, -crossWidth/2, crossDeckStart, crossWidth/2, crossDeckHeight, crossDeckHeight)"));
   assert.ok(gps.includes("Second elevated expressway and its four approach ramps"));
   assert.ok(gps.includes('stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]]'));
