@@ -68,7 +68,7 @@ export class RoomManager {
   quickMatch(user, now = Date.now()) {
     if (!user?.id) throw new Error("Authenticated user is required");
     const room = [...this.rooms.values()].find((candidate) =>
-      !candidate.privateRoom && candidate.players.size < this.maxPlayers
+      !candidate.privateRoom && !candidate.worldId && candidate.players.size < this.maxPlayers
     );
     if (room) return this.#join(room, user, now);
     if (this.users.has(user.id)) this.leave(user.id);
