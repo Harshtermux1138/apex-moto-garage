@@ -23,6 +23,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addQuad(x - width / 2, -extent, x + width / 2, extent);
   }
   for (const z of roadLines) {
+    // Replace the centre ground boulevard with the elevated east-west expressway below.
+    if (z === 0) continue;
     const width = Math.abs(z) === 1800 ? 38 : 30;
     addQuad(-extent, z - width / 2, extent, z + width / 2);
   }
@@ -100,6 +102,30 @@ export function buildProceduralCity(THREE, roadMaterial) {
     indices.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
   }
   addQuad(-flyoverWidth / 2, -deckStart, flyoverWidth / 2, deckStart, deckHeight, deckHeight);
+
+  // Second, east-west expressway crosses the north-south deck at a separate
+  // height. Four gradual approaches connect both elevated highways back to
+  // the ground boulevard grid, creating a real two-level interchange.
+  const crossWidth = 38, crossRampStart = 1800, crossDeckStart = 1400, crossDeckHeight = 17;
+  for (let i = 0; i < rampSteps; i++) {
+    const tA = i / rampSteps, tB = (i + 1) / rampSteps;
+    const hA = crossDeckHeight * (tA * tA * (3 - 2 * tA));
+    const hB = crossDeckHeight * (tB * tB * (3 - 2 * tB));
+    const xA = -crossRampStart + (crossRampStart - crossDeckStart) * tA;
+    const xB = -crossRampStart + (crossRampStart - crossDeckStart) * tB;
+    let base = positions.length / 3;
+    positions.push(xA,hA,-crossWidth/2, xA,hA,crossWidth/2, xB,hB,crossWidth/2, xB,hB,-crossWidth/2);
+    uvs.push(0,tA,1,tA,1,tB,0,tB);
+    indices.push(base,base+2,base+1,base,base+3,base+2);
+
+    const xrA = crossRampStart - (crossRampStart - crossDeckStart) * tA;
+    const xrB = crossRampStart - (crossRampStart - crossDeckStart) * tB;
+    base = positions.length / 3;
+    positions.push(xrA,hA,-crossWidth/2, xrA,hA,crossWidth/2, xrB,hB,crossWidth/2, xrB,hB,-crossWidth/2);
+    uvs.push(0,tA,1,tA,1,tB,0,tB);
+    indices.push(base,base+1,base+2,base,base+2,base+3);
+  }
+  addQuad(-crossDeckStart, -crossWidth/2, crossDeckStart, crossWidth/2, crossDeckHeight, crossDeckHeight);
   const roadGeometry = new THREE.BufferGeometry();
   roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
