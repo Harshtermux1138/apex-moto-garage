@@ -34,6 +34,16 @@ test("server simulates player motion from bounded input, not client position", (
   assert.ok(player.state.x !== 999);
 });
 
+test("server accepts only known bike models and publishes the selected model", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"));
+  manager.setInput("one", { bike: "grand-touring-bike" });
+  assert.equal(manager.roomForUser("one").players.get("one").state.bike, "grand-touring-bike");
+  manager.setInput("one", { bike: "../../index.html" });
+  assert.equal(manager.roomForUser("one").players.get("one").state.bike, "grand-touring-bike");
+  assert.equal(manager.snapshot(manager.roomForUser("one")).players[0].bike, "grand-touring-bike");
+});
+
 test("disconnect stops input and reconnect restores the same seat", () => {
   const manager = new RoomManager({ reconnectGraceMs: 10000 });
   const room = manager.createRoom(user("one"));
