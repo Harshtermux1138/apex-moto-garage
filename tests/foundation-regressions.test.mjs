@@ -33,6 +33,20 @@ test("city GLB keeps its authored street elevation instead of shifting to lowest
   assert.ok(!world.includes("root.position.y -= sourceBounds.min.y"));
 });
 
+test("mobile renderer starts at low resolution and disables city shadow maps", async () => {
+  const realism = await read("../game/realism.js");
+  assert.ok(realism.includes('low: { scale: 0.62, maxDpr: 0.9, shadows: false }'));
+  assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
+});
+
+test("city ground raycasts use a local spatial cell instead of every loaded mesh", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("const groundSpatialIndex = new Map()"));
+  assert.ok(world.includes('groundCandidates(x, z, "ground")'));
+  assert.ok(world.includes('groundCandidates(x, z, "fallback")'));
+  assert.ok(world.includes("groundSpatialIndex.clear()"));
+});
+
 test("city GLB material preparation helper is defined before use", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("function prepareCityMaterials(root)"));
