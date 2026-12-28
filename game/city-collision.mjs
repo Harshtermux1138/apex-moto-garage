@@ -22,13 +22,20 @@ export function sweptCircleAabbFirstHit(x, z, dx, dz, radius, box) {
   const minX = box.minX - radius, maxX = box.maxX + radius;
   const minZ = box.minZ - radius, maxZ = box.maxZ + radius;
   let enter = 0, exit = 1;
-  for (const [origin, delta, min, max] of [[x, dx, minX, maxX], [z, dz, minZ, maxZ]]) {
-    if (Math.abs(delta) < 1e-9) {
-      if (origin < min || origin > max) return null;
-      continue;
-    }
-    let a = (min - origin) / delta, b = (max - origin) / delta;
-    if (a > b) [a, b] = [b, a];
+  if (Math.abs(dx) < 1e-9) {
+    if (x < minX || x > maxX) return null;
+  } else {
+    let a = (minX - x) / dx, b = (maxX - x) / dx;
+    if (a > b) { const swap = a; a = b; b = swap; }
+    enter = Math.max(enter, a);
+    exit = Math.min(exit, b);
+    if (enter > exit) return null;
+  }
+  if (Math.abs(dz) < 1e-9) {
+    if (z < minZ || z > maxZ) return null;
+  } else {
+    let a = (minZ - z) / dz, b = (maxZ - z) / dz;
+    if (a > b) { const swap = a; a = b; b = swap; }
     enter = Math.max(enter, a);
     exit = Math.min(exit, b);
     if (enter > exit) return null;
