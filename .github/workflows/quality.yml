@@ -17,6 +17,7 @@ jobs:
       - name: Check gameplay module syntax
         run: |
           node --check game/bike-physics.mjs
+          node --check game/input-state.mjs
           node --input-type=module --check < game/realism.js
       - name: Run deterministic bike physics tests
-        run: node --test tests/bike-physics.test.mjs
+        run: node --test tests/bike-physics.test.mjs tests/input-state.test.mjs
