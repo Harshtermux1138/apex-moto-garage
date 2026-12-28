@@ -9,7 +9,7 @@ const MAX_PAYLOAD = 16 * 1024;
 const GUEST_HANDSHAKE_TIMEOUT_MS = 15000;
 const MAX_MESSAGES_PER_SECOND = 35;
 
-const manager = new RoomManager({ maxPlayers: Number(process.env.ROOM_MAX_PLAYERS || 8) });
+const manager = new RoomManager({ maxPlayers: Number(process.env.ROOM_MAX_PLAYERS || 20) });
 const peers = new Map();
 const peersBySocket = new WeakMap();
 const http = createServer((req, res) => {
