@@ -357,3 +357,6 @@ body.hud-hidden .top-group:last-child{display:none!important}
   .tach-wrap{bottom:-3px;transform:translateX(-50%) scale(.6)}
   .card{max-height:calc(100dvh - 8px)}
 }
+
+
+body.hud-hidden .top-group:first-child > #menuBtn{display:inline-flex!important;pointer-events:auto!important}
