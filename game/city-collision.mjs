@@ -14,3 +14,24 @@ export function isCityBuildingObstacle(size, isGround = false, isVehicle = false
   const height = Math.abs(Number(size.y) || 0);
   return height >= 1.5 && (width >= 0.05 || depth >= 0.05);
 }
+
+
+// Earliest intersection of a swept circular bike footprint with an AABB.
+// Expanding the box by the bike radius turns the sweep into a segment/slab test.
+export function sweptCircleAabbFirstHit(x, z, dx, dz, radius, box) {
+  const minX = box.minX - radius, maxX = box.maxX + radius;
+  const minZ = box.minZ - radius, maxZ = box.maxZ + radius;
+  let enter = 0, exit = 1;
+  for (const [origin, delta, min, max] of [[x, dx, minX, maxX], [z, dz, minZ, maxZ]]) {
+    if (Math.abs(delta) < 1e-9) {
+      if (origin < min || origin > max) return null;
+      continue;
+    }
+    let a = (min - origin) / delta, b = (max - origin) / delta;
+    if (a > b) [a, b] = [b, a];
+    enter = Math.max(enter, a);
+    exit = Math.min(exit, b);
+    if (enter > exit) return null;
+  }
+  return enter >= 0 && enter <= 1 ? enter : null;
+}
