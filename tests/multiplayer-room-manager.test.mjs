@@ -100,3 +100,15 @@ test("shared-world joins move a rider out of a private room", () => {
   assert.equal(shared.privateRoom, false);
   assert.equal(manager.roomForUser("one").worldId, "global");
 });
+
+
+test("shared world supports up to twenty riders before creating another shard", () => {
+  const manager = new RoomManager({ maxPlayers: 20 });
+  let joined;
+  for (let i = 0; i < 20; i++) joined = manager.joinWorld(user(`rider-${i}`), { worldId: "global" });
+  assert.equal(joined.maxPlayers, 20);
+  assert.equal(joined.players.length, 20);
+  const next = manager.joinWorld(user("rider-20"), { worldId: "global" });
+  assert.notEqual(next.roomId, joined.roomId);
+  assert.equal(next.players.length, 1);
+});
