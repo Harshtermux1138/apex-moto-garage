@@ -776,7 +776,7 @@
       document.body.classList.toggle("stealth-drive", h && stealthDrive);
     }
     const showAllUi = () => { document.body.classList.remove("hud-hidden"); syncHideUi(); };
-    hideUiBtn.onclick = showAllUi;
+    hideUiBtn.onclick = () => { document.body.classList.toggle("hud-hidden"); syncHideUi(); };
     restoreUiBtn.onclick = showAllUi;
     stealthDriveBtn.onclick = () => { stealthDrive = !stealthDrive; stealthDriveBtn.textContent = stealthDrive ? "Drive: ON" : "Drive: OFF"; syncHideUi(); };
     document.getElementById("fsBtn").onclick = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {} };
@@ -854,7 +854,7 @@
       const last = shown.at(-1);
       document.getElementById("dynoRead").textContent = `${Math.round(last.rpm * 13000)} RPM · TORQUE ${last.torque.toFixed(1)} · POWER ${last.power.toFixed(1)}`;
     }
-    function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); renderTab(); }
+    function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); modal.dataset.section = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab) ? "garage" : tab; dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); renderTab(); }
     const cityQuickBtn = document.getElementById("cityQuickBtn");
     if (cityQuickBtn) {
       cityQuickBtn.textContent = "CITY · " + (selectedCity.id === "northport" ? "NORTHPORT" : "PROCEDURAL");
