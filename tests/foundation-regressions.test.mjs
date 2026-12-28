@@ -629,7 +629,7 @@ test("procedural city includes a connected outer race loop and rideable terrain"
   const city = await read("../game/procedural-city.mjs");
   const world = await read("../world.js");
   assert.ok(city.includes("const loopEdge = 2050, loopWidth = 44, loopRadius = 200"));
-  assert.ok(city.includes("addPathRoad([...loopPath, loopPath[0]], loopWidth"));
+  assert.ok(city.includes("addPathRoad(loopPath, loopWidth"));
   assert.ok(city.includes("Procedural_City_Ground_Drivable"));
   assert.ok(city.includes("return { root, roads, ground, bounds, extent, obstacles }"));
   assert.ok(world.includes("district.grounds = [generated.roads, generated.ground]"));
@@ -699,7 +699,7 @@ test("outer race loop has lane markings on all four sides and skyline landmarks"
 test("race loop is rounded, closed, and joined to the outer boulevard branches", async () => {
   const city = await read("../game/procedural-city.mjs");
   assert.ok(city.includes("const loopEdge = 2050, loopWidth = 44, loopRadius = 200"));
-  assert.ok(city.includes("addPathRoad([...loopPath, loopPath[0]], loopWidth"));
+  assert.ok(city.includes("addPathRoad(loopPath, loopWidth"));
   assert.ok(city.includes("const loopTangent = loopEdge - loopRadius"));
   assert.ok(city.includes("const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400"));
 });
