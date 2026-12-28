@@ -1,39 +1,32 @@
 import { MultiplayerClient } from "./multiplayer-client.mjs";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 function makeRemoteBike(THREE, scene) {
   const root = new THREE.Group();
+  const bikeVisual = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.55, roughness: 0.38 });
   const accent = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45, roughness: 0.3 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.92 });
   const wheelGeo = new THREE.TorusGeometry(0.34, 0.085, 8, 18);
   for (const z of [-0.72, 0.72]) {
-    const wheel = new THREE.Mesh(wheelGeo, rubber);
-    wheel.rotation.y = Math.PI / 2;
-    wheel.position.set(0, 0.35, z);
-    root.add(wheel);
+    const wheel = new THREE.Mesh(wheelGeo, rubber); wheel.rotation.y = Math.PI / 2;
+    wheel.position.set(0, 0.35, z); bikeVisual.add(wheel);
   }
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 1.08), accent);
-  frame.position.set(0, 0.64, 0);
-  root.add(frame);
+  frame.position.set(0, 0.64, 0); bikeVisual.add(frame);
   const tank = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.48), dark);
-  tank.position.set(0, 0.86, -0.18);
-  root.add(tank);
+  tank.position.set(0, 0.86, -0.18); bikeVisual.add(tank);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.42), dark);
-  seat.position.set(0, 0.93, 0.35);
-  root.add(seat);
+  seat.position.set(0, 0.93, 0.35); bikeVisual.add(seat);
+  root.add(bikeVisual);
   const rider = new THREE.Group();
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.48, 4, 8), dark);
-  torso.position.set(0, 1.34, 0.12);
-  torso.rotation.x = -0.32;
+  torso.position.set(0, 1.34, 0.12); torso.rotation.x = -0.32;
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), accent);
-  helmet.position.set(0, 1.68, -0.18);
-  rider.add(torso, helmet);
-  root.add(rider);
-  root.visible = false;
-  scene.add(root);
-  return { root, target: new THREE.Vector3(), targetYaw: 0, name: "" };
+  helmet.position.set(0, 1.68, -0.18); rider.add(torso, helmet); root.add(rider);
+  root.visible = false; scene.add(root);
+  return { root, bikeVisual, target: new THREE.Vector3(), targetYaw: 0, name: "", bikeName: "" };
 }
-
 export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, riderAccount, riderAccountError }) {
   const root = document.createElement("section");
   root.id = "onlinePanel";
@@ -64,6 +57,38 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   let client = null, room = null, lastInputAt = 0, spawnSent = false;
   let reconnectTimer = null, reconnectAttempt = 0, reconnectEnabled = true;
   const remotes = new Map();
+  const remoteBikeCache = new Map();
+  const remoteBikeLoading = new Set();
+  const remoteBikeLoader = new GLTFLoader();
+  const validBikeModels = new Set(["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"]);
+  let lastBikeSent = null;
+
+  function installRemoteBike(item, template) {
+    item.bikeVisual.clear();
+    item.bikeVisual.add(template.clone(true));
+  }
+
+  function selectRemoteBike(item, bikeName) {
+    const selected = validBikeModels.has(bikeName) ? bikeName : "race-sport-bike";
+    if (item.bikeName === selected) return;
+    item.bikeName = selected;
+    const cached = remoteBikeCache.get(selected);
+    if (cached) { installRemoteBike(item, cached); return; }
+    if (remoteBikeLoading.has(selected)) return;
+    remoteBikeLoading.add(selected);
+    remoteBikeLoader.load(`./glbs/${selected}.glb`, (gltf) => {
+      const template = gltf.scene;
+      const remove = [];
+      template.traverse((node) => {
+        if (/_LOD[1-9]|^Puff|^Side_Stand/.test(node.name)) remove.push(node);
+        if (node.isMesh) { node.castShadow = false; node.receiveShadow = false; }
+      });
+      remove.forEach((node) => node.removeFromParent());
+      template.scale.setScalar(1.1); template.rotation.y = Math.PI;
+      remoteBikeCache.set(selected, template); remoteBikeLoading.delete(selected);
+      for (const remote of remotes.values()) if (remote.bikeName === selected) installRemoteBike(remote, template);
+    }, undefined, () => remoteBikeLoading.delete(selected));
+  }
   const roomWaiters = [];
   const canConnect = /^wss:\/\//i.test(serverUrl || "");
 
@@ -101,6 +126,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       if (!item) { item = makeRemoteBike(THREE, scene); remotes.set(player.id, item); }
       item.root.visible = player.connected !== false;
       item.name = player.name || "Rider";
+      selectRemoteBike(item, String(player.bike || "race-sport-bike"));
       item.target.set(Number(player.x) || 0, 0.08, Number(player.z) || 0);
       item.targetYaw = Number(player.yaw) || 0;
     }
@@ -116,6 +142,8 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       renderRoom();
       const local = getLocalState();
       client?.setSpawn({ x: local.x, z: local.z, yaw: local.yaw });
+      if (local.bike) client?.setBike(local.bike);
+      lastBikeSent = local.bike || null;
       spawnSent = true;
       setStatus(room.worldId === "global" ? `Shared world connected · ${room.players?.length || 1} riders` : "Room joined · waiting for riders", "good");
     } else if (message.type === "snapshot") {
@@ -254,9 +282,11 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
         item.root.position.lerp(item.target, 1 - Math.exp(-8 * dt));
         item.root.rotation.y += Math.atan2(Math.sin(item.targetYaw - item.root.rotation.y), Math.cos(item.targetYaw - item.root.rotation.y)) * (1 - Math.exp(-8 * dt));
       }
-      if (!client?.authenticated || !room || now - lastInputAt < 50) return;
-      lastInputAt = now;
+      if (!client?.authenticated || !room) return;
       const local = getLocalState();
+      if (local.bike && local.bike !== lastBikeSent) { client.setBike(local.bike); lastBikeSent = local.bike; }
+      if (now - lastInputAt < 50) return;
+      lastInputAt = now;
       client.sendInput({ throttle: local.throttle, brake: local.brake, boost: local.boost, steer: local.steer });
     },
     destroy() {
