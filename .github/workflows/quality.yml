@@ -21,6 +21,7 @@ jobs:
           node --check game/suspension.mjs
           node --check game/traffic-ai.mjs
           node --check game/multiplayer-client.mjs
+          node --check game/online-system.mjs
           node --check server/room-manager.mjs
           node --check server/index.mjs
           node --input-type=module --check < game/realism.js
