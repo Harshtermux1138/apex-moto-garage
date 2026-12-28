@@ -1,0 +1,231 @@
+// Deterministic, instanced city built from reusable geometry. No external map download.
+export function buildProceduralCity(THREE, roadMaterial) {
+  const root = new THREE.Group();
+  root.name = "apex-procedural-mega-city";
+  const extent = 2200;
+  const roadLines = [-1800, -1200, -600, 0, 600, 1200, 1800];
+  const positions = [];
+  const indices = [];
+  const addQuad = (x0, z0, x1, z1, y0 = 0.035, y1 = y0) => {
+    const base = positions.length / 3;
+    positions.push(x0, y0, z0, x1, y0, z0, x1, y1, z1, x0, y1, z1);
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  };
+  // Connected 4-lane boulevard grid. The centre north/south corridor is
+  // reserved for the elevated expressway so there is no duplicate road deck.
+  for (const x of roadLines) {
+    if (x === 0) continue;
+    const width = Math.abs(x) === 1800 ? 38 : 30;
+    addQuad(x - width / 2, -extent, x + width / 2, extent);
+  }
+  for (const z of roadLines) {
+    const width = Math.abs(z) === 1800 ? 38 : 30;
+    addQuad(-extent, z - width / 2, extent, z + width / 2);
+  }
+  // Elevated central expressway with long, gradual ramps and a level bridge deck.
+  const flyoverX = 0, flyoverWidth = 38, rampStart = 2100, deckStart = 1550, deckHeight = 8.5;
+  const rampSteps = 16;
+  for (let i = 0; i < rampSteps; i++) {
+    const zA = -rampStart + (rampStart - deckStart) * i / rampSteps;
+    const zB = -rampStart + (rampStart - deckStart) * (i + 1) / rampSteps;
+    const yA = deckHeight * i / rampSteps, yB = deckHeight * (i + 1) / rampSteps;
+    const base = positions.length / 3;
+    positions.push(flyoverX - flyoverWidth / 2, yA, zA, flyoverX + flyoverWidth / 2, yA, zA,
+      flyoverX + flyoverWidth / 2, yB, zB, flyoverX - flyoverWidth / 2, yB, zB);
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    const zC = rampStart - (rampStart - deckStart) * i / rampSteps;
+    const zD = rampStart - (rampStart - deckStart) * (i + 1) / rampSteps;
+    const yC = deckHeight * i / rampSteps, yD = deckHeight * (i + 1) / rampSteps;
+    const base2 = positions.length / 3;
+    positions.push(flyoverX - flyoverWidth / 2, yC, zC, flyoverX + flyoverWidth / 2, yC, zC,
+      flyoverX + flyoverWidth / 2, yD, zD, flyoverX - flyoverWidth / 2, yD, zD);
+    indices.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
+  }
+  addQuad(-flyoverWidth / 2, -deckStart, flyoverWidth / 2, deckStart, deckHeight, deckHeight);
+  const roadGeometry = new THREE.BufferGeometry();
+  roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  roadGeometry.setIndex(indices);
+  roadGeometry.computeVertexNormals();
+  roadGeometry.computeBoundingBox();
+  const roads = new THREE.Mesh(roadGeometry, roadMaterial);
+  roads.name = "Procedural_RoadSurface_Drivable";
+  roads.userData.apexDrivable = true;
+  roads.frustumCulled = true;
+  roads.receiveShadow = false;
+  root.add(roads);
+
+  // A single lightweight marking mesh: dashed lane dividers and centre lines.
+  const markPositions = [], markIndices = [];
+  const addMark = (x0, z0, x1, z1, y = 0.075) => {
+    const b = markPositions.length / 3;
+    markPositions.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
+    markIndices.push(b, b + 2, b + 1, b, b + 3, b + 2);
+  };
+  for (const x of roadLines) {
+    if (x === 0) continue;
+    for (const laneOffset of [-7.5, 7.5]) {
+      for (let z = -extent + 28; z < extent; z += 48) addMark(x + laneOffset - 0.13, z, x + laneOffset + 0.13, z + 22);
+    }
+    for (let z = -extent + 24; z < extent; z += 48) addMark(x - 0.16, z, x + 0.16, z + 22);
+  }
+  for (const z of roadLines) {
+    for (const laneOffset of [-7.5, 7.5]) {
+      for (let x = -extent + 28; x < extent; x += 48) addMark(x, z + laneOffset - 0.13, x + 22, z + laneOffset + 0.13);
+    }
+    for (let x = -extent + 24; x < extent; x += 48) addMark(x, z - 0.16, x + 22, z + 0.16);
+  }
+  for (let z = -deckStart + 35; z < deckStart; z += 48) {
+    addMark(-0.16, z, 0.16, z + 22, deckHeight + 0.045);
+    addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
+    addMark(11.2, z, 11.5, z + 22, deckHeight + 0.045);
+  }
+  const markingGeometry = new THREE.BufferGeometry();
+  markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
+  markingGeometry.setIndex(markIndices);
+  markingGeometry.computeVertexNormals();
+  const markings = new THREE.Mesh(markingGeometry, new THREE.MeshBasicMaterial({ color: 0xf4e8b0, side: THREE.DoubleSide }));
+  markings.name = "Procedural_Lane_Markings";
+  root.add(markings);
+
+  // Matte ground plane and park plots. They are scenery only, never bike contact.
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(extent * 2 + 160, extent * 2 + 160),
+    new THREE.MeshStandardMaterial({ color: 0x65796e, roughness: 1, metalness: 0 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.42;
+  ground.name = "Procedural_City_Ground";
+  ground.receiveShadow = false;
+  root.add(ground);
+
+  const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.04, vertexColors: true });
+  const maxBuildings = 180;
+  const buildings = new THREE.InstancedMesh(buildingGeometry, buildingMaterial, maxBuildings);
+  buildings.name = "Procedural_Instanced_Buildings";
+  buildings.castShadow = false;
+  buildings.receiveShadow = false;
+  const windowGeometry = new THREE.BoxGeometry(1, 1, 0.12);
+  const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.12, emissive: 0x10263b, emissiveIntensity: 0.28, vertexColors: true });
+  const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 12000);
+  windows.name = "Procedural_Instanced_Facade_Details";
+  windows.castShadow = false;
+  const roofGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa8b4, roughness: 0.82, vertexColors: true });
+  const roofUnits = new THREE.InstancedMesh(roofGeometry, roofMaterial, maxBuildings);
+  roofUnits.name = "Procedural_Instanced_Rooftop_Details";
+  roofUnits.castShadow = false;
+
+  let seed = 0x51a7c3;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const palette = [0x8296a5, 0xb5b9b3, 0x6d8796, 0xc1ad91, 0x75818c, 0x9cabb4, 0x8b9b91];
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  let buildingCount = 0, windowCount = 0, roofCount = 0;
+  for (let ix = 0; ix < roadLines.length - 1; ix++) {
+    for (let iz = 0; iz < roadLines.length - 1; iz++) {
+      const cellX = (roadLines[ix] + roadLines[ix + 1]) / 2;
+      const cellZ = (roadLines[iz] + roadLines[iz + 1]) / 2;
+      // Four buildings per block leave open courtyards and sight lines.
+      for (const ox of [-145, 145]) for (const oz of [-145, 145]) {
+        if (buildingCount >= maxBuildings) continue;
+        const width = 46 + random() * 42, depth = 44 + random() * 42, height = 28 + random() * 108;
+        const x = cellX + ox + (random() - 0.5) * 34;
+        const z = cellZ + oz + (random() - 0.5) * 34;
+        dummy.position.set(x, height / 2, z);
+        dummy.scale.set(width, height, depth);
+        dummy.rotation.set(0, (Math.floor(random() * 4) * Math.PI) / 2, 0);
+        dummy.updateMatrix();
+        buildings.setMatrixAt(buildingCount, dummy.matrix);
+        color.setHex(palette[Math.floor(random() * palette.length)]);
+        buildings.setColorAt(buildingCount, color);
+        // Compact roof plant/utility block.
+        dummy.position.set(x + width * 0.12, height + 1.2, z);
+        dummy.scale.set(Math.min(12, width * 0.28), 2.4, Math.min(10, depth * 0.24));
+        dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        roofUnits.setMatrixAt(roofCount, dummy.matrix);
+        color.setHex(0x788894 + Math.floor(random() * 0x202020));
+        roofUnits.setColorAt(roofCount++, color);
+        const columns = Math.max(2, Math.min(6, Math.floor(width / 8)));
+        const floors = Math.max(3, Math.min(12, Math.floor(height / 5.2)));
+        for (let floor = 1; floor < floors; floor++) {
+          for (let col = 0; col < columns; col++) {
+            if (windowCount >= 12000) break;
+            const wx = x - width * 0.36 + col * (width * 0.72 / Math.max(1, columns - 1));
+            const wy = floor * (height / floors) + 2.2;
+            for (const side of [-1, 1]) {
+              if (windowCount >= 12000) break;
+              dummy.position.set(wx, wy, z + side * (depth / 2 + 0.07));
+              dummy.scale.set(2.2, 1.25, 0.12);
+              dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+              windows.setMatrixAt(windowCount, dummy.matrix);
+              color.setHex(random() > 0.78 ? 0xf2d9a0 : 0x70a8c8);
+              windows.setColorAt(windowCount++, color);
+            }
+          }
+        }
+        buildingCount++;
+      }
+    }
+  }
+  buildings.count = buildingCount;
+  roofUnits.count = roofCount;
+  windows.count = windowCount;
+  buildings.instanceMatrix.needsUpdate = true;
+  roofUnits.instanceMatrix.needsUpdate = true;
+  windows.instanceMatrix.needsUpdate = true;
+  buildings.computeBoundingSphere();
+  roofUnits.computeBoundingSphere();
+  windows.computeBoundingSphere();
+  root.add(buildings, roofUnits, windows);
+
+  // Simple low-poly street trees, instanced into two draw calls.
+  const treeSites = [];
+  for (const x of roadLines) {
+    if (x === 0) continue;
+    for (let z = -extent + 90; z <= extent - 90; z += 150) {
+      treeSites.push([x + (x > 0 ? -25 : 25), z]);
+    }
+  }
+  for (const z of roadLines) {
+    for (let x = -extent + 90; x <= extent - 90; x += 150) {
+      if (Math.abs(x) < 55 && Math.abs(z) < 1700) continue;
+      treeSites.push([x, z + (z > 0 ? -25 : 25)]);
+    }
+  }
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.55, 4.5, 6),
+    new THREE.MeshStandardMaterial({ color: 0x80624b, roughness: 1 }), treeSites.length);
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x4d8064, roughness: 1, flatShading: true }), treeSites.length);
+  for (let i = 0; i < treeSites.length; i++) {
+    const [x, z] = treeSites[i], scale = 0.8 + random() * 0.7;
+    dummy.position.set(x, 2.25, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 6.0 * scale, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
+  }
+  trunks.instanceMatrix.needsUpdate = true;
+  crowns.instanceMatrix.needsUpdate = true;
+  root.add(trunks, crowns);
+
+  // Flyover piers and restrained side rails add readable depth without shadows.
+  const pierCount = 32;
+  const piers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.9 }), pierCount * 2);
+  const rails = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1.1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xd3dbe0, roughness: 0.7, metalness: 0.12 }), 2);
+  for (let i = 0; i < pierCount; i++) {
+    const z = -deckStart + 50 + i * ((deckStart * 2 - 100) / (pierCount - 1));
+    for (const x of [-19, 19]) {
+      dummy.position.set(x, deckHeight / 2, z); dummy.scale.set(1.4, deckHeight, 1.4); dummy.updateMatrix();
+      piers.setMatrixAt(i * 2 + (x > 0 ? 1 : 0), dummy.matrix);
+    }
+  }
+  piers.instanceMatrix.needsUpdate = true;
+  for (const x of [-18.5, 18.5]) {
+    dummy.position.set(x, deckHeight + 0.55, 0); dummy.scale.set(0.5, 1.1, deckStart * 2); dummy.updateMatrix();
+    rails.setMatrixAt(x > 0 ? 1 : 0, dummy.matrix);
+  }
+  rails.instanceMatrix.needsUpdate = true;
+  root.add(piers, rails);
+
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  return { root, roads, bounds, extent };
+}
