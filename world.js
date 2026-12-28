@@ -836,11 +836,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   function findGroundPosition(bounds, preferredX = 0, preferredZ = 0) {
     if (!bounds || bounds.isEmpty()) return null;
-    // The procedural city has a known, validated road crossing at its spawn.
-    // Avoid the expensive full-map candidate sweep during first launch.
+    // Spawn on the ground-level east/south city boulevard intersection,
+    // away from the stacked 17 m flyover crossing at the map origin. This
+    // prevents the first camera view from starting on a blank upper deck.
     if (selectedMapId === "procedural-mega-city") {
-      const y = castGroundAt(0, 0, null);
-      return y === null ? null : { x: 0, y, z: 0 };
+      const spawnX = 600, spawnZ = 600;
+      const y = castGroundAt(spawnX, spawnZ, null);
+      return y === null ? null : { x: spawnX, y, z: spawnZ };
     }
     const size = bounds.getSize(new THREE.Vector3());
     const marginX = Math.min(20, size.x * 0.12);
