@@ -183,6 +183,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const streetLamps = [];
   const streetLampLights = [];
   const groundMeshes = [];
+  const cityMeshes = [];
   let isRaining = false, isNight = false, currentHour = new Date().getHours();
   let lastClockCheck = 0;
   const loadedDistrictBounds = new Map();
@@ -237,7 +238,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   // Exactly one authored city is loaded for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
-    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 }
+    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], failures: 0, retryAt: 0 }
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
@@ -261,6 +262,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const index = groundMeshes.indexOf(mesh);
       if (index !== -1) groundMeshes.splice(index, 1);
     }
+    for (const mesh of district.meshes) {
+      const index = cityMeshes.indexOf(mesh);
+      if (index !== -1) cityMeshes.splice(index, 1);
+    }
     district.root.traverse((object) => {
       if (!object.isMesh) return;
       object.geometry?.dispose?.();
@@ -276,6 +281,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.root = null;
     district.bounds = null;
     district.grounds = [];
+    district.meshes = [];
     loadedDistrictBounds.delete(district.id);
     lastGroundSampleAt = 0;
     district.state = "idle";
@@ -287,7 +293,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.state = "error";
     district.retryAt = performance.now() + Math.min(30000, 1500 * (2 ** Math.min(5, district.failures - 1)));
     console.warn("Apex world: city district load failed", district.id, error);
-    options.onDistrictState?.(district.id, district.state, { attempt: district.failures, retryInMs: Math.max(0, district.retryAt - performance.now()) });
+    const reason = error?.message || (Number.isFinite(error?.target?.status) ? `HTTP ${error.target.status}` : String(error || "Unknown GLB loading error"));
+    options.onDistrictState?.(district.id, district.state, { attempt: district.failures, retryInMs: Math.max(0, district.retryAt - performance.now()), error: reason });
   }
 
   function loadDistrict(district) {
@@ -311,6 +318,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
       root.traverse((object) => {
         if (!object.isMesh) return;
+        district.meshes.push(object);
         object.castShadow = false;
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         const materialNames = materials.map((material) => material?.name || "").join(" ");
@@ -327,6 +335,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       mapAssetGroup.add(root);
       district.bounds = new THREE.Box3().setFromObject(root);
       district.grounds.forEach((mesh) => groundMeshes.push(mesh));
+      district.meshes.forEach((mesh) => cityMeshes.push(mesh));
       district.state = "loaded";
       district.failures = 0;
       district.retryAt = 0;
@@ -427,7 +436,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   let lastGroundSampleAt = 0, lastGroundX = NaN, lastGroundZ = NaN, cachedGroundHeight = 0;
 
   function getGroundHeight(x, z, currentY = 0) {
-    if (!groundMeshes.length) return 0;
+    if (!groundMeshes.length && !cityMeshes.length) return 0;
     const now = performance.now();
     if (now - lastGroundSampleAt < 90 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 8) return cachedGroundHeight;
     lastGroundSampleAt = now;
@@ -436,18 +445,18 @@ export function createApexWorld(scene, dirLight, options = {}) {
     rayOrigin.set(x, originY, z);
     raycaster.set(rayOrigin, downDir);
     raycaster.far = originY + 250;
-    const hits = raycaster.intersectObjects(groundMeshes, false);
-    if (!hits.length) { cachedGroundHeight = null; return null; }
 
-    // Pick the highest surface at or just above the bike so it doesn't snap to a roof 60m up
-    let best = hits[0].point.y;
-    for (const h of hits) {
-      if (h.point.y <= currentY + 3.2 && h.point.y > best) {
-        best = h.point.y;
-      } else if (h.point.y < best && best > currentY + 4) {
-        best = h.point.y;
-      }
+    // Prefer authored road/ground meshes. If their names were not recognized or
+    // the rider is over an unclassified road tile, fall back to nearby low city
+    // surfaces instead of treating a roof as the road.
+    let hits = groundMeshes.length ? raycaster.intersectObjects(groundMeshes, false) : [];
+    let valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
+    if (!valid.length && cityMeshes.length) {
+      hits = raycaster.intersectObjects(cityMeshes, false);
+      valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
     }
+    if (!valid.length) return Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null;
+    const best = valid.reduce((height, hit) => Math.max(height, hit.point.y), -Infinity);
     cachedGroundHeight = best;
     return best;
   }
