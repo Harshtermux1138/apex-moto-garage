@@ -295,7 +295,7 @@ test("Frostbay avoids merged-mesh collision raycasts and only samples its expres
   assert.ok(world.includes("raycaster.intersectObjects(meshes, false)"));
   assert.ok(world.includes("FM_Urban_SnowyGround: [0x8795a3"));
   assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
-  assert.ok(html.includes('world.getGroundHeight(0, -88.7, 12)'));
+  assert.ok(html.includes('world.getGroundHeight(3.4624, -94.1754, 12)'));
 });
 
 test("custom city maps build spatial building obstacles and resolve swept bike movement", async () => {
