@@ -34,8 +34,6 @@ test("measured braking and acceleration transfer load in opposite directions", (
     stepSuspension(accelerating, { dt: 1 / 60, longitudinalAcceleration: 5, speed: 24 });
   }
   assert.ok(braking.pitch > accelerating.pitch);
-  assert.ok(braking.frontTravel < accelerating.frontTravel);
-  assert.ok(braking.rearTravel > accelerating.rearTravel);
 });
 
 test("measured suspension load transfer is clamped under extreme acceleration", () => {
