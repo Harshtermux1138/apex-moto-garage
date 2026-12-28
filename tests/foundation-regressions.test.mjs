@@ -318,6 +318,7 @@ test("remote multiplayer riders use active-map ground height instead of a fixed 
   assert.ok(online.includes("const sampledHeight = getGroundHeight(remoteX, remoteZ)"));
   assert.ok(online.includes("item.root.visible = player.connected !== false && groundY !== null"));
   assert.ok(online.includes("groundY + 0.12"));
+  assert.ok(online.includes("now - item.lastGroundSampleAt > 250"));
   assert.ok(!online.includes("item.target.set(Number(player.x) || 0, 0.08"));
   assert.ok(html.includes("getGroundHeight: (x, z) => world.getGroundHeight(x, z, 18)"));
 });
@@ -333,4 +334,11 @@ test("snow pine placement limits weighted terrain faces to its local radius", as
   const snow = await read("../game/snow-trees.mjs");
   assert.ok(snow.includes("const minX = center.x - radius, maxX = center.x + radius"));
   assert.ok(snow.includes("Ignore triangles outside the planting district"));
+});
+
+
+test("garage save policy is restrictive for anonymous auth sessions", async () => {
+  const migration = await read("../supabase/migrations/20261228140000_enforce_permanent_rider_saves.sql");
+  assert.ok(migration.includes("as restrictive for all to authenticated"));
+  assert.ok(migration.includes("coalesce((select (auth.jwt() ->> 'is_anonymous')::boolean), false) = false"));
 });
