@@ -483,6 +483,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
         district.root.updateMatrixWorld(true);
         district.bounds = generated.bounds;
         district.meshes = [generated.roads];
+        district.collisionMeshes = generated.obstacles.map((obstacle) => obstacle.mesh);
+        for (const obstacle of generated.obstacles) {
+          const minCellX = Math.floor(obstacle.minX / cityObstacleCellSize), maxCellX = Math.floor(obstacle.maxX / cityObstacleCellSize);
+          const minCellZ = Math.floor(obstacle.minZ / cityObstacleCellSize), maxCellZ = Math.floor(obstacle.maxZ / cityObstacleCellSize);
+          for (let cx = minCellX; cx <= maxCellX; cx++) for (let cz = minCellZ; cz <= maxCellZ; cz++) {
+            const key = groundCellKey(cx, cz);
+            let bucket = cityObstacleIndex.get(key);
+            if (!bucket) { bucket = []; cityObstacleIndex.set(key, bucket); }
+            bucket.push(obstacle);
+          }
+        }
         district.grounds = [generated.roads];
         district.drivable = [generated.roads];
         groundMeshes.push(generated.roads);
@@ -821,6 +832,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   function findGroundPosition(bounds, preferredX = 0, preferredZ = 0) {
     if (!bounds || bounds.isEmpty()) return null;
+    // The procedural city has a known, validated road crossing at its spawn.
+    // Avoid the expensive full-map candidate sweep during first launch.
+    if (selectedMapId === "procedural-mega-city") {
+      const y = castGroundAt(0, 0, null);
+      return y === null ? null : { x: 0, y, z: 0 };
+    }
     const size = bounds.getSize(new THREE.Vector3());
     const marginX = Math.min(20, size.x * 0.12);
     const marginZ = Math.min(20, size.z * 0.12);
