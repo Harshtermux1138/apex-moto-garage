@@ -6,7 +6,7 @@ test("quest completion preserves overflow and can advance multiple tiers", () =>
   const state = { quests: {} };
   const rewards = [];
   const quests = createQuestSystem({ state, onReward: (...args) => rewards.push(args) });
-  assert.equal(quests.add("distance", 4500), 2);
+  assert.equal(quests.add("distance", 6500), 2);
   const distance = quests.list().find((quest) => quest.name === "Road Warrior");
   assert.equal(distance.tier, 3);
   assert.equal(distance.progress, 500);
