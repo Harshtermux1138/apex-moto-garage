@@ -23,7 +23,7 @@ jobs:
           node --check game/drivetrain.mjs
           node --check game/tyres.mjs
           node --check game/fuel-system.mjs
-          node --check game/quests.js
+          node --input-type=module --check < game/quests.js
           node --check game/traffic-ai.mjs
           node --check game/multiplayer-client.mjs
           node --check game/online-system.mjs
