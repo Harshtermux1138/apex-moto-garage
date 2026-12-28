@@ -193,6 +193,7 @@
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
     import { stepSuspension } from "./game/suspension.mjs";
     import { calculateLeanAngle } from "./game/motorcycle-dynamics.mjs";
+    import { engineTorqueMultiplier } from "./game/drivetrain.mjs";
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
@@ -753,13 +754,13 @@
           speed,
           throttle: lobby.classList.contains("hidden") && (input.gas || input.nitro),
           brake: lobby.classList.contains("hidden") && input.brake,
-          acceleration: baseAccel * (manualGear ? gSpec[2] : 1),
+          acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm),
           brakePower: 38 + (state.brk - 1) * 7,
           traction: surfaceGrip,
           speedLimit: lobby.classList.contains("hidden") ? gearCapSpd : bikeMaxSpd,
           reverseLimit: 10,
           idleDrag: lobby.classList.contains("hidden") ? 1.5 : 2.5,
-          engineBrake: manualGear ? 0.55 + gearIdx * 0.12 : 0.42,
+          engineBrake: 0.28 + gSpec[2] * 0.25,
           aeroDrag: 0.00035,
           dt
         });
