@@ -267,6 +267,8 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
   assert.ok(html.includes("world.findGroundPosition(box, c.x, c.z)"));
   assert.ok(html.includes("world.getGroundHeight(3.4624, -94.1754, 12)"));
+  assert.ok(html.includes("frostbayGroundY === null ? null : { x: 3.4624, z: -94.1754, y: frostbayGroundY }"));
+  assert.ok(!html.includes("world.getGroundHeight(3.4624, -94.1754, 12) ?? 11.4374"));
   assert.ok(html.includes("renderer.toneMappingExposure = isFrostbayWorld ? 0.9 : 1.16"));
   assert.ok(html.includes("realismController.setQuality(\"low\")"));
   assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z)"));
