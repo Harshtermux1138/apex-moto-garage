@@ -690,7 +690,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
     raycaster.far = Math.max(500, originY - minY + 100);
     const hits = raycaster.intersectObjects(district.drivable, false);
     const valid = hits.filter((hit) => {
-      if (hit.point.y < minY - 2 || hit.point.y > maxY + 2) return false;
+      if (hit.point.y < minY - 2 || hit.point.y > maxY + 2 || !hit.face?.normal) return false;
+      const normalY = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y;
+      if (normalY < 0.55) return false;
       if (district.id !== "frostbay") return true;
       const mats = Array.isArray(hit.object.material) ? hit.object.material : [hit.object.material];
       return /FM_Wet_Winter_Asphalt/i.test(mats[hit.face?.materialIndex || 0]?.name || "");
