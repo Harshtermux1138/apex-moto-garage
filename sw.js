@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v55";
+const CACHE = "apex-moto-v56";
 const ASSETS = [
   "./",
   "./index.html",
@@ -65,8 +65,9 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin === self.location.origin && url.pathname.endsWith(".glb")) {
-    // Big model files: serve the saved copy (bump CACHE to replace one)
-    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => save(e.request, res))));
+    // City GLBs: prefer the deployed file, then fall back to an offline saved copy.
+    // This avoids pinning an incomplete or stale model response as the permanent source.
+    e.respondWith(fetch(e.request).then((res) => save(e.request, res)).catch(() => caches.match(e.request)));
   } else if (url.origin === self.location.origin) {
     // Network first so new deploys show up; cache is the offline fallback
     e.respondWith(
