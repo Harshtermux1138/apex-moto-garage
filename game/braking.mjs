@@ -10,7 +10,7 @@ export function stepBrakeSystem({
   frontBias = 0.72,
   absEnabled = true
 } = {}) {
-  const finite = (value, fallback) => Number.isFinite(value) ? value : fallback;
+  const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
   const input = clamp(finite(brakeInput), 0, 1);
   const tyreGrip = clamp(finite(grip, 1), 0.1, 1.5);
   const requestedPower = Math.max(0, finite(brakePower, 38)) * input;

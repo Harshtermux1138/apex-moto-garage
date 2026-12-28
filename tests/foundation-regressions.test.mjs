@@ -426,7 +426,7 @@ test("engine RPM uses inertial response and clutch coupling", async () => {
   assert.ok(drivetrain.includes("export function stepEngineRpm"));
   assert.ok(drivetrain.includes("const response = target > prior ? 8.5 : 5.2"));
   assert.ok(html.includes("stepEngineRpm(smoothedRpm"));
-  assert.ok(html.includes("clutchEngagement: gearIdx === 1"));
+  assert.ok(html.includes("clutchEngagement: clutchEngagement * (gearIdx === 1"));
 });
 
 test("rider animation responds to measured longitudinal weight transfer", async () => {
@@ -449,8 +449,8 @@ test("gear changes briefly disengage and progressively re-engage the clutch", as
 test("brake controller distributes pressure front/rear and limits deceleration with ABS", async () => {
   const braking = await read("../game/braking.mjs");
   const html = await read("../index.html");
-  assert.ok(braking.includes("frontPressure: input * frontShare * absModulation"));
-  assert.ok(braking.includes("rearPressure: input * rearShare * absModulation"));
+  assert.ok(braking.includes("frontPressure: input * frontShare * frontModulation"));
+  assert.ok(braking.includes("rearPressure: input * rearShare * rearModulation"));
   assert.ok(braking.includes("const controlledDeceleration = frontDemand * frontModulation + rearDemand * rearModulation"));
   assert.ok(html.includes("stepBrakeSystem({"));
   assert.ok(html.includes("brakePower: braking.brakePower"));
@@ -460,7 +460,7 @@ test("ABS brake output remains bounded on wet and snow grip", async () => {
   const braking = await read("../game/braking.mjs");
   assert.ok(braking.includes("const totalGripForce = 9.81 * tyreGrip * 1.08"));
   assert.ok(braking.includes("const frontLoadShare = clamp(0.58 + input * 0.12, 0.55, 0.72)"));
-  assert.ok(braking.includes("absActive: input > 0 && absActive"));
+  assert.ok(braking.includes("absActive: absEnabled && input > 0 && (frontModulation < 0.999 || rearModulation < 0.999)"));
   assert.ok(braking.includes("clamp(finite(grip, 1), 0.1, 1.5)"));
 });
 
@@ -510,8 +510,8 @@ test("dashboard displays live ABS and traction-control intervention", async () =
   const html = await read("../index.html");
   const css = await read("../style.css");
   assert.ok(html.includes('id="assistHud"'));
-  assert.ok(html.includes('assistHud.dataset.abs = braking.absActive'));
-  assert.ok(html.includes('assistHud.dataset.tc = tyreResponse.intervention'));
+  assert.ok(html.includes('assistHud.dataset.abs = absEnabled ? (braking.absActive'));
+  assert.ok(html.includes('assistHud.dataset.tc = tractionControlEnabled ? (tyreResponse.intervention'));
   assert.ok(css.includes(".assist-hud[data-abs=\"active\"]"));
 });
 
