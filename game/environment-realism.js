@@ -109,7 +109,17 @@ export function addEnvironmentRealism(scene, track, options = {}) {
     crowns.setColorAt(i, winter ? new THREE.Color(0x52685a) : new THREE.Color().setHSL(0.25 + rand() * 0.09, 0.32 + rand() * 0.18, 0.22 + rand() * 0.12));
   });
   trunks.castShadow = crowns.castShadow = true;
-  root.add(trunks, crowns);\n  if (winter && treeSpots.length) {\n    const snowCaps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.65, 1), new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.94 }), treeSpots.length);\n    treeSpots.forEach((t, i) => {\n      dummy.position.set(t.x, 7.0 * t.s, t.z);\n      dummy.scale.set(t.s, t.s * 0.48, t.s);\n      dummy.updateMatrix();\n      snowCaps.setMatrixAt(i, dummy.matrix);\n    });\n    root.add(snowCaps);\n  }
+  root.add(trunks, crowns);
+  if (winter && treeSpots.length) {
+    const snowCaps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.65, 1), new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.94 }), treeSpots.length);
+    treeSpots.forEach((t, i) => {
+      dummy.position.set(t.x, 7.0 * t.s, t.z);
+      dummy.scale.set(t.s, t.s * 0.48, t.s);
+      dummy.updateMatrix();
+      snowCaps.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(snowCaps);
+  }
 
   const bushes = new THREE.InstancedMesh(bushGeo, bushMat, 210);
   for (let i = 0; i < 210; i++) {
