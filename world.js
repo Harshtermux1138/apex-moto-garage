@@ -177,29 +177,39 @@ function loadProps(group, rails, winter) {
 // Prepare authored city GLB materials after loading. Keep this pass conservative:
  // preserve the source PBR values while ensuring texture color spaces and mobile-safe filtering.
 function prepareCityMaterials(root, mapId = "") {
-  // Frostbay's GLB omits baseColorFactor for several named Blender materials.
-  // glTF defaults those materials to pure white, washing out concrete and steel.
-  const frostbayPalette = {
-    FM_Fresh_WinterSnow: 0xd5dde5,
-    FM_Seawall_Concrete: 0x737f8b,
-    FM_Urban_SnowyGround: 0xb9c5cf,
-    FM_Viaduct_Concrete: 0x7e8994,
-    FM_Plaza_SnowStone: 0xaeb9c4,
-    FM_Struct_DarkSteel: 0x273443,
-    FM_Nordic_PineGreen: 0x29483d,
-    FM_Tower_GraniteStone: 0x687584,
-    FM_Midrise_WarmStone: 0x92877d,
-    FM_Midrise_SlateBrick: 0x465563
+  // Frostbay has flat PBR material slots but no image textures/UV maps. Rebuild
+  // the missing colour separation in material space instead of leaving snow
+  // pure white and asphalt almost black. Emissive signs/windows stay untouched.
+  const palette = {
+    FM_Fresh_WinterSnow: [0xb8c5d1, 0.9, 0.0],
+    FM_Urban_SnowyGround: [0x8795a3, 0.92, 0.0],
+    FM_Seawall_Concrete: [0x667582, 0.88, 0.0],
+    FM_Viaduct_Concrete: [0x5e6c7a, 0.86, 0.0],
+    FM_Plaza_SnowStone: [0x9ba8b4, 0.82, 0.0],
+    FM_Harbor_Bay_Water: [0x17465c, 0.28, 0.12],
+    FM_Wet_Winter_Asphalt: [0x303b47, 0.84, 0.03],
+    FM_Road_WhiteLine: [0xcbd5df, 0.5, 0.0],
+    FM_Struct_DarkSteel: [0x344454, 0.48, 0.72],
+    FM_Tower_GraniteStone: [0x788491, 0.72, 0.12],
+    FM_Tower_ObsidianGlass: [0x1b3044, 0.2, 0.34],
+    FM_Tower_SteelBlueGlass: [0x294760, 0.24, 0.3],
+    FM_Facade_MullionMetal: [0x425465, 0.42, 0.72],
+    FM_Midrise_WarmStone: [0x9a8977, 0.78, 0.04],
+    FM_Midrise_SlateBrick: [0x65717e, 0.84, 0.05],
+    FM_Nordic_PineGreen: [0x315b49, 0.9, 0.0],
+    FM_Tree_Bark: [0x554238, 0.9, 0.0]
   };
   root.traverse((object) => {
     if (!object.isMesh) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (!material) continue;
-      if (mapId === "frostbay" && Object.hasOwn(frostbayPalette, material.name)) {
-        material.color?.setHex(frostbayPalette[material.name]);
-        material.roughness = Math.max(0.48, material.roughness ?? 0.7);
-        material.metalness = Math.min(0.32, material.metalness ?? 0);
+      if (mapId === "frostbay" && palette[material.name]) {
+        const [color, roughness, metalness] = palette[material.name];
+        material.color?.setHex(color);
+        material.roughness = roughness;
+        material.metalness = metalness;
+        if (material.name === "FM_Harbor_Bay_Water") material.envMapIntensity = 0.65;
       }
       for (const [key, texture] of Object.entries(material)) {
         if (!texture?.isTexture) continue;
@@ -207,9 +217,7 @@ function prepareCityMaterials(root, mapId = "") {
         texture.anisotropy = Math.min(4, texture.anisotropy || 1);
         texture.needsUpdate = true;
       }
-      if ("envMapIntensity" in material && !Number.isFinite(material.envMapIntensity)) {
-        material.envMapIntensity = 1;
-      }
+      if ("envMapIntensity" in material && !Number.isFinite(material.envMapIntensity)) material.envMapIntensity = 1;
       material.needsUpdate = true;
     }
   });
@@ -415,6 +423,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
           ? /Map_Interconnected_Grand_Expressways/i.test(meshNames)
           : (/Ground|Street|Road|Highway|Bridge/i.test(meshNames)
             || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
+        const isFrostbayAsphalt = selectedMapId === "frostbay"
+          && materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || ""));
+        const isFrostbayTerrain = selectedMapId === "frostbay"
+          && materials.some((material) => /FM_Urban_SnowyGround|FM_Plaza_SnowStone/i.test(material?.name || ""));
+        if (isFrostbayAsphalt) district.drivable.push(object);
         let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
           meshBounds = new THREE.Box3().setFromObject(object);
@@ -423,7 +436,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
           isBroadFlatSurface = meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)
             && horizontalArea >= 25
             && meshBounds.max.y <= sourceBounds.min.y + cityVerticalSpan * 0.42;
-          if (isBroadFlatSurface && !isGround) district.fallbackGrounds.push(object);
+          if ((isBroadFlatSurface && !isGround) || isFrostbayTerrain) district.fallbackGrounds.push(object);
         }
         object.receiveShadow = isGround;
         object.frustumCulled = true;
@@ -627,9 +640,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   function getGroundHeight(x, z, currentY = 0) {
     if (!groundMeshes.length && !fallbackGroundMeshes.length) return null;
     const now = performance.now();
-    const frostbay = selectedMapId === "frostbay";
-    if (now - lastGroundSampleAt < (frostbay ? 110 : 45)
-      && Math.hypot(x - lastGroundX, z - lastGroundZ) < (frostbay ? 2.2 : 0.75)) return cachedGroundHeight;
+    if (now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75) return cachedGroundHeight;
     lastGroundSampleAt = now;
     lastGroundX = x; lastGroundZ = z;
     cachedGroundHeight = castGroundAt(x, z, currentY);
