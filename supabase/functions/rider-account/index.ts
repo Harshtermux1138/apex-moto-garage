@@ -39,6 +39,21 @@ Deno.serve(async (req) => {
     }
     const displayName = String(body?.displayName || "Rider").replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Rider";
     const email = `rider-${riderId.slice(4).toLowerCase()}@riders.apexmoto.invalid`;
+    if (body.action === "rotate") {
+      const token = req.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "");
+      if (!token) return send({ error: "Sign in first to refresh this Rider's recovery code." }, 401, origin);
+      const publicClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
+      const { data: authData, error: authError } = await publicClient.auth.getUser(token);
+      if (authError || !authData.user || authData.user.user_metadata?.rider_id !== riderId) {
+        return send({ error: "The signed-in Rider could not be verified." }, 401, origin);
+      }
+      const { data, error } = await admin.auth.admin.updateUserById(authData.user.id, {
+        password: recoveryCode,
+        user_metadata: { ...authData.user.user_metadata, rider_id: riderId, display_name: displayName }
+      });
+      if (error) return send({ error: "Could not refresh this Rider's recovery code." }, 400, origin);
+      return send({ ok: true, riderId, userId: data.user.id }, 200, origin);
+    }
     if (body.action === "link") {
       const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
       if (!token) return send({ error: "Sign in first to secure this Rider ID." }, 401, origin);
