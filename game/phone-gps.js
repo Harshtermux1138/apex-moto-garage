@@ -61,6 +61,17 @@ export function createPhoneGps(scene, { track, onToast }) {
     ctx.lineTo(hx, hz2);
     ctx.stroke();
 
+    // New districts branch off the original highway to the east.
+    ctx.strokeStyle = "rgba(148,163,184,0.55)";
+    ctx.lineWidth = 3;
+    const route = [[0, -260], [900, -260], [1750, -260], [1750, -140], [2070, -140], [2070, -260]];
+    ctx.beginPath();
+    route.forEach(([x, z], i) => {
+      const px = (x - pos.x) * scale, pz = (z - pos.z) * scale;
+      if (i === 0) ctx.moveTo(px, pz); else ctx.lineTo(px, pz);
+    });
+    ctx.stroke();
+
     ctx.strokeStyle = "rgba(56,189,248,0.65)";
     ctx.lineWidth = 3;
     ctx.beginPath();
