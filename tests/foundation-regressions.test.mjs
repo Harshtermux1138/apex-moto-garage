@@ -16,16 +16,20 @@ test("weather never calls Color.set on a texture background", async () => {
   assert.ok(weather.includes("if (scene.background?.isColor) scene.background.setHex(next.fog);"));
 });
 
-test("only Downtown Los Angeles is exposed as a playable city map", async () => {
+test("Downtown Los Angeles and Northport are selectable authored city maps", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
-  assert.ok(html.includes('cityMap: "los-angeles"'));
-  assert.ok(html.includes('state.cityMap = "los-angeles"'));
+  assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
   assert.ok(html.includes("Downtown Los Angeles"));
+  assert.ok(html.includes("Northport Winter Metropolis"));
+  assert.ok(html.includes('cityQuickBtn.addEventListener("click", () => {'));
   assert.ok(!html.includes("data-city-map"));
   assert.ok(!html.includes("Frostbay Megalopolis"));
-  assert.ok(world.includes('const selectedMapId = "los-angeles"'));
-  assert.ok(world.includes('url: "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
+  assert.ok(world.includes("/Road|Street|Highway|Bridge|Asphalt|Carriageway|Expressway|DriveLane/i"));
+  assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
+  assert.ok(world.includes('Object.hasOwn(cityMaps, options.cityMap)'));
 });
 
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
@@ -90,7 +94,8 @@ test("city GLB material preparation helper is defined before use", async () => {
 test("selected city district invokes the map-loaded callback with its map id", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
-  assert.ok(world.includes('const selectedMapId = "los-angeles"'));
+  assert.ok(world.includes('Object.hasOwn(cityMaps, options.cityMap)'));
+  assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
   assert.ok(world.includes('url: "./glbs/downtown-los-angeles.glb"'));
   assert.ok(world.includes("ring <= 16"));
 });
@@ -267,6 +272,7 @@ test("saved winter world theme is preserved after save sanitization", async () =
   const html = await read("../index.html");
   const sanitizer = await read("../game/save-sanitizer.mjs");
   assert.ok(sanitizer.includes('state.map = ["winter", "city"].includes(source.map)'));
+  assert.ok(sanitizer.includes('state.cityMap = ["los-angeles", "northport"].includes(source.cityMap)'));
   assert.ok(!html.includes('if (state.map === "winter") state.map = "city"'));
   assert.ok(html.includes('isWinter: state.map !== "city"'));
 });
@@ -283,7 +289,7 @@ test("Los Angeles map spawn uses a verified road hit and never guesses a stale w
   const html = await read("../index.html");
   const world = await read("../world.js");
   assert.ok(!html.includes("SPAWNS[0]"));
-  assert.ok(html.includes('state.cityMap = "los-angeles"'));
+  assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
   assert.ok(html.includes("bikeRoot.visible = false"));
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));

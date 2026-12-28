@@ -328,7 +328,7 @@
     // This build uses one validated city map only. Override legacy local/cloud
     // saves so no rider can be sent back to the unusable previous road maps.
     state.map = "city";
-    state.cityMap = "los-angeles";
+    state.cityMap = ["los-angeles", "northport"].includes(state.cityMap) ? state.cityMap : "los-angeles";
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
@@ -360,13 +360,13 @@
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
-    // Downtown Los Angeles is the sole active world. Legacy map choices are
-    // intentionally removed so saved selections cannot load old road assets.
+    // Keep one authored world resident at a time for mobile memory and GPU safety.
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
     const CITY_MAPS = [
-      { id: "los-angeles", name: "Downtown Los Angeles", file: "glbs/downtown-los-angeles.glb" }
+      { id: "los-angeles", name: "Downtown Los Angeles", file: "glbs/downtown-los-angeles.glb" },
+      { id: "northport", name: "Northport Winter Metropolis", file: "glbs/northport-winter-loop.glb" }
     ];
-    const selectedCity = CITY_MAPS[0];
+    const selectedCity = CITY_MAPS.find((city) => city.id === state.cityMap) || CITY_MAPS[0];
     const mapHud = (() => {
       const el = document.createElement("div");
       el.id = "apex-map-status";
@@ -840,8 +840,15 @@
     function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); renderTab(); }
     const cityQuickBtn = document.getElementById("cityQuickBtn");
     if (cityQuickBtn) {
-      cityQuickBtn.textContent = "CITY · " + selectedCity.name.toUpperCase();
-      cityQuickBtn.addEventListener("click", () => openModal("settings"));
+      cityQuickBtn.textContent = "CITY · " + (selectedCity.id === "northport" ? "NORTHPORT" : "LOS ANGELES");
+      cityQuickBtn.addEventListener("click", () => {
+        const nextCity = CITY_MAPS.find((city) => city.id !== state.cityMap) || CITY_MAPS[0];
+        state.cityMap = nextCity.id;
+        saveLocal();
+        cityQuickBtn.disabled = true;
+        cityQuickBtn.textContent = "LOADING · " + (nextCity.id === "northport" ? "NORTHPORT" : "LOS ANGELES");
+        location.reload();
+      });
     }
     function renderTab() {
       if (activeTab === "dna") {
