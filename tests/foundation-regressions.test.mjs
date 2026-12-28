@@ -472,3 +472,13 @@ test("traction control is wired into the riding speed step, not multiplayer snap
   assert.ok(speedStep >= 0 && tractionAcceleration > speedStep);
   assert.ok(html.includes("acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm) * clutchEngagement"));
 });
+
+
+test("front and rear wheel meshes use independent angular velocities", async () => {
+  const html = await read("../index.html");
+  const wheel = await read("../game/wheel-dynamics.mjs");
+  assert.ok(html.includes("stepWheelAngularVelocity(wp.omega"));
+  assert.ok(html.includes("wp.axle === \"front\" ? braking.frontPressure : braking.rearPressure"));
+  assert.ok(html.includes("wp.omega = wheelStep.omega"));
+  assert.ok(wheel.includes("const targetOmega = speed / radius"));
+});
