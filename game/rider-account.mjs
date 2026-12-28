@@ -54,6 +54,23 @@ export async function createRiderAccount({ url, publishableKey }) {
     if (!restored.error && restored.data.session) user = restored.data.user;
   }
 
+  if (user && validId(user.user_metadata?.rider_id) && deviceIdentity?.riderId !== user.user_metadata.rider_id) {
+    // Older Rider accounts may have been created before on-device recovery was added.
+    // Rotate the recovery credential while the existing authenticated session is valid,
+    // then save it locally so this device can reopen the same Rider automatically.
+    const riderId = user.user_metadata.rider_id;
+    const recoveryCode = randomBase32(16);
+    const { error } = await supabase.functions.invoke("rider-account", {
+      body: { action: "rotate", riderId, recoveryCode, displayName: user.user_metadata?.display_name || `RIDER-${riderId.slice(4)}` }
+    });
+    if (error) throw new Error(`Could not save a new recovery code for this Rider: ${error.message || "identity service request failed"}`);
+    const refreshed = await supabase.auth.signInWithPassword({ email: emailFor(riderId), password: recoveryCode });
+    if (refreshed.error || !refreshed.data.session) throw new Error("Recovery code was updated but this Rider could not be reopened. Reload to retry.");
+    user = refreshed.data.user;
+    newRecoveryCode = recoveryCode;
+    storeDeviceIdentity(riderId, recoveryCode);
+  }
+
   if (user && !validId(user.user_metadata?.rider_id)) {
     const riderId = `APX-${randomBase32(5)}`;
     const recoveryCode = randomBase32(16);
