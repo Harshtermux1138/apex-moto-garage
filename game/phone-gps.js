@@ -111,6 +111,16 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       // Second elevated expressway and its four approach ramps.
       stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 7, "#fb923c");
       stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 1.2, "#ffedd5", [6,5]);
+      // Elevated circular ring and four ground-access ramps match the 3D road mesh.
+      const ringPts=[];
+      for(let i=0;i<=120;i++){const a=i/120*Math.PI*2;ringPts.push([Math.cos(a)*760,Math.sin(a)*760]);}
+      stroke(ringPts, 9, "#f59e0b");
+      stroke(ringPts, 1.3, "#fff1c2", [7,5]);
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2;
+        stroke([[Math.cos(a)*1220,Math.sin(a)*1220],[Math.cos(a)*778,Math.sin(a)*778]],6,"#f59e0b");
+        stroke([[Math.cos(a)*1220,Math.sin(a)*1220],[Math.cos(a)*778,Math.sin(a)*778]],1,"#fff1c2",[5,4]);
+      }
       // Four sweeping interchange connectors, matching the raised curved
       // ramps that join the lower and upper expressway decks in the 3D world.
       const rampCurve = (p0,p1,p2,p3) => {
