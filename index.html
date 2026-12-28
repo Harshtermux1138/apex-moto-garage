@@ -428,12 +428,12 @@
     const earn = (cash, xp = 0) => { state.cash += cash; state.xp += xp; saveLocal(); };
     const quests = createQuestSystem({ state, onReward: (name, cash) => { earn(cash, 200); setTimeout(() => showToast(`QUEST DONE: ${name} +$${cash}`, "#4ade80"), 1000); } });
     const stuntSystem = createStuntSystem({ onToast: showToast, usedCodes: state.usedCodes, onEvent: (id, n) => { quests.add(id, n); if (id === "nearMiss") buzz(40); }, onGrantCash: (amt) => earn(amt, amt * 0.25) });
-    const raceSystem = createRaceSystem(scene, { track, onToast: showToast, onFinish: ({ id, time, medal, reward }) => {
+    const raceSystem = createRaceSystem(scene, { track, onToast: showToast, onFinish: ({ id, time, medal, reward, place }) => {
       const best = state.records[id], isBest = !best || time < best.time;
       if (isBest) state.records[id] = { time, medal };
       const pay = reward * stuntSystem.getBoostMultiplier();
       earn(pay, 120); quests.add("races", 1); buzz([60, 40, 60]);
-      showToast(`${medal || "FINISH"} ${time.toFixed(1)}s${isBest ? " BEST" : ""} +$${pay}`, "#4ade80");
+      showToast(`${medal || "FINISH"} · P${place}/4 ${time.toFixed(1)}s${isBest ? " BEST" : ""} +${pay}`, "#4ade80");
     } });
     const phoneGps = createPhoneGps(scene, { track, onToast: showToast });
 
