@@ -57,6 +57,7 @@
       </div>
       <div class="top-group">
         <button class="pill-btn hideable" id="tpBtn" type="button">TP</button>
+        <button class="pill-btn hideable" id="fuelBtn" type="button" style="display:none">REFUEL</button>
         <button class="pill-btn hideable" id="syncBtn" type="button"><span id="syncTxt">Local</span></button>
         <button class="pill-btn hideable" id="onlineHudBtn" type="button">Online</button>
         <button class="pill-btn icon-only" id="fsBtn" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
@@ -113,6 +114,7 @@
         <span>$<span id="cash">1,000</span></span>
         <button class="cash-plus" id="codesQuickBtn" type="button" title="Codes" aria-label="Codes">+</button>
       </div>
+      <div class="fuel-pill" id="fuelHud"><small>FUEL</small><b id="fuelValue">100%</b></div>
       <div class="lvl-box">
         <small>LVL</small>
         <b id="lvlVal">1</b><span class="xp-bar"><i id="xpFill"></i></span>
@@ -191,6 +193,7 @@
     import { createWeatherSystem } from "./game/weather.js";
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
+    import { consumeFuel, refuel, FUEL_TANK_LITRES, FUEL_PRICE_PER_LITRE } from "./game/fuel-system.mjs";
     import { stepSuspension } from "./game/suspension.mjs";
     import { calculateLeanAngle } from "./game/motorcycle-dynamics.mjs";
     import { engineTorqueMultiplier } from "./game/drivetrain.mjs";
@@ -282,7 +285,7 @@
       masterGain.gain.setTargetAtTime(recorded ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
     }
 
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", tyreCompound: "street", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", tyreCompound: "street", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0, fuel: 100 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     let riderAccount = null, riderAccountError = null, cloudSave = null;
@@ -296,6 +299,7 @@
       console.warn("Rider account unavailable; continuing with local save:", error.message);
     }
     const state = { ...defState, ...saved };
+    state.fuel = THREE.MathUtils.clamp(Number.isFinite(Number(state.fuel)) ? Number(state.fuel) : 100, 0, 100);
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
     let muted = !!state.muted;
     const buzz = (ms) => navigator.vibrate?.(ms);
@@ -394,8 +398,23 @@
       }
     });
     world.setWeather(liveWeather.state);
-    const { traffic, track } = world;
+    const { traffic, track, fuelStations } = world;
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
+    let nearbyFuelStation = null;
+    let fuelEmptyNotified = false;
+    const fuelBtn = document.getElementById("fuelBtn");
+    const fuelHud = document.getElementById("fuelHud");
+    const fuelValue = document.getElementById("fuelValue");
+    fuelBtn.onclick = () => {
+      if (!nearbyFuelStation || Math.abs(speed) > 0.8) return showToast("STOP AT A FUEL STATION", "#f87171");
+      const result = refuel({ fuelPercent: state.fuel, cash: state.cash });
+      if (result.litres <= 0.001) return showToast(state.fuel >= 99.9 ? "TANK IS FULL" : "NOT ENOUGH CASH", "#f87171");
+      state.fuel = result.fuelPercent;
+      state.cash = result.remainingCash;
+      fuelEmptyNotified = false;
+      saveLocal();
+      showToast(`REFUELLED ${result.litres.toFixed(1)} L · -${Math.round(result.cost)}`, "#4ade80");
+    };
 
     const raceHud = document.getElementById("raceHud"), comboHud = document.getElementById("comboHud"), gpsHud = document.getElementById("gpsHud");
     const earn = (cash, xp = 0) => { state.cash += cash; state.xp += xp; saveLocal(); };
@@ -753,7 +772,9 @@
       if (!paused && !appBackgrounded && crash.active) stepCrash(dt, now);
       else if (!paused && !appBackgrounded) {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
-        const nitro = input.nitro && speed > 2, boost = nitro ? 1.24 : 1;
+        const fuelAvailable = state.fuel > 0.001;
+        const throttleActive = fuelAvailable && (input.gas || input.nitro);
+        const nitro = fuelAvailable && input.nitro && speed > 2, boost = nitro ? 1.24 : 1;
         const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * dna.spdMult * boost;
         const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * boost;
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
@@ -764,7 +785,7 @@
 
         speed = stepBikeSpeed({
           speed,
-          throttle: lobby.classList.contains("hidden") && (input.gas || input.nitro),
+          throttle: lobby.classList.contains("hidden") && throttleActive,
           brake: lobby.classList.contains("hidden") && input.brake,
           acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm),
           brakePower: 38 + (state.brk - 1) * 7,
@@ -776,6 +797,15 @@
           aeroDrag: 0.00035,
           dt
         });
+
+        const fuelStep = lobby.classList.contains("hidden")
+          ? consumeFuel({ fuelPercent: state.fuel, speed, throttle: throttleActive, rpm: smoothedRpm, dt })
+          : { fuelPercent: state.fuel, empty: state.fuel <= 0.001 };
+        state.fuel = fuelStep.fuelPercent;
+        if (fuelStep.empty && !fuelEmptyNotified) {
+          fuelEmptyNotified = true;
+          showToast("OUT OF FUEL · FIND A STATION", "#f87171");
+        }
 
         flameMat.opacity = nitro ? 0.85 : 0;
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
@@ -873,7 +903,7 @@
 
         if (speed > 1 && lobby.classList.contains("hidden")) { state.cash += speed * dt * 2 * stuntSystem.getBoostMultiplier(); state.xp += speed * dt * 0.4; quests.add("distance", speed * dt); }
         const kmh = Math.round(Math.abs(speed) * 3.6); if (kmh > state.bestKmh) state.bestKmh = kmh;
-        const isRevving = input.gas || nitro || input.wheelie, curGear = GEAR_TABLE[gearIdx - 1];
+        const isRevving = fuelAvailable && (input.gas || nitro || input.wheelie), curGear = GEAR_TABLE[gearIdx - 1];
         const gearLoad = THREE.MathUtils.clamp((Math.abs(speed) - bikeMaxSpd * curGear[0]) / Math.max(1, bikeMaxSpd * (curGear[1] - curGear[0])), 0, 1);
         smoothedRpm = THREE.MathUtils.lerp(smoothedRpm, THREE.MathUtils.clamp(0.14 + gearLoad * 0.78 + (isRevving ? 0.12 : 0), 0.12, 1), 1 - Math.exp(-11 * dt));
         if (!manualGear && shiftCooldown <= 0) { if (kmh < 3) gearIdx = 1; else if (gearIdx < 6 && (smoothedRpm > 0.88 || speed > bikeMaxSpd * curGear[1] * 0.98)) shiftGear(1); else if (gearIdx > 1 && speed < bikeMaxSpd * curGear[0] * 0.82) shiftGear(-1); }
@@ -887,6 +917,18 @@
         document.getElementById("giftTimer").textContent = giftReady ? "READY" : `DAY ${state.streak}`;
         document.getElementById("cash").textContent = Math.floor(state.cash).toLocaleString();
         document.getElementById("lvlVal").textContent = Math.max(1, Math.floor(1 + state.xp / 500));
+        fuelValue.textContent = `${Math.ceil(state.fuel)}%`;
+        fuelHud.classList.toggle("low", state.fuel < 20);
+        nearbyFuelStation = fuelStations.reduce((nearest, station) => {
+          const distance = Math.hypot(station.x - bikeRoot.position.x, station.z - bikeRoot.position.z);
+          return !nearest || distance < nearest.distance ? { ...station, distance } : nearest;
+        }, null);
+        const canRefuel = nearbyFuelStation && nearbyFuelStation.distance <= 18 && Math.abs(speed) <= 0.8 && state.fuel < 99.9 && lobby.classList.contains("hidden");
+        fuelBtn.style.display = canRefuel ? "inline-flex" : "none";
+        if (canRefuel) {
+          const estimate = Math.ceil((100 - state.fuel) / 100 * FUEL_TANK_LITRES * FUEL_PRICE_PER_LITRE);
+          fuelBtn.textContent = `REFUEL ${estimate}`;
+        }
         drawTach(smoothedRpm, kmh);
         updateExtras(dt);
         realismController.sample(dt * 1000, now, !document.hidden);
