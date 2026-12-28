@@ -14,3 +14,23 @@ export function calculateLeanAngle({
   const lateralAcceleration = velocity * turnRate;
   return Math.max(-limit, Math.min(limit, Math.atan2(lateralAcceleration, g)));
 }
+
+// Limit requested cornering to the tyre's available lateral grip. The limit is
+// expressed as yaw rate so it remains stable across low and high road speeds.
+export function limitCorneringYawRate({
+  speed = 0,
+  yawRate = 0,
+  grip = 1,
+  gravity = 9.81,
+  maxLean = 0.82
+} = {}) {
+  const finite = (value, fallback) => Number.isFinite(value) ? value : fallback;
+  const velocity = Math.max(0, Math.abs(finite(speed, 0)));
+  const requested = finite(yawRate, 0);
+  const g = Math.max(1, Math.abs(finite(gravity, 9.81)));
+  const tyreGrip = Math.max(0.1, Math.min(1.5, finite(grip, 1)));
+  const leanLimit = Math.max(0, Math.min(1.2, Math.abs(finite(maxLean, 0.82))));
+  const lateralLimit = g * Math.min(tyreGrip, Math.tan(leanLimit));
+  const maxYawRate = lateralLimit / Math.max(2.5, velocity);
+  return Math.max(-maxYawRate, Math.min(maxYawRate, requested));
+}
