@@ -40,6 +40,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
 
   function requestBike(rival) {
     const name = String(getBikeModel() || "race-sport-bike");
+    rival.modelName = name;
     const cached = bikeTemplates.get(name);
     if (cached) { installBike(rival, cached); return; }
     if (loadingBikes.has(name)) return;
@@ -52,7 +53,6 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
       bikeTemplates.set(name, template); loadingBikes.delete(name);
       for (const racer of rivals) if (racer.modelName === name) installBike(racer, template);
     }, undefined, () => loadingBikes.delete(name));
-    rival.modelName = name;
   }
 
   function makeRival(color, offset) {
