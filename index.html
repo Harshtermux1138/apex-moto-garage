@@ -607,17 +607,20 @@
     equipBike(state.bike);
 
     const lobby = document.getElementById("lobby");
-    document.getElementById("playBtn").onclick = async () => {
+    document.getElementById("playBtn").onclick = () => {
+      // Start the local ride immediately. Multiplayer is an enhancement, never
+      // a gate that leaves the player waiting on a slow mobile connection.
       initEngineAudio();
-      try {
-        await online.enterGame();
-        if (!muted) setTimeout(() => engineSound?.play("start", 0.7), 250);
-        navigator.wakeLock?.request("screen").catch(() => {});
-        lobby.classList.add("hidden");
-      } catch (error) {
-        online.open();
-        showToast("MULTIPLAYER CONNECTION REQUIRED", "#f87171");
-      }
+      lobby.classList.add("hidden");
+      if (!muted) setTimeout(() => engineSound?.play("start", 0.7), 250);
+      navigator.wakeLock?.request("screen").catch(() => {});
+      showToast("RIDE READY · CONNECTING ONLINE IN BACKGROUND", "#38bdf8");
+      online.enterGame().then(() => {
+        showToast("ONLINE WORLD CONNECTED", "#34d399");
+      }).catch((error) => {
+        console.warn("Online world unavailable; continuing in local ride mode:", error?.message);
+        showToast("LOCAL RIDE MODE · ONLINE WILL RETRY", "#fbbf24");
+      });
     };
     document.getElementById("lobbyOpenBtn").onclick = () => { lobby.classList.remove("hidden"); stopEngineAudioHard(); };
     const muteBtn = document.getElementById("lobbyMuteBtn");
