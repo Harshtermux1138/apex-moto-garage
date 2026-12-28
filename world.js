@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
+import { addTrackAssets } from "./game/track-assets.js";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
 
 const DEFAULT_LAT = 23.0225; // Ahmedabad fallback
@@ -190,6 +191,7 @@ function getSkyPaletteByHour(hour) {
 export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme !== "city";
   const track = { cx: 185, cz: -340, r: 95 };
+  addTrackAssets(scene, track);
   const traffic = [];
   const streetLamps = [];
   const groundMeshes = [];
