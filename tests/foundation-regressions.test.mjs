@@ -342,3 +342,20 @@ test("garage save policy is restrictive for anonymous auth sessions", async () =
   assert.ok(migration.includes("as restrictive for all to authenticated"));
   assert.ok(migration.includes("coalesce((select (auth.jwt() ->> 'is_anonymous')::boolean), false) = false"));
 });
+
+
+test("failed cloud save snapshots are retained and retried", async () => {
+  const account = await read("../game/rider-account.mjs");
+  assert.ok(account.includes("let saveTimer = null, pendingSave = null, saving = false, retryDelay = 1000"));
+  assert.ok(account.includes("if (!pendingSave) pendingSave = snapshot"));
+  assert.ok(account.includes("retryDelay = Math.min(30000, retryDelay * 2)"));
+  assert.ok(account.includes("Cloud save retry failed"));
+});
+
+test("repository includes the live Supabase migration history", async () => {
+  const secure = await read("../supabase/migrations/20261228045424_secure_rider_cloud_saves.sql");
+  const restrict = await read("../supabase/migrations/20261228045702_restrict_garage_saves_to_permanent_riders.sql");
+  assert.ok(secure.includes("player_id text primary key"));
+  assert.ok(secure.includes("user_id uuid not null unique"));
+  assert.ok(restrict.includes("Only permanent Rider IDs can access saves"));
+});
