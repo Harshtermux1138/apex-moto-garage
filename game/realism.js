@@ -13,8 +13,8 @@ export function createRealismController(renderer) {
   const isMobile = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
   // Start strong on capable devices, but leave thermal/GPU headroom on unknown phones.
   const baseline = isMobile
-    ? (memory >= 8 && cores >= 8 ? "high" : memory >= 6 && cores >= 6 ? "medium" : "low")
-    : (memory >= 8 && cores >= 8 ? "high" : "medium");
+    ? (memory >= 12 && cores >= 8 ? "ultra" : memory >= 8 && cores >= 8 ? "high" : memory >= 6 && cores >= 6 ? "medium" : "low")
+    : (memory >= 12 && cores >= 8 ? "ultra" : memory >= 8 && cores >= 8 ? "high" : "medium");
   const order = ["low", "medium", "high", "ultra"];
   let current = baseline, sampleTotal = 0, sampleCount = 0, windowStart = 0;
   let slowWindows = 0, fastWindows = 0;
@@ -48,10 +48,16 @@ export function createRealismController(renderer) {
     // after sustained headroom, and back off gradually when frame pacing slips.
     if (average > 22) {
       slowWindows++; fastWindows = 0;
-      if (slowWindows >= 2 && current !== "low") setQuality("low");
+      if (slowWindows >= 2 && current !== "low") {
+        setQuality(order[Math.max(0, order.indexOf(current) - 1)]);
+        slowWindows = 0;
+      }
     } else if (average > 16.5) {
       slowWindows++; fastWindows = 0;
-      if (slowWindows >= 2 && order.indexOf(current) > 1) setQuality("medium");
+      if (slowWindows >= 2 && order.indexOf(current) > 1) {
+        setQuality(order[Math.max(1, order.indexOf(current) - 1)]);
+        slowWindows = 0;
+      }
     } else if (average < 11.5) {
       fastWindows++; slowWindows = 0;
       if (fastWindows >= 3) {

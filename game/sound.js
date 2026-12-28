@@ -27,7 +27,7 @@ export function createEngineSound(ctx) {
   engine.connect(output);
 
   const buffers = {}, voices = {}, lastPlayed = {};
-  let ready = false, wasThrottle = false;
+  let ready = false, wasThrottle = false, started = false;
 
   async function load(name, url) {
     const res = await fetch(url);
@@ -78,6 +78,11 @@ export function createEngineSound(ctx) {
     set(voices.rev.src.playbackRate, v.rev * (0.55 + rpm * 0.8));
     set(tone.frequency, v.tone * (throttle ? 1 : 0.55));
     set(engine.gain, shifting ? 0.35 : throttle ? 1 : 0.7, shifting ? 0.02 : 0.08);
+    // Play the licensed starter transient once when the engine first comes alive.
+    if (!started && buffers.start && rpm > 0.18) {
+      play("start", 0.48, 0);
+      started = true;
+    }
     // Add a short, recorded acceleration transient when the rider opens throttle;
     // the RPM-linked loops remain the continuous engine bed.
     if (throttle && !wasThrottle && rpm > 0.2) play("rev", 0.2, 1.5);

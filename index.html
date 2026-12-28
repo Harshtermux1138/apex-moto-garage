@@ -356,7 +356,16 @@
     scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : 1.35));
     const dirLight = new THREE.DirectionalLight(0xfef3c7, 2.6);
     dirLight.position.set(90, 150, 70); dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.left = -120;
+    dirLight.shadow.camera.right = 120;
+    dirLight.shadow.camera.top = 120;
+    dirLight.shadow.camera.bottom = -120;
+    dirLight.shadow.camera.near = 0.1;
+    dirLight.shadow.camera.far = 420;
+    dirLight.shadow.camera.updateProjectionMatrix();
+    dirLight.shadow.bias = -0.00012;
+    dirLight.shadow.normalBias = 0.025;
     scene.add(dirLight); scene.add(dirLight.target);
 
     const toastEl = document.getElementById("toast");
@@ -400,6 +409,8 @@
 
     world = createApexWorld(scene, dirLight, {
       supabaseUrl: SUPABASE_URL,
+      renderer,
+      isMobile: isMobileRenderer,
       theme: state.map,
       onMapLoaded: (_root, box) => {
         if (box && !box.isEmpty()) {
@@ -819,6 +830,7 @@
     function stepCrash(dt, now) {
       const done = crash.update(dt);
       const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText;
+      world.setQuality(realismController.quality);
       world.update(bikeRoot.position, dt);
       syncHeadlights();
       const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
@@ -936,7 +948,8 @@
         safeTime = Math.max(0, safeTime - dt);
         bikePitchGroup.visible = safeTime <= 0 || Math.floor(safeTime * 8) % 2 === 0;
 
-        world.update(bikeRoot.position, dt);
+        world.setQuality(realismController.quality);
+      world.update(bikeRoot.position, dt);
         syncHeadlights();
         const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
