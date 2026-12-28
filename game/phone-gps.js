@@ -92,6 +92,9 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       stroke(loop, 1.1, "#d9f4ff", [5,4]);
       stroke([[0,-1800],[0,-1400],[0,1400],[0,1800]], 7, "#fbbf24");
       stroke([[0,-1800],[0,-1400],[0,1400],[0,1800]], 1.2, "#fff4c2", [6,5]);
+      // Second elevated expressway and its four approach ramps.
+      stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 7, "#fb923c");
+      stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 1.2, "#ffedd5", [6,5]);
     } else {
       // Northport's exact GLB road graph is not yet extracted; avoid presenting
       // a fabricated square grid as if it were the real road layout.
