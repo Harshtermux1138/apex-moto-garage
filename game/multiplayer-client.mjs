@@ -60,6 +60,7 @@ export class MultiplayerClient {
 
   createRoom() { return this.send("create_room"); }
   joinRoom(code) { return this.send("join_room", { code: String(code || "").trim().toUpperCase() }); }
+  joinWorld(worldId = "global") { return this.send("join_world", { worldId: String(worldId || "global") }); }
   quickMatch() { return this.send("quick_match"); }
   leaveRoom() { return this.send("leave_room"); }
   setSpawn(spawn) {
