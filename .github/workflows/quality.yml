@@ -24,6 +24,8 @@ jobs:
           node --check game/tyres.mjs
           node --check game/fuel-system.mjs
           node --check game/traffic-ai.mjs
+          node --check game/races.js
+          node --check game/race-ai.mjs
           node --check game/multiplayer-client.mjs
           node --check game/online-system.mjs
           node --check server/bike-physics.mjs
