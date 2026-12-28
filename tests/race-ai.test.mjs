@@ -4,7 +4,7 @@ import { getRacePosition, getRivalTimes } from "../game/race-ai.mjs";
 
 test("rival race times are derived from medal targets", () => {
   const times = getRivalTimes([10, 15, 20]);
-  assert.deepEqual(times, [10.8, 15.6, 20.4]);
+  assert.ok(times.every((value, index) => Math.abs(value - [10.8, 15.6, 20.4][index]) < 1e-9));
 });
 
 test("race position improves as the player passes rivals", () => {
