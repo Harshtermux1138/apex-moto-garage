@@ -326,7 +326,8 @@
     };
 
     const canvas = document.getElementById("c");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    const isMobileRenderer = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileRenderer, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
