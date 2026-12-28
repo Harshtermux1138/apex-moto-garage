@@ -6,6 +6,7 @@ import { addTrackAssets } from "./game/track-assets.js";
 import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
 import { findOpenSpots, createSnowPines, toLocalSpots } from "./game/snow-trees.mjs";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture, makeOvercastSky } from "./game/winter.js";
+import { buildProceduralCity } from "./game/procedural-city.mjs";
 
 function makeRoadTexture() {
   const c = document.createElement("canvas");
@@ -384,10 +385,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations.push({ x, z, label, radius: 19 });
   }
   const cityMaps = {
-    "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Downtown Los Angeles" },
+    "procedural-mega-city": { url: null, label: "Procedural Mega City" },
     "northport": { url: "./glbs/northport-winter-loop.glb", label: "Northport Winter Metropolis" }
   };
-  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles";
+  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "procedural-mega-city";
   const selectedMap = cityMaps[selectedMapId];
   if (selectedMapId === "northport") {
     // The authored GLB gas-plaza nodes are at (238, 60) and (34, 196).
@@ -395,9 +396,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
     addFuelStation(238, 75, "Northport East Fuel");
     addFuelStation(34, 211, "Northport South Fuel");
   } else {
-    addFuelStation(40, -80, selectedMap.label + " Fuel");
+    addFuelStation(-570, 100, selectedMap.label + " Fuel");
   }
-  // Exactly one authored city is loaded for this session; switching maps reloads
+  // Exactly one city is resident for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
     { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], collisionMeshes: [], fallbackGrounds: [], drivable: [], failures: 0, retryAt: 0 }
@@ -474,6 +475,31 @@ export function createApexWorld(scene, dirLight, options = {}) {
     if (performance.now() < district.retryAt) return;
     district.state = "loading";
     options.onDistrictState?.(district.id, "loading", { attempt: district.failures + 1 });
+    if (district.id === "procedural-mega-city") {
+      try {
+        const generated = buildProceduralCity(THREE, roadMat);
+        district.root = generated.root;
+        mapAssetGroup.add(district.root);
+        district.root.updateMatrixWorld(true);
+        district.bounds = generated.bounds;
+        district.meshes = [generated.roads];
+        district.grounds = [generated.roads];
+        district.drivable = [generated.roads];
+        groundMeshes.push(generated.roads);
+        indexGroundMesh(generated.roads, "ground");
+        district.state = "loaded";
+        district.failures = 0;
+        district.retryAt = 0;
+        lastGroundSampleAt = 0;
+        loadedDistrictBounds.set(district.id, district.bounds);
+        options.onDistrictState?.(district.id, "loaded", { meshes: 1, procedural: true });
+        options.onDistrictLoaded?.(district.id, district.bounds);
+        options.onMapLoaded?.(district.root, district.bounds, district.id);
+      } catch (error) {
+        failDistrict(district, error);
+      }
+      return;
+    }
     districtLoader.load(district.url, (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
@@ -866,7 +892,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       for (const district of districts) {
         const distance = Math.hypot(pos.x - district.centerX, pos.z);
         if (distance < 1050 && (district.state === "idle" || district.state === "error" || district.state === "failed")) loadDistrict(district);
-        else if (distance > 1450 && district.state === "loaded") disposeDistrict(district);
+        else if (district.id !== "procedural-mega-city" && distance > 1450 && district.state === "loaded") disposeDistrict(district);
       }
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
