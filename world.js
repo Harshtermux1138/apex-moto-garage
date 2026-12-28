@@ -318,7 +318,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
       geometry.computeBoundingSphere();
       const collider = new THREE.Mesh(geometry, sourceMesh.material);
       collider.matrixAutoUpdate = false;
-      collider.matrix.copy(sourceMesh.matrix);
+      // These colliders are raycast-only and not parented into the rendered scene;
+      // bake the source world matrix into their local matrix for stable raycasts.
+      collider.matrix.copy(sourceMesh.matrixWorld);
       collider.matrixWorld.copy(sourceMesh.matrixWorld);
       collider.matrixWorldNeedsUpdate = false;
       collider.name = sourceMesh.name + "_collision_" + key;
