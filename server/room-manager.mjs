@@ -1,7 +1,17 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { stepBikeSpeed } from "./bike-physics.mjs";
+import { engineTorqueMultiplier } from "./drivetrain.mjs";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const BIKE_MODELS = new Set(["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"]);
+const BIKE_PERFORMANCE = Object.freeze({
+  "race-sport-bike": { maxSpeed: 36, acceleration: 17 },
+  "street-motorcycle": { maxSpeed: 44, acceleration: 21 },
+  "grand-touring-bike": { maxSpeed: 52, acceleration: 25 },
+  "cafe-racer": { maxSpeed: 40, acceleration: 20 },
+  "classic-cafe-racer": { maxSpeed: 42, acceleration: 22 }
+});
+const GEAR_ACCELERATION = [1.48, 1.25, 1.08, 0.94, 0.82, 0.72];
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function makeCode() {
@@ -124,7 +134,10 @@ export class RoomManager {
       throttle: input?.throttle === true,
       brake: input?.brake === true,
       boost: input?.boost === true,
-      steer: clamp(Number(input?.steer) || 0, -1, 1)
+      steer: clamp(Number(input?.steer) || 0, -1, 1),
+      gear: clamp(Math.floor(Number(input?.gear) || 1), 1, 6),
+      rpmRatio: clamp(Number(input?.rpmRatio) || 0.14, 0, 1),
+      brakeLevel: clamp(Math.floor(Number(input?.brakeLevel) || 1), 1, 10)
     };
     if (BIKE_MODELS.has(input?.bike)) player.state.bike = input.bike;
     player.lastInputAt = now;
@@ -138,12 +151,18 @@ export class RoomManager {
         if (!player.connected) continue;
         const input = player.input;
         const state = player.state;
-        const acceleration = input.throttle ? (input.boost ? 26 : 18) : 0;
-        const braking = input.brake ? 34 : 0;
-        const drag = input.throttle || input.brake ? 0 : 1.7;
-        state.speed = clamp(state.speed + (acceleration - braking - drag * state.speed) * step, 0, 62);
-        const steerAuthority = clamp(state.speed / 12, 0.12, 1);
-        state.yaw += input.steer * 1.25 * steerAuthority * step;
+        const performance = BIKE_PERFORMANCE[state.bike] || BIKE_PERFORMANCE["race-sport-bike"];
+        const gearAcceleration = GEAR_ACCELERATION[input.gear - 1] || GEAR_ACCELERATION[0];
+        const acceleration = performance.acceleration * gearAcceleration * engineTorqueMultiplier(input.rpmRatio) * (input.boost ? 1.65 : 1);
+        state.speed = stepBikeSpeed({
+          speed: state.speed, throttle: input.throttle, brake: input.brake,
+          acceleration, brakePower: 38 + (input.brakeLevel - 1) * 7,
+          traction: 1, speedLimit: performance.maxSpeed, reverseLimit: 10,
+          idleDrag: 1.5, engineBrake: 0.28 + gearAcceleration * 0.25,
+          aeroDrag: 0.00035, dt: step
+        });
+        const steerAuthority = clamp(Math.abs(state.speed) / 12, 0.12, 1);
+        state.yaw += input.steer * 1.68 * steerAuthority * step * (state.speed >= -0.5 ? 1 : -1);
         state.x = clamp(state.x - Math.sin(state.yaw) * state.speed * step, -2400, 2400);
         state.z = clamp(state.z - Math.cos(state.yaw) * state.speed * step, -2400, 2400);
       }
