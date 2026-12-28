@@ -724,6 +724,7 @@
 
         bikeRoot.rotation.y = yaw;
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, steer * 0.34 * Math.min(1, Math.abs(speed) / 12), 1 - Math.exp(-10 * dt));
+        glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, braking: input.brake, wheelie: pitch, dt });
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
 
