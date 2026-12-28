@@ -1,0 +1,106 @@
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm";
+
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function randomBase32(byteCount) {
+  const bytes = crypto.getRandomValues(new Uint8Array(byteCount));
+  let bits = 0, value = 0, output = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte; bits += 8;
+    while (bits >= 5) { output += BASE32[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits) output += BASE32[(value << (5 - bits)) & 31];
+  return output;
+}
+const emailFor = (riderId) => `rider-${riderId.slice(4).toLowerCase()}@riders.apexmoto.invalid`;
+const validId = (value) => /^APX-[A-Z2-7]{8}$/.test(String(value || "").toUpperCase());
+const validCode = (value) => /^[A-Z2-7]{26}$/.test(String(value || "").toUpperCase());
+
+export async function createRiderAccount({ url, publishableKey }) {
+  if (!url || !publishableKey) throw new Error("Rider identity service is not configured");
+  const supabase = createClient(url, publishableKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  let newRecoveryCode = null;
+  let user = (await supabase.auth.getSession()).data.session?.user || null;
+
+  if (!user) {
+    let created = false;
+    for (let attempt = 0; attempt < 4 && !created; attempt++) {
+      const riderId = `APX-${randomBase32(5)}`;
+      const recoveryCode = randomBase32(16);
+      const { error: createError } = await supabase.functions.invoke("rider-account", {
+        body: { action: "create", riderId, recoveryCode, displayName: "Rider" }
+      });
+      if (createError) {
+        if (/already exists/i.test(createError.message || "")) continue;
+        throw new Error("Could not create your Rider ID. Please reload and try again.");
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: emailFor(riderId), password: recoveryCode
+      });
+      if (error || !data.session) throw new Error("Rider ID was created but could not be opened. Please reload to retry.");
+      user = data.user;
+      newRecoveryCode = recoveryCode;
+      created = true;
+    }
+    if (!created) throw new Error("Could not allocate a Rider ID. Please try again.");
+  }
+
+  const riderId = user.user_metadata?.rider_id;
+  if (!validId(riderId)) throw new Error("This session does not have a valid APEX Rider ID.");
+
+  async function loadSave() {
+    const { data, error } = await supabase.from("garage_saves")
+      .select("save_data,updated_at").eq("user_id", user.id).maybeSingle();
+    if (error) throw error;
+    return data?.save_data && typeof data.save_data === "object" ? data.save_data : null;
+  }
+
+  let saveTimer = null, pendingSave = null, saving = false;
+  async function flushSave() {
+    if (saving || !pendingSave) return;
+    saving = true;
+    const snapshot = pendingSave; pendingSave = null;
+    try {
+      const { error } = await supabase.from("garage_saves").upsert({
+        user_id: user.id,
+        player_id: user.id,
+        cash: Math.max(0, Math.floor(Number(snapshot.cash) || 0)),
+        eng_level: Math.max(1, Math.floor(Number(snapshot.eng) || 1)),
+        dmp_level: Math.max(1, Math.floor(Number(snapshot.dmp) || 1)),
+        best_kmh: Math.max(0, Math.floor(Number(snapshot.bestKmh) || 0)),
+        save_data: snapshot,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+      if (error) throw error;
+    } finally {
+      saving = false;
+      if (pendingSave) queueMicrotask(flushSave);
+    }
+  }
+  function save(state) {
+    pendingSave = JSON.parse(JSON.stringify(state));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => flushSave().catch((error) => console.warn("Cloud save failed:", error.message)), 1800);
+  }
+  async function recover(riderIdInput, recoveryCodeInput) {
+    const id = String(riderIdInput || "").trim().toUpperCase();
+    const code = String(recoveryCodeInput || "").replace(/\s+/g, "").toUpperCase();
+    if (!validId(id) || !validCode(code)) throw new Error("Check your Rider ID and 26-character recovery code.");
+    const { data, error } = await supabase.auth.signInWithPassword({ email: emailFor(id), password: code });
+    if (error || !data.session) throw new Error("Rider ID or recovery code is incorrect.");
+    user = data.user;
+    return user;
+  }
+  return {
+    supabase,
+    user,
+    riderId,
+    newRecoveryCode,
+    loadSave,
+    save,
+    flushSave,
+    recover,
+    getUser: () => user
+  };
+}
