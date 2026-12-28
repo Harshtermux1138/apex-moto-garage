@@ -35,7 +35,9 @@ test("city GLB keeps its authored street elevation instead of shifting to lowest
 
 test("mobile renderer starts at low resolution and disables city shadow maps", async () => {
   const realism = await read("../game/realism.js");
-  assert.ok(realism.includes('low: { scale: 0.62, maxDpr: 0.9, shadows: false }'));
+  assert.ok(realism.includes('low: { scale: 0.72, maxDpr: 1.0, shadows: false }'));
+  assert.ok(realism.includes("average < 17.0"));
+  assert.ok(realism.includes("average > 18.5"));
   assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
 });
 

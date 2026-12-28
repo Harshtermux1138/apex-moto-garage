@@ -6,10 +6,10 @@ export function createRealismController(renderer) {
   // City GLBs are dense. Start mobile devices with a deliberately lighter
   // render target and no real-time shadow maps, then scale up only with headroom.
   const presets = isMobile ? {
-    low: { scale: 0.62, maxDpr: 0.9, shadows: false },
-    medium: { scale: 0.72, maxDpr: 1.0, shadows: false },
-    high: { scale: 0.82, maxDpr: 1.1, shadows: false },
-    ultra: { scale: 0.92, maxDpr: 1.25, shadows: false }
+    low: { scale: 0.72, maxDpr: 1.0, shadows: false },
+    medium: { scale: 0.82, maxDpr: 1.1, shadows: false },
+    high: { scale: 0.90, maxDpr: 1.2, shadows: false },
+    ultra: { scale: 0.96, maxDpr: 1.35, shadows: false }
   } : {
     low: { scale: 0.78, maxDpr: 1.0, shadows: false },
     medium: { scale: 0.88, maxDpr: 1.2, shadows: false },
@@ -53,21 +53,22 @@ export function createRealismController(renderer) {
     const average = sampleTotal / sampleCount;
     sampleTotal = 0; sampleCount = 0; windowStart = now;
 
-    // 90 FPS needs <=11.1 ms; 120 FPS needs <=8.3 ms. Escalate only
-    // after sustained headroom, and back off gradually when frame pacing slips.
+    // Preserve a stable 60 FPS baseline on phones before increasing detail.
+    // 90 FPS needs <=11.1 ms; 120 FPS needs <=8.3 ms. Escalate only after
+    // sustained headroom, and back off when the frame budget is repeatedly missed.
     if (average > 22) {
       slowWindows++; fastWindows = 0;
       if (slowWindows >= 2 && current !== "low") {
         setQuality(order[Math.max(0, order.indexOf(current) - 1)]);
         slowWindows = 0;
       }
-    } else if (average > 16.5) {
+    } else if (average > 18.5) {
       slowWindows++; fastWindows = 0;
       if (slowWindows >= 2 && order.indexOf(current) > 0) {
         setQuality(order[Math.max(0, order.indexOf(current) - 1)]);
         slowWindows = 0;
       }
-    } else if (average < 11.5) {
+    } else if (average < 17.0) {
       fastWindows++; slowWindows = 0;
       if (fastWindows >= 3) {
         const next = Math.min(order.length - 1, order.indexOf(current) + 1);
