@@ -279,7 +279,7 @@
       masterGain.gain.setTargetAtTime(recorded ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
     }
 
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     let riderAccount = null, riderAccountError = null, cloudSave = null;
@@ -608,10 +608,11 @@
         tabBody.querySelectorAll("[data-dna]").forEach((b) => (b.onclick = () => { state.dna = b.dataset.dna; saveLocal(); showToast(`DNA: ${DNA_PROFILES[state.dna].name}`, "#38bdf8"); renderTab(); }));
       } else if (activeTab === "tune") {
         const ec = state.eng * 500, dc = state.dmp * 400, bc = state.brk * 350;
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Lv.${state.eng}</b><small>+Top speed & accel</small></div><button class="pill-btn" id="bEng">$${ec}</button></div><div class="item"><div><b>Damper Lv.${state.dmp}</b><small>Turn stability</small></div><button class="pill-btn" id="bDmp">$${dc}</button></div><div class="item"><div><b>Brakes Lv.${state.brk}</b><small>Reverse & stop</small></div><button class="pill-btn" id="bBrk">$${bc}</button></div>`;
-        document.getElementById("bEng").onclick = () => { if (state.cash >= ec) { state.cash -= ec; state.eng++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); };
-        document.getElementById("bDmp").onclick = () => { if (state.cash >= dc) { state.cash -= dc; state.dmp++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); };
-        document.getElementById("bBrk").onclick = () => { if (state.cash >= bc) { state.cash -= bc; state.brk++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); };
+        const xc = state.ecu * 650, ex = state.exhaust * 550, wc = state.weight * 700;
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Lv.${state.eng}</b><small>+Top speed & acceleration</small></div><button class="pill-btn" id="bEng">$ ${ec}</button></div><div class="item"><div><b>Damper Lv.${state.dmp}</b><small>Turn stability</small></div><button class="pill-btn" id="bDmp">$ ${dc}</button></div><div class="item"><div><b>Brakes Lv.${state.brk}</b><small>Stopping power</small></div><button class="pill-btn" id="bBrk">$ ${bc}</button></div><div class="item"><div><b>ECU Lv.${state.ecu}</b><small>Sharper throttle response</small></div><button class="pill-btn" id="bEcu">$ ${xc}</button></div><div class="item"><div><b>Exhaust Lv.${state.exhaust}</b><small>Power and top speed</small></div><button class="pill-btn" id="bExhaust">$ ${ex}</button></div><div class="item"><div><b>Weight reduction Lv.${state.weight}</b><small>Improved acceleration</small></div><button class="pill-btn" id="bWeight">$ ${wc}</button></div>`;
+        const upgrade = (key, cost, button) => { document.getElementById(button).onclick = () => { if (state[key] >= 10) return showToast("MAX LEVEL REACHED", "#38bdf8"); if (state.cash >= cost) { state.cash -= cost; state[key]++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); }; };
+        upgrade("eng", ec, "bEng"); upgrade("dmp", dc, "bDmp"); upgrade("brk", bc, "bBrk");
+        upgrade("ecu", xc, "bEcu"); upgrade("exhaust", ex, "bExhaust"); upgrade("weight", wc, "bWeight");
       } else if (activeTab === "bikes") {
         tabBody.innerHTML = BIKES.map((b) => `<div class="item"><div><b>${b.name}</b><small>${(b.maxSpd * 3.6) | 0} km/h</small></div><button class="pill-btn" data-bike="${b.id}">${state.bike === b.id ? "RIDING" : state.owned.includes(b.id) ? "SELECT" : "$" + b.price.toLocaleString()}</button></div>`).join("");
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
@@ -736,8 +737,8 @@
       else if (!paused && !appBackgrounded) {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const nitro = input.nitro && speed > 2, boost = nitro ? 1.24 : 1;
-        const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2) * dna.spdMult * boost;
-        const baseAccel = (spec.accel + (state.eng - 1) * 2.0) * dna.accMult * boost;
+        const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * dna.spdMult * boost;
+        const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * boost;
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const gearCapSpd = manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd;
         const weatherKind = liveWeather.state.kind;
@@ -754,6 +755,8 @@
           speedLimit: lobby.classList.contains("hidden") ? gearCapSpd : bikeMaxSpd,
           reverseLimit: 10,
           idleDrag: lobby.classList.contains("hidden") ? 1.5 : 2.5,
+          engineBrake: manualGear ? 0.55 + gearIdx * 0.12 : 0.42,
+          aeroDrag: 0.00035,
           dt
         });
 

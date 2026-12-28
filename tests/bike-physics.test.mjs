@@ -30,3 +30,16 @@ test("invalid frame time and non-finite input cannot create NaN", () => {
   const next = stepBikeSpeed({ speed: Number.NaN, acceleration: Infinity, dt: Infinity, throttle: true });
   assert.equal(Number.isFinite(next), true);
 });
+
+test("engine braking and aerodynamic drag slow a coasting bike", () => {
+  const stock = stepBikeSpeed({ speed: 40, throttle: false, idleDrag: 0, engineBrake: 0, aeroDrag: 0, dt: 0.05 });
+  const tuned = stepBikeSpeed({ speed: 40, throttle: false, idleDrag: 0, engineBrake: 1.2, aeroDrag: 0.0005, dt: 0.05 });
+  assert.ok(tuned < stock);
+  assert.ok(tuned > 0);
+});
+
+test("engine braking respects traction and clamps invalid drag values", () => {
+  const lowGrip = stepBikeSpeed({ speed: 25, engineBrake: 1, traction: 0.5, aeroDrag: -1, idleDrag: 0, dt: 0.05 });
+  const highGrip = stepBikeSpeed({ speed: 25, engineBrake: 1, traction: 1, aeroDrag: -1, idleDrag: 0, dt: 0.05 });
+  assert.ok(highGrip < lowGrip);
+});
