@@ -123,7 +123,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     base = positions.length / 3;
     positions.push(xrA,hA,-crossWidth/2, xrA,hA,crossWidth/2, xrB,hB,crossWidth/2, xrB,hB,-crossWidth/2);
     uvs.push(0,tA,1,tA,1,tB,0,tB);
-    indices.push(base,base+1,base+2,base,base+2,base+3);
+    indices.push(base,base+2,base+1,base,base+3,base+2);
   }
   addQuad(-crossDeckStart, -crossWidth/2, crossDeckStart, crossWidth/2, crossDeckHeight, crossDeckHeight);
   const roadGeometry = new THREE.BufferGeometry();
@@ -154,6 +154,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     for (let z = -extent + 24; z < extent; z += 48) addMark(x - 0.16, z, x + 0.16, z + 22);
   }
   for (const z of roadLines) {
+    if (z === 0) continue;
     for (const laneOffset of [-7.5, 7.5]) {
       for (let x = -extent + 28; x < extent; x += 48) addMark(x, z + laneOffset - 0.13, x + 22, z + laneOffset + 0.13);
     }
@@ -163,6 +164,11 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addMark(-0.16, z, 0.16, z + 22, deckHeight + 0.045);
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
     addMark(11.2, z, 11.5, z + 22, deckHeight + 0.045);
+  }
+  for (let x = -crossDeckStart + 35; x < crossDeckStart; x += 48) {
+    addMark(x, -0.16, x + 22, 0.16, crossDeckHeight + 0.045);
+    addMark(x, -11.5, x + 22, -11.2, crossDeckHeight + 0.045);
+    addMark(x, 11.2, x + 22, 11.5, crossDeckHeight + 0.045);
   }
   // Curved circuit markings follow the same sampled path as the road mesh.
   const addPathMark = (a, b, width = 0.32, y = 0.078) => {
