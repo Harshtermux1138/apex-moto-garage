@@ -1140,7 +1140,7 @@
         const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
         const groundedOnRoad = rayGround !== null
           && bikeRoot.position.y >= rayGround - 0.35
-          && bikeRoot.position.y - rayGround <= 1.8;
+          && bikeRoot.position.y - rayGround <= 0.65;
         if (groundedOnRoad) {
           groundY = THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));
           liftOffset = Math.max(0, liftOffset - dt * 12);
@@ -1156,8 +1156,8 @@
           fallVelocity = 0;
           bikeRoot.position.y = groundY + 0.08 + Math.max(0, pitch) * 0.28;
         }
-        const groundDelta = rayGround !== null ? rayGround - previousGroundY : 0;
-        if (rayGround !== null) previousGroundY = rayGround;
+        const groundDelta = groundedOnRoad ? rayGround - previousGroundY : 0;
+        if (groundedOnRoad) previousGroundY = rayGround;
         const suspension = stepSuspension(suspensionState, {
           dt, speed, throttle: input.gas || input.nitro, brake: input.brake,
           bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7)
