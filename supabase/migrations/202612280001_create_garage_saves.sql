@@ -5,7 +5,7 @@ create table if not exists public.garage_saves (
   dmp_level integer not null default 1,
   best_kmh integer not null default 0,
   updated_at timestamptz default now(),
-  user_id uuid unique references auth.users(id) on delete cascade,
+  user_id uuid not null unique references auth.users(id) on delete cascade,
   save_data jsonb not null default '{}'::jsonb
 );
 
