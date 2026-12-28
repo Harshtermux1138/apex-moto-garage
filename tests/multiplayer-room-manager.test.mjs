@@ -122,3 +122,31 @@ test("shared world supports up to twenty riders before creating another shard", 
   assert.notEqual(next.roomId, joined.roomId);
   assert.equal(next.players.length, 1);
 });
+
+test("server uses shared bike physics with bounded rider tuning", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"));
+  manager.setInput("one", { throttle: true, acceleration: 999, speedLimit: 999, steer: 1, turnRate: 999 });
+  manager.step(0.05);
+  const state = manager.roomForUser("one").players.get("one").state;
+  assert.ok(state.speed > 0 && state.speed <= 80);
+  assert.ok(state.yaw > 0 && state.yaw <= 0.31);
+});
+
+test("stale multiplayer input safely releases the throttle", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"), { now: 1000 });
+  manager.setInput("one", { throttle: true }, 1000);
+  manager.step(0.05, 1401);
+  assert.equal(manager.roomForUser("one").players.get("one").state.speed, 0);
+});
+
+test("server braking opposes movement and cannot reverse the motorcycle", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"));
+  const player = manager.roomForUser("one").players.get("one");
+  player.state.speed = 4;
+  manager.setInput("one", { brake: true });
+  manager.step(0.05);
+  assert.ok(player.state.speed >= 0 && player.state.speed < 4);
+});
