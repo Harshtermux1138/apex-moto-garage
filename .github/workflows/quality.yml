@@ -16,6 +16,7 @@ jobs:
           node-version: 22
       - name: Check gameplay module syntax
         run: |
+          node --check game/procedural-city.mjs
           node --check game/city-collision.mjs
           node --check game/bike-physics.mjs
           node --check game/braking.mjs
