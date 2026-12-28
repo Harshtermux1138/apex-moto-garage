@@ -89,6 +89,6 @@ test("recovery endpoint accepts authenticated rotation and parses Bearer token",
 test("suspension travel is applied to the corresponding bike wheels", async () => {
   const html = await read("../index.html");
   assert.ok(html.includes("wp.obj.position.y = wp.baseY + travel"));
-  assert.ok(html.includes("world.update(bikeRoot.position)"));
+  assert.ok(html.includes("world.update(bikeRoot.position, dt)"));
   assert.ok(html.includes("world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)"));
 });
