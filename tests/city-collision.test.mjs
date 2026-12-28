@@ -20,12 +20,12 @@ test("ground, roads and low props are excluded from wall candidates", () => {
   assert.equal(isCityBuildingObstacle({ x: 2, y: 1.2, z: 4 }), false);
 });
 
-test("collision resolver uses actual mesh raycasts instead of solid mesh AABBs", async () => {
+test("city collision uses swept footprint bounds instead of per-frame triangle raycasts", async () => {
   const fs = await import("node:fs/promises");
   const source = await fs.readFile(new URL("../world.js", import.meta.url), "utf8");
-  assert.match(source, /raycaster\.intersectObjects\(meshes, false\)/);
-  assert.match(source, /Broad phase only: index the real mesh/);
-  assert.doesNotMatch(source, /obstacles\.some\(\(obstacle\) => circleOverlapsAabb/);
+  assert.match(source, /circleOverlapsAabb\(px, pz, radius, box\)/);
+  assert.match(source, /Math\.ceil\(distance \/ 0\.45\)/);
+  assert.doesNotMatch(source, /raycaster\.intersectObjects\(meshes, false\)/);
 });
 
 
