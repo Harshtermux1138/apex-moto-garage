@@ -48,7 +48,7 @@ test("procedural scenery and flyover supports receive lightweight collision prox
 
 test("Northport spawn search stops at the first verified road", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes("Return the first verified road hit"));
+  assert.ok(world.includes("for (const [x, z] of candidates)"));
   assert.ok(world.includes("cachedGroundHeight = y;"));
   assert.ok(!world.includes("if (!best || distance < best.distance)"));
 });
