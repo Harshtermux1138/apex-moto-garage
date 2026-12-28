@@ -280,18 +280,40 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   function failDistrict(district, error) {
     district.failures += 1;
-    district.state = district.failures <= 4 ? "error" : "failed";
-    district.retryAt = performance.now() + Math.min(15000, 1200 * (2 ** (district.failures - 1)));
-    console.warn("Apex world: city district load failed", district.id, error);
-    options.onDistrictState?.(district.id, district.state, { attempt: district.failures, retryInMs: Math.max(0, district.retryAt - performance.now()) });
+    district.state = "error";
+    const message = error?.message || error?.target?.statusText || String(error || "Unknown network or GLB decode error");
+    district.retryAt = performance.now() + Math.min(30000, 1200 * (2 ** Math.min(district.failures - 1, 5)));
+    console.warn("Apex world: city district load failed", district.id, message, error);
+    options.onDistrictState?.(district.id, district.state, {
+      attempt: district.failures,
+      retryInMs: Math.max(0, district.retryAt - performance.now()),
+      error: message
+    });
   }
 
   function loadDistrict(district) {
-    if (district.state === "loading" || district.state === "loaded" || district.state === "failed") return;
+    if (district.state === "loading" || district.state === "loaded") return;
     if (performance.now() < district.retryAt) return;
     district.state = "loading";
     options.onDistrictState?.(district.id, "loading", { attempt: district.failures + 1 });
-    districtLoader.load(district.url, (gltf) => {
+    const assetUrl = new URL(district.url, import.meta.url).href;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(new Error("City download timed out after 90 seconds")), 90000);
+    fetch(assetUrl, { signal: controller.signal, cache: "reload", credentials: "same-origin" })
+      .then((response) => {
+        if (!response.ok) throw new Error("City file request returned HTTP " + response.status + " " + response.statusText);
+        const type = response.headers.get("content-type") || "";
+        if (/text\/html/i.test(type)) throw new Error("City file URL returned HTML instead of a GLB file");
+        return response.arrayBuffer();
+      })
+      .then((data) => new Promise((resolve, reject) => {
+        try {
+          districtLoader.parse(data, new URL(".", assetUrl).href, resolve, reject);
+        } catch (error) {
+          reject(error);
+        }
+      }))
+      .then((gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
       const sourceBounds = new THREE.Box3().setFromObject(root);
@@ -330,14 +352,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
       options.onDistrictState?.(district.id, "loaded", { meshes: district.grounds.length });
       options.onDistrictLoaded?.(district.id, district.bounds);
       if (district.id === "los-angeles") options.onMapLoaded?.(root, district.bounds);
-    }, (event) => {
-      if (event.lengthComputable) {
-        options.onDistrictState?.(district.id, "loading", {
-          loadedBytes: event.loaded, totalBytes: event.total,
-          progress: Math.round((event.loaded / Math.max(1, event.total)) * 100)
-        });
-      }
-    }, (error) => failDistrict(district, error));
+    })
+      .catch((error) => failDistrict(district, error))
+      .finally(() => clearTimeout(timeout));
   }
 
   const trafficColors = [0xe5e7eb, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
