@@ -194,3 +194,23 @@ test("held steering pointer can slide between left and right controls", async ()
   assert.ok(html.includes("controlState.releasePointer(e.pointerId)"));
   assert.ok(html.includes("controlState.pressPointer(e.pointerId, next)"));
 });
+
+
+test("endless world streams nearby highway segments and recycles distant scenery", async () => {
+  const endless = await read("../game/endless-world.js");
+  const world = await read("../world.js");
+  assert.ok(endless.includes("const SEGMENT_LENGTH = 220"));
+  assert.ok(endless.includes("const KEEP_AHEAD = 6"));
+  assert.ok(endless.includes("chunks.has(index)"));
+  assert.ok(endless.includes("scene.remove(chunk.group)"));
+  assert.ok(endless.includes("./glbs/canopy-spruce-mature-near.glb"));
+  assert.ok(world.includes("const endlessWorld = createEndlessWorld(scene"));
+  assert.ok(world.includes("endlessWorld.update(pos)"));
+});
+
+test("endless highway keeps road and terrain surfaces in ground collision queries", async () => {
+  const endless = await read("../game/endless-world.js");
+  assert.ok(endless.includes("groundMeshes.push(...chunk.ground)"));
+  assert.ok(endless.includes("groundMeshes.splice(at, 1)"));
+  assert.ok(endless.includes('road.name = "apex-endless-asphalt"'));
+});
