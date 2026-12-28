@@ -482,3 +482,14 @@ test("front and rear wheel meshes use independent angular velocities", async () 
   assert.ok(html.includes("wp.omega = wheelStep.omega"));
   assert.ok(wheel.includes("const targetOmega = speed / radius"));
 });
+
+
+test("rider pose adds countersteering and lower-body peg posture", async () => {
+  const rider = await read("../game/rider-glb.js");
+  const html = await read("../index.html");
+  assert.ok(rider.includes("steer = 0"));
+  assert.ok(rider.includes("const counterSteer = THREE.MathUtils.clamp(-steer * pace * 0.075"));
+  assert.ok(rider.includes('bone(side + "LowerLeg")'));
+  assert.ok(rider.includes('bone(side + "Foot")'));
+  assert.ok(html.includes("speed, steer, braking: input.brake"));
+});
