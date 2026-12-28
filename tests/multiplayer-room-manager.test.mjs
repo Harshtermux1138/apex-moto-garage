@@ -122,3 +122,16 @@ test("shared world supports up to twenty riders before creating another shard", 
   assert.notEqual(next.roomId, joined.roomId);
   assert.equal(next.players.length, 1);
 });
+
+test("server uses bike-specific speed limits and shared braking physics", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("tourer"));
+  manager.setInput("tourer", { throttle: true, bike: "grand-touring-bike", gear: 6, rpmRatio: 0.8 });
+  for (let i = 0; i < 1200; i++) manager.step(0.05);
+  const room = manager.roomForUser("tourer");
+  const speed = manager.snapshot(room).players[0].speed;
+  assert.ok(speed > 45 && speed <= 52.01);
+  manager.setInput("tourer", { brake: true, bike: "grand-touring-bike", gear: 6 });
+  for (let i = 0; i < 40; i++) manager.step(0.05);
+  assert.ok(manager.snapshot(room).players[0].speed < speed);
+});
