@@ -1,24 +1,58 @@
-// Shared quality and frame pacing helpers for Android and desktop.
-export function createRealismController(renderer, camera) {
+// One adaptive renderer-quality owner. Hysteresis prevents quality oscillation.
+export function createRealismController(renderer) {
   const presets = {
-    low: { pixelRatio: 0.8, shadows: false, maxDpr: 1 },
-    medium: { pixelRatio: 1, shadows: true, maxDpr: 1.5 },
-    high: { pixelRatio: 1.25, shadows: true, maxDpr: 2 }
+    low: { scale: 0.82, maxDpr: 1, shadows: false },
+    medium: { scale: 1, maxDpr: 1.35, shadows: true },
+    high: { scale: 1.08, maxDpr: 1.65, shadows: true }
   };
-  let current = "medium";
+  const memory = Number(navigator.deviceMemory) || 4;
+  const cores = Number(navigator.hardwareConcurrency) || 4;
+  const baseline = memory <= 3 || cores <= 4 ? "low" : "medium";
+  const order = ["low", "medium", "high"];
+  let current = baseline, sampleTotal = 0, sampleCount = 0, windowStart = 0;
+  let slowWindows = 0, fastWindows = 0;
+
   function setQuality(name) {
-    const preset = presets[name] || presets.medium;
-    current = name in presets ? name : "medium";
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr) * preset.pixelRatio);
+    const selected = Object.hasOwn(presets, name) ? name : baseline;
+    const preset = presets[selected];
+    const dpr = Math.max(0.75, Math.min(Number(devicePixelRatio) || 1, preset.maxDpr)) * preset.scale;
+    renderer.setPixelRatio(dpr);
     renderer.shadowMap.enabled = preset.shadows;
     renderer.shadowMap.needsUpdate = true;
+    current = selected;
     return current;
   }
-  function autoTune(frameMs) {
-    if (frameMs > 27 && current !== "low") return setQuality("low");
-    if (frameMs > 19 && current === "high") return setQuality("medium");
+
+  function sample(frameMs, now = performance.now(), visible = !document.hidden) {
+    if (!visible || !Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 250) {
+      sampleTotal = 0; sampleCount = 0; windowStart = now;
+      return current;
+    }
+    sampleTotal += Math.min(frameMs, 100);
+    sampleCount++;
+    if (!windowStart) windowStart = now;
+    if (now - windowStart < 3000 || sampleCount < 30) return current;
+    const average = sampleTotal / sampleCount;
+    sampleTotal = 0; sampleCount = 0; windowStart = now;
+    if (average > 25) {
+      slowWindows++; fastWindows = 0;
+      if (current !== "low") setQuality("low");
+    } else if (average > 19) {
+      slowWindows = 0; fastWindows = 0;
+      if (current === "high") setQuality("medium");
+    } else if (average < 15) {
+      fastWindows++; slowWindows = 0;
+      if (fastWindows >= 3) {
+        const next = Math.min(order.length - 1, order.indexOf(current) + 1);
+        if (order[next] !== current) setQuality(order[next]);
+        fastWindows = 0;
+      }
+    } else {
+      slowWindows = 0; fastWindows = 0;
+    }
     return current;
   }
-  setQuality("medium");
-  return { setQuality, autoTune, get quality() { return current; } };
+
+  setQuality(baseline);
+  return { setQuality, sample, get quality() { return current; }, get baseline() { return baseline; } };
 }
