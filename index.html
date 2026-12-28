@@ -109,6 +109,8 @@
     </div>
     <div id="joyWrap"><div id="joyKnob"></div></div>
 
+    <button id="cityQuickBtn" type="button" aria-label="Choose city map" style="position:fixed;z-index:80;top:calc(env(safe-area-inset-top, 0px) + 54px);left:12px;padding:9px 12px;border:1px solid rgba(96,165,250,.55);border-radius:10px;background:rgba(5,12,24,.88);color:#eaf4ff;font:800 11px system-ui;letter-spacing:.5px;box-shadow:0 3px 14px #0008">CITY · LOS ANGELES</button>
+
     <div class="wallet-row hideable">
       <div class="cash-pill">
         <span>$<span id="cash">1,000</span></span>
@@ -453,19 +455,22 @@
           mapHud.style.display = "none";
         }
       },
-      onMapLoaded: (_root, box) => {
+      onMapLoaded: (_root, box, mapId) => {
         mapHud.style.display = "none";
         if (box && !box.isEmpty()) {
           const c = new THREE.Vector3();
           box.getCenter(c);
           SPAWNS[0] = { x: c.x, z: c.z, label: "MAP CENTER" };
+          // Place the rider inside the selected city bounds, not at the old winter-world spawn.
+          bikeRoot.position.x = c.x;
+          bikeRoot.position.z = c.z;
         }
         const g = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
         groundY = g ?? 0;
         previousGroundY = groundY;
         liftOffset = 0;
         bikeRoot.position.y = groundY + 0.08;
-        showToast("MAP.GLB GROUNDED", "#38bdf8");
+        showToast((mapId || "CITY").toUpperCase() + " MAP LOADED", "#38bdf8");
       }
     });
     world.setWeather(liveWeather.state);
@@ -749,6 +754,11 @@
     const modal = document.getElementById("modal"), tabBody = document.getElementById("tabBody");
     let activeTab = "dna", paused = false;
     function openModal(tab = "bikes") { activeTab = tab; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "dna", "paint"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "dna", "paint"].includes(tab)); renderTab(); }
+    const cityQuickBtn = document.getElementById("cityQuickBtn");
+    if (cityQuickBtn) {
+      cityQuickBtn.textContent = "CITY · " + selectedCity.name.toUpperCase();
+      cityQuickBtn.addEventListener("click", () => openModal("settings"));
+    }
     function renderTab() {
       if (activeTab === "dna") {
         tabBody.innerHTML = `<div class="dna-grid">${Object.entries(DNA_PROFILES).map(([k, p]) => `<button class="dna-card ${state.dna === k ? "active" : ""}" data-dna="${k}" type="button"><b>${p.name}</b><small>${p.desc}</small></button>`).join("")}</div>`;
@@ -958,8 +968,9 @@
           groundY = THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));
           liftOffset = Math.max(0, liftOffset - dt * 12);
         } else if (world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
-          // If raycast misses an edge on map.glb, lift gently instead of trapping under the mesh
-          liftOffset = THREE.MathUtils.lerp(liftOffset, 2.2, 1 - Math.exp(-6 * dt));
+          // Never levitate the bike when a road sample briefly misses. Hold the last
+          // valid ground height and gently remove suspension lift until the next hit.
+          liftOffset = THREE.MathUtils.lerp(liftOffset, 0, 1 - Math.exp(-8 * dt));
         }
         bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.max(0, pitch) * 0.28;
         const groundDelta = rayGround !== null ? rayGround - previousGroundY : 0;
