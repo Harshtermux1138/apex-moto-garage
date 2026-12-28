@@ -843,15 +843,15 @@ export function createApexWorld(scene, dirLight, options = {}) {
     },
     // Sample the actual road deck under each wheel to estimate chassis attitude
     // on ramps and cross-sloped triangular/uneven surfaces.
-    getWheelGroundHeights(x, z, yaw, currentY = null, wheelbase = 1.35, trackWidth = 0.56) {
+    getWheelGroundHeights(x, z, yaw, currentY = null, wheelbase = 1.35, trackWidth = 0.56, includeSides = true) {
       const half = wheelbase * 0.5, side = trackWidth * 0.5;
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
       const lx = Math.cos(yaw), lz = -Math.sin(yaw);
       return {
         front: castGroundAt(x + fx * half, z + fz * half, currentY),
         rear: castGroundAt(x - fx * half, z - fz * half, currentY),
-        left: castGroundAt(x - lx * side, z - lz * side, currentY),
-        right: castGroundAt(x + lx * side, z + lz * side, currentY)
+        left: includeSides ? castGroundAt(x - lx * side, z - lz * side, currentY) : null,
+        right: includeSides ? castGroundAt(x + lx * side, z + lz * side, currentY) : null
       };
     },
     resolveCityCollision,
