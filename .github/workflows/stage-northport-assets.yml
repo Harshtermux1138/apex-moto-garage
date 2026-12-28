@@ -1,0 +1,32 @@
+name: Stage Northport map assets
+on:
+  push:
+    branches: [feat/northport-city-map]
+    paths:
+      - .github/workflows/stage-northport-assets.yml
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and stage Northport GLB assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p glbs/northport-kit
+          unzip -q Map/Northport_Winter_Loop_Highway_City_Kit.zip -d /tmp/northport
+          install -m 644 /tmp/northport/Full_Map/Northport_Winter_Loop_Highway_City_Full.glb glbs/northport-winter-loop.glb
+          find /tmp/northport/Modular_Pieces -maxdepth 1 -type f -name '*.glb' -print0 | while IFS= read -r -d '' file; do
+            install -m 644 "$file" "glbs/northport-kit/$(basename "$file")"
+          done
+          echo "Main map: $(stat -c%s glbs/northport-winter-loop.glb) bytes"
+          echo "Modular GLBs: $(find glbs/northport-kit -type f -name '*.glb' | wc -l)"
+      - name: Commit staged GLB assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add glbs/northport-winter-loop.glb glbs/northport-kit
+          git commit -m "Add Northport city map GLB assets" || echo "No asset changes"
+          git push
