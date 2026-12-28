@@ -27,6 +27,12 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("raycaster.intersectObjects(fallbackGroundMeshes, false)"));
 });
 
+test("city GLB keeps its authored street elevation instead of shifting to lowest bounds", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("City GLBs are authored in metres with their streets at world Y=0."));
+  assert.ok(!world.includes("root.position.y -= sourceBounds.min.y"));
+});
+
 test("city GLB material preparation helper is defined before use", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("function prepareCityMaterials(root)"));

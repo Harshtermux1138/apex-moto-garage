@@ -336,7 +336,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const center = sourceBounds.getCenter(new THREE.Vector3());
       root.position.x += district.centerX - center.x;
       root.position.z -= center.z;
-      root.position.y -= sourceBounds.min.y;
+      // City GLBs are authored in metres with their streets at world Y=0.
+      // Do not lift the entire city to its lowest bounding-box point: underground
+      // or below-grade geometry can make min.y negative and float every street.
       root.updateMatrixWorld(true);
 
       root.traverse((object) => {
