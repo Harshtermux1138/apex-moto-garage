@@ -46,6 +46,19 @@ test("procedural scenery and flyover supports receive lightweight collision prox
   assert.ok(city.includes("mesh.updateMatrixWorld(true)"));
 });
 
+test("Northport spawn search stops at the first verified road", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("Return the first verified road hit"));
+  assert.ok(world.includes("cachedGroundHeight = y;"));
+  assert.ok(!world.includes("if (!best || distance < best.distance)"));
+});
+
+test("recorded engine audio avoids layering a second rev transient", async () => {
+  const sound = await read("../game/sound.js");
+  assert.ok(sound.includes("const twinShare = Math.cos((mix * Math.PI) / 2);"));
+  assert.ok(!sound.includes('play("rev", 0.2, 1.5)'));
+});
+
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
