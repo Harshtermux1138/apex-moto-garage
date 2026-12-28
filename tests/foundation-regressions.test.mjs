@@ -49,6 +49,18 @@ test("remote motorcycles animate lean and wheel rotation from server snapshots",
   assert.ok(online.includes("Wheel_(Front|Rear)"));
 });
 
+test("multiplayer uses shared motorcycle physics and reconciles local server snapshots", async () => {
+  const server = await read("../server/room-manager.mjs");
+  const client = await read("../game/multiplayer-client.mjs");
+  const online = await read("../game/online-system.mjs");
+  const html = await read("../index.html");
+  assert.ok(server.includes('import { stepBikeSpeed } from "../game/bike-physics.mjs"'));
+  assert.ok(server.includes("state.speed = stepBikeSpeed"));
+  assert.ok(client.includes("acceleration: Math.max(0, Math.min(80"));
+  assert.ok(online.includes("onLocalSnapshot({ ...player, receivedAt: performance.now() })"));
+  assert.ok(html.includes("if (serverSnapshot && now - serverSnapshot.receivedAt < 500)"));
+});
+
 test("one live weather system drives precipitation and world wetness", async () => {
   const weather = await read("../game/weather.js");
   const world = await read("../world.js");
