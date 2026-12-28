@@ -510,10 +510,31 @@
     const CONTROL_KEYS = ["gas", "brake", "left", "right", "nitro", "wheelie"];
     const controlState = createInputState(CONTROL_KEYS);
     const input = controlState.values, controlEls = {};
+    let serverSnapshot = null;
     const online = createOnlineSystem({
       THREE, scene, supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY, riderAccount, riderAccountError,
       serverUrl: MULTIPLAYER_SERVER_URL,
-      getLocalState: () => ({ x: bikeRoot.position.x, z: bikeRoot.position.z, yaw, throttle: input.gas || input.nitro, brake: input.brake, boost: input.nitro, steer: (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: BIKES[state.bike]?.model || "race-sport-bike" })
+      onLocalSnapshot: (snapshot) => { serverSnapshot = snapshot; },
+      getLocalState: () => {
+        const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
+        const nitroBoost = input.nitro && speed > 2 && state.fuel > 0 ? 1.24 : 1;
+        const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * dna.spdMult * nitroBoost;
+        const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * nitroBoost;
+        const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
+        const weatherKind = liveWeather.state.kind;
+        const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind });
+        const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
+        const turnRate = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25);
+        return {
+          x: bikeRoot.position.x, z: bikeRoot.position.z, yaw,
+          throttle: (input.gas || input.nitro) && state.fuel > 0, brake: input.brake, boost: input.nitro,
+          steer: (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: spec.model,
+          acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm),
+          brakePower: 38 + (state.brk - 1) * 7, traction: surfaceGrip,
+          speedLimit: manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd,
+          idleDrag: 1.5, engineBrake: 0.28 + gSpec[2] * 0.25, aeroDrag: 0.00035, turnRate
+        };
+      }
     });
     document.getElementById("onlineLobbyBtn").onclick = () => online.open();
     document.getElementById("onlineHudBtn").onclick = () => online.open();
@@ -824,6 +845,21 @@
         glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, braking: input.brake, wheelie: pitch, dt });
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
+
+        if (serverSnapshot && now - serverSnapshot.receivedAt < 500) {
+          const correction = 1 - Math.exp(-6 * dt);
+          const error = Math.hypot(serverSnapshot.x - bikeRoot.position.x, serverSnapshot.z - bikeRoot.position.z);
+          if (error > 14) {
+            bikeRoot.position.x = serverSnapshot.x;
+            bikeRoot.position.z = serverSnapshot.z;
+          } else {
+            bikeRoot.position.x = THREE.MathUtils.lerp(bikeRoot.position.x, serverSnapshot.x, correction);
+            bikeRoot.position.z = THREE.MathUtils.lerp(bikeRoot.position.z, serverSnapshot.z, correction);
+          }
+          const yawError = Math.atan2(Math.sin(serverSnapshot.yaw - yaw), Math.cos(serverSnapshot.yaw - yaw));
+          yaw += yawError * correction;
+          speed = THREE.MathUtils.lerp(speed, Number(serverSnapshot.speed) || 0, correction * 0.55);
+        }
 
         const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
         if (rayGround !== null) {
