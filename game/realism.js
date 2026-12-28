@@ -24,6 +24,8 @@ export function createRealismController(renderer) {
     const preset = presets[selected];
     const dpr = Math.max(0.65, Math.min(Number(devicePixelRatio) || 1, preset.maxDpr)) * preset.scale;
     renderer.setPixelRatio(dpr);
+    // setPixelRatio alone does not resize an existing drawing buffer.
+    renderer.setSize(innerWidth, innerHeight, false);
     renderer.shadowMap.enabled = preset.shadows;
     renderer.shadowMap.needsUpdate = true;
     current = selected;
