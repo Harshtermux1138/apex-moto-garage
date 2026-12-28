@@ -100,3 +100,12 @@ test("shared-world joins move a rider out of a private room", () => {
   assert.equal(shared.privateRoom, false);
   assert.equal(manager.roomForUser("one").worldId, "global");
 });
+
+test("device-local guest identities can join the shared world without account metadata", () => {
+  const manager = new RoomManager({ maxPlayers: 8 });
+  const first = manager.joinWorld(user("guest:7a12b3c4-device-one", "RIDER-7A12B3"));
+  const second = manager.joinWorld(user("guest:9c34d5e6-device-two", "RIDER-9C34D5"));
+  assert.equal(first.roomId, second.roomId);
+  assert.equal(second.players.length, 2);
+  assert.ok(second.players.every((player) => player.id.startsWith("guest:")));
+});
