@@ -27,6 +27,23 @@ export function createEngineSound(ctx) {
   engine.connect(output);
 
   const buffers = {}, voices = {}, lastPlayed = {};
+  // A filtered noise bed adds wind/tyre rush without another downloaded asset.
+  const windBuffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 2)), ctx.sampleRate);
+  const windData = windBuffer.getChannelData(0);
+  for (let i = 0; i < windData.length; i++) windData[i] = (Math.random() * 2 - 1) * 0.32;
+  const windSource = ctx.createBufferSource();
+  windSource.buffer = windBuffer;
+  windSource.loop = true;
+  const windFilter = ctx.createBiquadFilter();
+  windFilter.type = "bandpass";
+  windFilter.frequency.value = 520;
+  windFilter.Q.value = 0.55;
+  const windGain = ctx.createGain();
+  windGain.gain.value = 0;
+  windSource.connect(windFilter);
+  windFilter.connect(windGain);
+  windGain.connect(output);
+  windSource.start();
   let ready = false, wasThrottle = false, started = false;
 
   async function load(name, url) {
@@ -66,7 +83,10 @@ export function createEngineSound(ctx) {
   }
 
   // rpm 0..1, throttle true while accelerating
-  function update(bikeId, rpm, throttle, shifting) {
+  function update(bikeId, rpm, throttle, shifting, speed = 0) {
+    const pace = Math.min(1, Math.max(0, (Number.isFinite(speed) ? Math.abs(speed) : 0) / 48));
+    set(windGain.gain, 0.18 * Math.pow(pace, 1.45), 0.12);
+    set(windFilter.frequency, 420 + pace * 1050, 0.16);
     if (!ready) return false;
     const v = VOICES[bikeId] || VOICES[0];
     const normalizedRpm = Math.min(1, Math.max(0, rpm));
@@ -98,6 +118,7 @@ export function createEngineSound(ctx) {
 
   function silence() {
     set(engine.gain, 0, 0.03);
+    set(windGain.gain, 0, 0.03);
   }
 
   return { update, play, silence };
