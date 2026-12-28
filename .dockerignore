@@ -1,5 +1,6 @@
-**
-!server
-!server/**
-!game
-!game/bike-physics.mjs
+.git
+**/node_modules
+glbs/
+*.apk
+*.zip
+*.mp4
