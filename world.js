@@ -389,9 +389,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
         const isGround = /Ground|Street|Road|Highway|Bridge/i.test(meshNames)
           || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
+        let meshBounds = null, meshSize = null;
         if (object.geometry?.boundingBox) {
-          const meshBounds = new THREE.Box3().setFromObject(object);
-          const meshSize = meshBounds.getSize(new THREE.Vector3());
+          meshBounds = new THREE.Box3().setFromObject(object);
+          meshSize = meshBounds.getSize(new THREE.Vector3());
           const horizontalArea = meshSize.x * meshSize.z;
           const isBroadFlatSurface = meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)
             && horizontalArea >= 25
