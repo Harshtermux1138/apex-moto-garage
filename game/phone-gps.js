@@ -111,13 +111,20 @@ export function createPhoneGps(scene, { track, onToast }) {
     return wp;
   }
 
+  let mapVisible = true;
+  function toggleMap() {
+    mapVisible = !mapVisible;
+    mapCanvas.style.display = mapVisible ? "block" : "none";
+    return mapVisible;
+  }
+
   function update(pos, yaw = 0) {
-    drawMinimap(pos, yaw);
+    if (mapVisible) drawMinimap(pos, yaw);
     if (activeIdx < 0) return { active: false, hudText: "" };
     const wp = waypoints[activeIdx];
     const dist = Math.round(Math.hypot(pos.x - wp.pos.x, pos.z - wp.pos.z));
     return { active: true, hudText: `GPS ${wp.label}: ${dist}m` };
   }
 
-  return { update, cycleWaypoint };
+  return { update, cycleWaypoint, toggleMap };
 }
