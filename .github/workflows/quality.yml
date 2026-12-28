@@ -23,6 +23,7 @@ jobs:
           node --check game/drivetrain.mjs
           node --check game/tyres.mjs
           node --check game/fuel-system.mjs
+          node --input-type=module --check < game/quests.js
           node --check game/traffic-ai.mjs
           node --check game/multiplayer-client.mjs
           node --check game/online-system.mjs
@@ -44,5 +45,5 @@ jobs:
         run: npm ci --prefix server
       - name: Run deterministic gameplay and multiplayer tests
         run: |
-          node --test tests/bike-physics-parity.test.mjs tests/fuel-system.test.mjs tests/tyres.test.mjs tests/drivetrain.test.mjs tests/motorcycle-dynamics.test.mjs tests/foundation-regressions.test.mjs tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs tests/multiplayer-room-manager.test.mjs tests/multiplayer-client.test.mjs tests/multiplayer-guest-auth.test.mjs
+          node --test tests/quests.test.mjs tests/bike-physics-parity.test.mjs tests/fuel-system.test.mjs tests/tyres.test.mjs tests/drivetrain.test.mjs tests/motorcycle-dynamics.test.mjs tests/foundation-regressions.test.mjs tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs tests/multiplayer-room-manager.test.mjs tests/multiplayer-client.test.mjs tests/multiplayer-guest-auth.test.mjs
           npm test --prefix server
