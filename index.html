@@ -199,6 +199,7 @@
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
     import { stepBrakeSystem } from "./game/braking.mjs";
+    import { stepTyreDynamics } from "./game/tyre-dynamics.mjs";
     import { stepSuspension } from "./game/suspension.mjs";
     import { calculateLeanAngle, limitCorneringYawRate } from "./game/motorcycle-dynamics.mjs";
     import { HANDLING_PRESETS, cleanHandling, cleanGearing, steerScale, leanRate, gearingScale } from "./game/handling.mjs";
@@ -641,7 +642,7 @@
           yOffset: bikeRoot.position.y - groundY, pitch,
           throttle: (input.gas || input.nitro) && state.fuel > 0, brake: input.brake, boost: input.nitro,
           steer: state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: spec.model,
-          acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm) * clutchEngagement,
+          acceleration: tyreResponse.driveAcceleration,
           brakePower: 38 + (state.brk - 1) * 7, traction: surfaceGrip,
           speedLimit: manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd,
           idleDrag: 1.5, engineBrake: 0.28 + gSpec[2] * 0.25, aeroDrag: 0.00035, turnRate
@@ -1060,6 +1061,13 @@
           brakeInput: lobby.classList.contains("hidden") && input.brake ? 1 : 0,
           grip: surfaceGrip,
           brakePower: 38 + (state.brk - 1) * 7
+        });
+        const requestedDriveAcceleration = baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm) * clutchEngagement;
+        const tyreResponse = stepTyreDynamics({
+          driveAcceleration: requestedDriveAcceleration,
+          grip: surfaceGrip,
+          lateralAcceleration: Math.tan(Math.abs(bikeRoot.rotation.z)) * 9.81,
+          tractionControl: true
         });
         const speedBeforePhysicsStep = speed;
         speed = stepBikeSpeed({
