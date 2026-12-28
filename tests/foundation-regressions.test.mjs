@@ -39,7 +39,7 @@ test("Procedural Mega City is primary and Northport remains the alternate map", 
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
-  assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Procedural Mega City" }'));
   assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
   assert.ok(!world.includes("./glbs/midtown-manhattan.glb"));
   assert.ok(!world.includes("./glbs/downtown-seattle.glb"));
