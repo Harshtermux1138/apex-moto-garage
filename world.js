@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { circleOverlapsAabb } from "./game/city-collision.mjs";
+import { circleOverlapsAabb, isCityBuildingObstacle } from "./game/city-collision.mjs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
@@ -402,11 +402,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        if (object.geometry?.boundingBox && meshSize && meshSize.y > 2.5 && meshSize.x < 120 && meshSize.z < 120 && meshSize.x * meshSize.z < 10000) {
+        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround)) {
           // Cache compact vertical city meshes as solid obstacles; broad ground/plaza surfaces stay out.
           const obstacleBounds = meshBounds.clone();
-          obstacleBounds.min.x -= 0.08; obstacleBounds.max.x += 0.08;
-          obstacleBounds.min.z -= 0.08; obstacleBounds.max.z += 0.08;
+          obstacleBounds.min.x -= 0.02; obstacleBounds.max.x += 0.02;
+          obstacleBounds.min.z -= 0.02; obstacleBounds.max.z += 0.02;
           const obstacle = { minX: obstacleBounds.min.x, maxX: obstacleBounds.max.x, minZ: obstacleBounds.min.z, maxZ: obstacleBounds.max.z };
           const minCellX = Math.floor(obstacle.minX / cityObstacleCellSize), maxCellX = Math.floor(obstacle.maxX / cityObstacleCellSize);
           const minCellZ = Math.floor(obstacle.minZ / cityObstacleCellSize), maxCellZ = Math.floor(obstacle.maxZ / cityObstacleCellSize);
