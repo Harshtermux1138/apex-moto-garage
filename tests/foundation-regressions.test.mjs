@@ -18,14 +18,17 @@ test("weather never calls Color.set on a texture background", async () => {
 
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes(": /BackSide_0/i.test(n);"));
-  assert.ok(world.includes("loadedDistrictBounds.set(district, districtBounds)"));
+  assert.ok(world.includes('url: "./glbs/downtown-los-angeles.glb"'));
+  assert.ok(world.includes('url: "./glbs/midtown-manhattan.glb"'));
+  assert.ok(world.includes('url: "./glbs/downtown-seattle.glb"'));
+  assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
+  assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
 });
 
 test("road district invokes the legacy map-loaded callback", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes('if (district === "road") options.onMapLoaded?.(root, districtBounds);'));
+  assert.ok(world.includes('if (district.id === "los-angeles") options.onMapLoaded?.(root, district.bounds)'));
 });
 
 test("fuel HUD updates its value without removing the refuel button", async () => {
