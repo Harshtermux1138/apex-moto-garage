@@ -190,7 +190,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
         item.root.position.lerp(item.target, 1 - Math.exp(-8 * dt));
         item.root.rotation.y += Math.atan2(Math.sin(item.targetYaw - item.root.rotation.y), Math.cos(item.targetYaw - item.root.rotation.y)) * (1 - Math.exp(-8 * dt));
       }
-      if (!client?.authenticated || !room || now - lastInputAt < 50) return;
+      if (!client?.ready || !room || now - lastInputAt < 50) return;
       lastInputAt = now;
       const local = getLocalState();
       client.sendInput({ throttle: local.throttle, brake: local.brake, boost: local.boost, steer: local.steer });
