@@ -507,8 +507,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const roadLike = /Road|Street|Highway|Bridge|Asphalt|Carriageway|Expressway|DriveLane/i.test(`${meshNames} ${materialNames}`);
         const isGround = selectedMapId === "frostbay"
           ? isFrostbayAsphalt
-          : (/Ground|Street|Road|Highway|Bridge/i.test(meshNames)
-            || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
+          : (roadLike || /Ground/i.test(meshNames)
+            || /Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
         if (isFrostbayAsphalt || (selectedMapId !== "frostbay" && roadLike && !isFrostbayTerrain)) {
           district.drivable.push(object);
           object.userData.apexDrivable = true;
