@@ -7,6 +7,7 @@ const BIKE_MODELS = new Set([
 ]);
 const bikeLoader = new GLTFLoader();
 const bikeTemplates = new Map();
+const bikeLoading = new Map();
 
 function makeRemoteBike(THREE, scene) {
   const root = new THREE.Group();
@@ -60,14 +61,24 @@ function makeRemoteBike(THREE, scene) {
       modelHolder.add(clone);
       placeholderBike.visible = false;
     };
+    modelHolder.clear();
+    placeholderBike.visible = true;
     const cached = bikeTemplates.get(safeModel);
     if (cached) { applyTemplate(cached); return; }
+    if (bikeLoading.has(safeModel)) {
+      bikeLoading.get(safeModel).push((template) => template ? applyTemplate(template) : (modelKey === safeModel && (placeholderBike.visible = true)));
+      return;
+    }
+    const waiters = [(template) => template ? applyTemplate(template) : (modelKey === safeModel && (placeholderBike.visible = true))];
+    bikeLoading.set(safeModel, waiters);
     bikeLoader.load(`./glbs/${safeModel}.glb`, (gltf) => {
       bikeTemplates.set(safeModel, gltf.scene);
-      applyTemplate(gltf.scene);
+      bikeLoading.delete(safeModel);
+      for (const apply of waiters) apply(gltf.scene);
     }, undefined, (error) => {
+      bikeLoading.delete(safeModel);
       console.warn(`Remote bike model failed to load: ${safeModel}`, error);
-      if (modelKey === safeModel) placeholderBike.visible = true;
+      for (const apply of waiters) apply(null);
     });
   }
 
