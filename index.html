@@ -37,7 +37,7 @@
     </div>
     <div class="lobby-center">
       <div class="logo-title">Apex Moto</div>
-      <button class="play-btn" id="playBtn" type="button">RIDE ONLINE</button>
+      <button class="play-btn" id="playBtn" type="button">RIDE NOW</button>
       <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button">ONLINE LOBBY</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage &amp; DNA</button>
     </div>
@@ -367,6 +367,9 @@
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileRenderer, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
+    const savedQuality = safeLocalStorageGet("apex_quality");
+    let selectedQuality = ["low", "medium", "high", "ultra"].includes(savedQuality) ? savedQuality : "auto";
+    if (selectedQuality !== "auto") realismController.setQuality(selectedQuality);
     // Keep one authored world resident at a time for mobile memory and GPU safety.
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
     const CITY_MAPS = [
@@ -607,17 +610,20 @@
     equipBike(state.bike);
 
     const lobby = document.getElementById("lobby");
-    document.getElementById("playBtn").onclick = async () => {
+    document.getElementById("playBtn").onclick = () => {
+      // Start the local ride immediately. Multiplayer is an enhancement, never
+      // a gate that leaves the player waiting on a slow mobile connection.
       initEngineAudio();
-      try {
-        await online.enterGame();
-        if (!muted) setTimeout(() => engineSound?.play("start", 0.7), 250);
-        navigator.wakeLock?.request("screen").catch(() => {});
-        lobby.classList.add("hidden");
-      } catch (error) {
-        online.open();
-        showToast("MULTIPLAYER CONNECTION REQUIRED", "#f87171");
-      }
+      lobby.classList.add("hidden");
+      if (!muted) setTimeout(() => engineSound?.play("start", 0.7), 250);
+      navigator.wakeLock?.request("screen").catch(() => {});
+      showToast("RIDE READY · CONNECTING ONLINE IN BACKGROUND", "#38bdf8");
+      online.enterGame().then(() => {
+        showToast("ONLINE WORLD CONNECTED", "#34d399");
+      }).catch((error) => {
+        console.warn("Online world unavailable; continuing in local ride mode:", error?.message);
+        showToast("LOCAL RIDE MODE · ONLINE WILL RETRY", "#fbbf24");
+      });
     };
     document.getElementById("lobbyOpenBtn").onclick = () => { lobby.classList.remove("hidden"); stopEngineAudioHard(); };
     const muteBtn = document.getElementById("lobbyMuteBtn");
@@ -912,9 +918,23 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>Procedural Mega City and Northport are selectable worlds</small></div><span class="reward">ACTIVE</span></div>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Performance Mode</b><small>Lower graphics for smoother mobile riding, or raise detail on powerful devices</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>Procedural Mega City and Northport are selectable worlds</small></div><span class="reward">ACTIVE</span></div>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bSky").onclick = () => { safeLocalStorageSet("apex_sky", safeLocalStorageGet("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
+        document.getElementById("bQuality").onclick = () => {
+          const modes = ["auto", "low", "medium", "high"];
+          selectedQuality = modes[(modes.indexOf(selectedQuality) + 1) % modes.length];
+          if (selectedQuality === "auto") safeLocalStorageSet("apex_quality", "auto");
+          else safeLocalStorageSet("apex_quality", selectedQuality);
+          if (selectedQuality === "auto") {
+            safeLocalStorageSet("apex_quality", "");
+            location.reload();
+            return;
+          }
+          realismController.setQuality(selectedQuality);
+          renderTab();
+          showToast("GRAPHICS · " + selectedQuality.toUpperCase(), "#38bdf8");
+        };
 
 
         document.getElementById("bAbs").onclick = () => { absEnabled = !absEnabled; safeLocalStorageSet("apex_abs", absEnabled ? "on" : "off"); renderTab(); };

@@ -576,12 +576,29 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v74"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v75"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
   assert.ok(!sw.includes("DEFAULT_CITY_MAP"));
   assert.ok(!sw.includes("cache.add(DEFAULT_CITY_MAP)"));
+});
+
+test("play starts local riding immediately while multiplayer connects in the background", async () => {
+  const html = await read("../index.html");
+  const play = html.slice(html.indexOf('document.getElementById("playBtn").onclick'), html.indexOf('document.getElementById("lobbyOpenBtn").onclick'));
+  assert.ok(play.includes('lobby.classList.add("hidden")'));
+  assert.ok(play.includes("online.enterGame().then"));
+  assert.ok(play.includes("LOCAL RIDE MODE"));
+  assert.ok(!play.includes("await online.enterGame()"));
+});
+
+test("settings expose persistent graphics performance modes", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes('id="bQuality"'));
+  assert.ok(html.includes('safeLocalStorageGet("apex_quality")'));
+  assert.ok(html.includes('realismController.setQuality(selectedQuality)'));
+  assert.ok(html.includes('safeLocalStorageSet("apex_quality", selectedQuality)'));
 });
 
 test("startup multiplayer failures do not force the Online Riders overlay open", async () => {
