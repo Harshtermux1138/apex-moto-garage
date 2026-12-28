@@ -236,49 +236,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
-  const shadowCenter = new THREE.Vector3();
   let currentQuality = "high";
-  let lastShadowBudgetAt = 0;
-
-  function prepareCityMaterials(root) {
-    root.traverse((object) => {
-      if (!object.isMesh) return;
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of materials) {
-        if (!material) continue;
-        material.envMapIntensity = 1.05;
-        for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"]) {
-          const texture = material[key];
-          if (texture?.isTexture) {
-            texture.anisotropy = maxAnisotropy;
-            texture.needsUpdate = true;
-          }
-        }
-      }
-    });
-  }
-
-  function updateCityShadowBudget(position, quality, now) {
-    if (now - lastShadowBudgetAt < 450) return;
-    lastShadowBudgetAt = now;
-    currentQuality = quality || currentQuality;
-    const shadowRange = currentQuality === "ultra" ? 115 : currentQuality === "high" ? 82 : 0;
-    for (const district of districts) {
-      if (!district.root) continue;
-      district.root.traverse((object) => {
-        if (!object.isMesh) return;
-        if (!shadowRange) {
-          if (object.castShadow) object.castShadow = false;
-          return;
-        }
-        object.getWorldPosition(shadowCenter);
-        const dx = shadowCenter.x - position.x;
-        const dz = shadowCenter.z - position.z;
-        const near = dx * dx + dz * dz < shadowRange * shadowRange;
-        if (object.castShadow !== near) object.castShadow = near;
-      });
-    }
-  }
 
   function addCityConnector(x, length) {
     const road = new THREE.Mesh(new THREE.PlaneGeometry(length, 30), roadMat);
@@ -493,7 +451,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
         else if (distance > 1450 && district.state === "loaded") disposeDistrict(district);
       }
       const nowMs = performance.now();
-      updateCityShadowBudget(pos, currentQuality, nowMs);
       if (nowMs - lastClockCheck > 15000) {
         lastClockCheck = nowMs;
         applyTimeOfDay();
