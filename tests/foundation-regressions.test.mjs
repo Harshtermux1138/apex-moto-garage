@@ -437,3 +437,11 @@ test("rider animation responds to measured longitudinal weight transfer", async 
   assert.ok(rider.includes("weightShift * 0.22"));
   assert.ok(html.includes("wheelie: pitch, longitudinalAcceleration, dt"));
 });
+
+test("gear changes briefly disengage and progressively re-engage the clutch", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes("clutchEngagement = 0.12"));
+  assert.ok(html.includes("clutchEngagement = Math.min(1, clutchEngagement + dt * 5.5)"));
+  assert.ok(html.includes("engineTorqueMultiplier(smoothedRpm) * clutchEngagement"));
+  assert.ok(html.includes("clutchEngagement: clutchEngagement *"));
+});
