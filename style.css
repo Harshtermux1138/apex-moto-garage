@@ -37,6 +37,14 @@ html,body,#c{margin:0;width:100%;height:100%;overflow:hidden;background:#05080f;
 .lvl-box{width:42px;height:38px;border-radius:12px;background:rgba(10,14,22,.92);border:1px solid rgba(148,163,184,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
 .lvl-box small{font-size:7px;color:#94a3b8;font-weight:800}
 .lvl-box b{font-size:13px;color:#f8fafc}
+.fuel-pill{height:38px;min-width:58px;padding:4px 9px;border:1px solid rgba(56,189,248,.4);border-radius:10px;background:rgba(8,16,24,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-variant-numeric:tabular-nums}
+.fuel-pill small{font-size:7px;font-weight:900;letter-spacing:1px;color:#94a3b8}
+.fuel-pill b{font-size:13px;color:#7dd3fc}
+.fuel-pill.low{border-color:rgba(248,113,113,.8);background:rgba(69,10,10,.92)}
+.fuel-pill.low b{color:#fca5a5}
+.fuel-pill{border-radius:7px;border:2px solid #0b0c0f;background:linear-gradient(180deg,#245b70,#123444);height:40px}
+.fuel-pill b{font-size:15px;color:#fff}
+#fuelBtn{border-color:rgba(52,211,153,.7);color:#a7f3d0}
 
 /* Left Controls */
 .steer-stack{position:fixed;left:72px;bottom:76px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:auto;z-index:7}
