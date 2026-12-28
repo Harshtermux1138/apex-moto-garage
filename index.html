@@ -557,17 +557,41 @@
       controlState.releaseAll();
       syncInputUI();
     }
+    const activeControlPointers = new Map();
     function bindMultiHold(id, key) {
       const el = document.getElementById(id); controlEls[key] = el;
       el.addEventListener("pointerdown", (e) => {
         e.preventDefault(); initEngineAudio();
+        activeControlPointers.set(e.pointerId, key);
         controlState.pressPointer(e.pointerId, key); syncInputUI();
       });
-      const rel = (e) => { controlState.releasePointer(e.pointerId); syncInputUI(); };
+      const rel = (e) => {
+        if (!activeControlPointers.has(e.pointerId)) return;
+        activeControlPointers.delete(e.pointerId);
+        controlState.releasePointer(e.pointerId); syncInputUI();
+      };
       el.addEventListener("pointerup", rel); el.addEventListener("pointercancel", rel);
       window.addEventListener("pointerup", rel); window.addEventListener("pointercancel", rel);
     }
     CONTROL_KEYS.forEach((key) => bindMultiHold(key, key));
+    // Let a held thumb sweep continuously between the two steering pads.
+    window.addEventListener("pointermove", (e) => {
+      const current = activeControlPointers.get(e.pointerId);
+      if (current !== "left" && current !== "right") return;
+      const leftRect = controlEls.left.getBoundingClientRect();
+      const rightRect = controlEls.right.getBoundingClientRect();
+      const rowTop = Math.min(leftRect.top, rightRect.top) - 20;
+      const rowBottom = Math.max(leftRect.bottom, rightRect.bottom) + 20;
+      if (e.clientY < rowTop || e.clientY > rowBottom) return;
+      const leftCenter = leftRect.left + leftRect.width / 2;
+      const rightCenter = rightRect.left + rightRect.width / 2;
+      const next = Math.abs(e.clientX - leftCenter) <= Math.abs(e.clientX - rightCenter) ? "left" : "right";
+      if (next === current) return;
+      controlState.releasePointer(e.pointerId);
+      activeControlPointers.set(e.pointerId, next);
+      controlState.pressPointer(e.pointerId, next);
+      syncInputUI();
+    }, { passive: true });
 
     const KEY_CONTROLS = {
       KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake",
