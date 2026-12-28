@@ -110,8 +110,22 @@ export function buildProceduralCity(THREE, roadMaterial) {
   windows.castShadow = false;
   const roofGeometry = new THREE.BoxGeometry(1, 1, 1);
   const colliderGeometry = new THREE.BoxGeometry(1, 1, 1);
-  const colliderMaterial = new THREE.MeshBasicMaterial({ visible: false });
+  const colliderMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const obstacles = [];
+  // Invisible collision proxies share one unit box geometry and are queried
+  // only after the spatial-grid broad phase finds a nearby obstacle.
+  const addObstacle = (x, y, z, width, height, depth, kind) => {
+    const mesh = new THREE.Mesh(colliderGeometry, colliderMaterial);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(width, height, depth);
+    mesh.name = `Procedural_Collider_${kind}`;
+    mesh.updateMatrixWorld(true);
+    obstacles.push({
+      mesh, kind,
+      minX: x - width / 2, maxX: x + width / 2,
+      minZ: z - depth / 2, maxZ: z + depth / 2
+    });
+  };
   const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa8b4, roughness: 0.82, vertexColors: true });
   const roofUnits = new THREE.InstancedMesh(roofGeometry, roofMaterial, maxBuildings);
   roofUnits.name = "Procedural_Instanced_Rooftop_Details";
@@ -165,11 +179,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
             }
           }
         }
-        const collider = new THREE.Mesh(colliderGeometry, colliderMaterial);
-        collider.position.set(x, height / 2, z);
-        collider.scale.set(width, height, depth);
-        collider.updateMatrixWorld(true);
-        obstacles.push({ mesh: collider, minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 });
+        addObstacle(x, height / 2, z, width, height, depth, "building");
         buildingCount++;
       }
     }
@@ -211,6 +221,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
   trunks.instanceMatrix.needsUpdate = true;
   crowns.instanceMatrix.needsUpdate = true;
   root.add(trunks, crowns);
+  // Tree trunks are solid at riding height; keep foliage non-blocking.
+  for (const [x, z] of treeSites) addObstacle(x, 2.25, z, 1.25, 4.5, 1.25, "tree-trunk");
 
   // Flyover piers and restrained side rails add readable depth without shadows.
   const pierCount = 32;
@@ -226,9 +238,14 @@ export function buildProceduralCity(THREE, roadMaterial) {
     }
   }
   piers.instanceMatrix.needsUpdate = true;
+  for (let i = 0; i < pierCount; i++) {
+    const z = -deckStart + 50 + i * ((deckStart * 2 - 100) / (pierCount - 1));
+    for (const x of [-19, 19]) addObstacle(x, deckHeight / 2, z, 1.8, deckHeight, 1.8, "flyover-pier");
+  }
   for (const x of [-18.5, 18.5]) {
     dummy.position.set(x, deckHeight + 0.55, 0); dummy.scale.set(0.5, 1.1, deckStart * 2); dummy.updateMatrix();
     rails.setMatrixAt(x > 0 ? 1 : 0, dummy.matrix);
+    addObstacle(x, deckHeight + 0.55, 0, 0.75, 1.2, deckStart * 2, "flyover-guardrail");
   }
   rails.instanceMatrix.needsUpdate = true;
   root.add(piers, rails);

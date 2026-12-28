@@ -36,6 +36,16 @@ test("Procedural Mega City is primary and Northport remains the alternate map", 
   assert.ok(city.includes("deckHeight = 8.5"));
 });
 
+test("procedural scenery and flyover supports receive lightweight collision proxies", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes('addObstacle(x, height / 2, z, width, height, depth, "building")'));
+  assert.ok(city.includes('"tree-trunk"'));
+  assert.ok(city.includes('"flyover-pier"'));
+  assert.ok(city.includes('"flyover-guardrail"'));
+  assert.ok(city.includes("const addObstacle = (x, y, z, width, height, depth, kind)"));
+  assert.ok(city.includes("mesh.updateMatrixWorld(true)"));
+});
+
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
