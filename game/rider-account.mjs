@@ -28,7 +28,7 @@ export async function createRiderAccount({ url, publishableKey }) {
     const riderId = `APX-${randomBase32(5)}`;
     const recoveryCode = randomBase32(16);
     const { error } = await supabase.functions.invoke("rider-account", {
-      body: { action: "link", riderId, recoveryCode, displayName: user.user_metadata?.display_name || "Rider" }
+      body: { action: "link", riderId, recoveryCode, displayName: user.user_metadata?.display_name || `RIDER-${riderId.slice(4)}` }
     });
     if (error) throw new Error("Could not secure your existing account with a Rider ID. Please reload to retry.");
     const refreshed = await supabase.auth.refreshSession();
@@ -43,7 +43,7 @@ export async function createRiderAccount({ url, publishableKey }) {
       const riderId = `APX-${randomBase32(5)}`;
       const recoveryCode = randomBase32(16);
       const { error: createError } = await supabase.functions.invoke("rider-account", {
-        body: { action: "create", riderId, recoveryCode, displayName: "Rider" }
+        body: { action: "create", riderId, recoveryCode, displayName: `RIDER-${riderId.slice(4)}` }
       });
       if (createError) {
         if (/already exists/i.test(createError.message || "")) continue;
