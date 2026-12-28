@@ -27,7 +27,15 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+  function disposeMeshes(root) {
+    root.traverse((node) => {
+      if (!node.isMesh) return;
+      node.geometry?.dispose?.();
+      for (const material of (Array.isArray(node.material) ? node.material : [node.material])) material?.dispose?.();
+    });
+  }
   function installBike(rival, template) {
+    if (!rival.usingTemplate) disposeMeshes(rival.bikeHolder);
     rival.bikeHolder.clear();
     const clone = template.clone(true), wheels = [];
     clone.traverse((node) => {
@@ -35,7 +43,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
       if (node.isMesh && /^Wheel_(Front|Rear)$/.test(node.name)) wheels.push(node);
     });
     clone.scale.setScalar(1.1); clone.rotation.y = Math.PI;
-    rival.bikeHolder.add(clone); rival.wheels = wheels;
+    rival.bikeHolder.add(clone); rival.wheels = wheels; rival.usingTemplate = true;
   }
 
   function requestBike(rival) {
@@ -60,7 +68,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
     const bike = buildBike(color), rider = buildRider().rider, wheels = [];
     bike.traverse((node) => { if (node.userData.spin) wheels.push(node); });
     bikeHolder.add(bike); root.add(bikeHolder, rider); scene.add(root);
-    const racer = { root, bikeHolder, wheels, rider, offset, modelName: "", targetYaw: 0, previousYaw: 0, lean: 0, speed: 0, finishTime: 0, progress: 0 };
+    const racer = { root, bikeHolder, wheels, rider, offset, modelName: "", usingTemplate: false, targetYaw: 0, previousYaw: 0, lean: 0, speed: 0, finishTime: 0, progress: 0 };
     requestBike(racer);
     return racer;
   }
@@ -100,7 +108,11 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
 
   function end() {
     route = null; armed = false; marker.visible = false; gates.forEach((g) => (g.visible = true));
-    for (const racer of rivals) scene.remove(racer.root);
+    for (const racer of rivals) {
+      if (!racer.usingTemplate) disposeMeshes(racer.bikeHolder);
+      disposeMeshes(racer.rider);
+      scene.remove(racer.root);
+    }
     rivals = []; rivalTimes = []; path = null;
   }
   function cancelRoute(msg = "RACE CANCELLED") { if (!route) return; end(); onToast(msg, "#f87171"); }
