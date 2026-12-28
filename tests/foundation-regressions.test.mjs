@@ -418,3 +418,13 @@ test("recorded motorcycle audio adds speed-scaled wind and tyre noise", async ()
   assert.ok(sound.includes("set(windGain.gain, 0, 0.03)"));
   assert.ok(html.includes("shiftDipTimer > 0, speedAbs"));
 });
+
+
+test("engine RPM uses inertial response and clutch coupling", async () => {
+  const drivetrain = await read("../game/drivetrain.mjs");
+  const html = await read("../index.html");
+  assert.ok(drivetrain.includes("export function stepEngineRpm"));
+  assert.ok(drivetrain.includes("const response = target > prior ? 8.5 : 5.2"));
+  assert.ok(html.includes("stepEngineRpm(smoothedRpm"));
+  assert.ok(html.includes("clutchEngagement: gearIdx === 1"));
+});
