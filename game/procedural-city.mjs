@@ -387,6 +387,34 @@ export function buildProceduralCity(THREE, roadMaterial) {
   rails.instanceMatrix.needsUpdate = true;
   root.add(piers, rails);
 
+  // Matching supports and guardrails keep the east-west upper deck visually
+  // grounded and give its elevated edges the same collision treatment.
+  const crossPierCount = 24;
+  const crossPiers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.9 }), crossPierCount * 2);
+  const crossRails = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1.1, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0xd3dbe0, roughness: 0.7, metalness: 0.12 }), 2);
+  for (let i = 0; i < crossPierCount; i++) {
+    const x = -crossDeckStart + 50 + i * ((crossDeckStart * 2 - 100) / (crossPierCount - 1));
+    for (const z of [-19, 19]) {
+      dummy.position.set(x, crossDeckHeight / 2, z);
+      dummy.scale.set(1.4, crossDeckHeight, 1.4);
+      dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+      crossPiers.setMatrixAt(i * 2 + (z > 0 ? 1 : 0), dummy.matrix);
+      addObstacle(x, crossDeckHeight / 2, z, 1.8, crossDeckHeight, 1.8, "cross-flyover-pier");
+    }
+  }
+  crossPiers.instanceMatrix.needsUpdate = true;
+  for (const z of [-18.5, 18.5]) {
+    dummy.position.set(0, crossDeckHeight + 0.55, z);
+    dummy.scale.set(crossDeckStart * 2, 1.1, 0.5);
+    dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    crossRails.setMatrixAt(z > 0 ? 1 : 0, dummy.matrix);
+    addObstacle(0, crossDeckHeight + 0.55, z, crossDeckStart * 2, 1.2, 0.75, "cross-flyover-guardrail");
+  }
+  crossRails.instanceMatrix.needsUpdate = true;
+  root.add(crossPiers, crossRails);
+
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
   return { root, roads, ground, bounds, extent, obstacles };
