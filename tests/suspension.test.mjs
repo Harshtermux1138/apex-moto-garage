@@ -61,3 +61,12 @@ test("front and rear suspension respond independently to separate bumps", () => 
   const result = stepSuspension(state, { dt: 1 / 30, frontBump: 0.7, rearBump: 0, speed: 12 });
   assert.ok(result.frontTravel > result.rearTravel);
 });
+
+
+test("front and rear road-height impulses feed only their matching suspension axles", () => {
+  const frontOnly = {}, rearOnly = {};
+  const front = stepSuspension(frontOnly, { dt: 1 / 30, frontBump: 0.7, rearBump: 0, speed: 18 });
+  const rear = stepSuspension(rearOnly, { dt: 1 / 30, frontBump: 0, rearBump: 0.7, speed: 18 });
+  assert.ok(front.frontTravel > front.rearTravel);
+  assert.ok(rear.rearTravel > rear.frontTravel);
+});
