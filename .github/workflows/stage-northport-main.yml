@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p glbs/northport-kit
-          unzip -q Map/Northport_Winter_Loop_Highway_City_Kit.zip -d /tmp/northport
+          gh run download 52320995220 --name northport-map-extracted --dir /tmp/northport
           install -m 644 /tmp/northport/Full_Map/Northport_Winter_Loop_Highway_City_Full.glb glbs/northport-winter-loop.glb
           find /tmp/northport/Modular_Pieces -maxdepth 1 -type f -name '*.glb' -print0 | while IFS= read -r -d '' file; do
             install -m 644 "$file" "glbs/northport-kit/$(basename "$file")"
