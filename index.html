@@ -1137,12 +1137,17 @@
           rescueClock = 0;
           if (trapped) resetBike();
         }
-        const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
-        const groundedOnRoad = rayGround !== null
-          && bikeRoot.position.y >= rayGround - 0.35
-          && bikeRoot.position.y - rayGround <= 0.65;
+        // Keep road-level selection anchored to the last confirmed road height.
+        // The bike body can be airborne or below the road after a slow frame; using
+        // its transient Y here can select the wrong deck or miss the road entirely.
+        const rayGround = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY);
+        // Swept landing: accept the road when descending through its contact band,
+        // even if a long frame has already moved the bike below the road plane.
+        const groundedOnRoad = rayGround !== null && bikeRoot.position.y <= rayGround + 1.8;
         if (groundedOnRoad) {
-          groundY = THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));
+          groundY = fallVelocity < 0 && bikeRoot.position.y < rayGround
+            ? rayGround
+            : THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));
           liftOffset = Math.max(0, liftOffset - dt * 12);
           fallVelocity = 0;
           bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.max(0, pitch) * 0.28;
