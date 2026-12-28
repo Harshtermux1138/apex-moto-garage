@@ -7,6 +7,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const positions = [];
   const indices = [];
   const rampSupportSites = [];
+  const curvedRampPaths = [];
   const uvs = [];
   const addQuad = (x0, z0, x1, z1, y0 = 0.035, y1 = y0) => {
     const base = positions.length / 3;
@@ -148,6 +149,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
       samples.push([x, y, z]);
       if (i > 5 && i < segments && i % 6 === 0) rampSupportSites.push([x, y, z]);
     }
+    curvedRampPaths.push(samples);
     const base = positions.length / 3;
     for (let i = 0; i <= segments; i++) {
       const prev = samples[Math.max(0, i - 1)], next = samples[Math.min(segments, i + 1)];
@@ -220,6 +222,18 @@ export function buildProceduralCity(THREE, roadMaterial) {
       b[0] - nx, y, b[1] - nz, b[0] + nx, y, b[1] + nz);
     markIndices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   };
+  // Edge lines and dashed centre markings follow the curved ramp elevation.
+  for (const path of curvedRampPaths) {
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1];
+      const dx = b[0] - a[0], dz = b[2] - a[2], len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      const y = (a[1] + b[1]) * 0.5 + 0.065;
+      addPathMark([a[0] + nx * 13.5, a[2] + nz * 13.5], [b[0] + nx * 13.5, b[2] + nz * 13.5], 0.3, y);
+      addPathMark([a[0] - nx * 13.5, a[2] - nz * 13.5], [b[0] - nx * 13.5, b[2] - nz * 13.5], 0.3, y);
+      if (i % 2 === 0) addPathMark([a[0], a[2]], [b[0], b[2]], 0.32, y + 0.008);
+    }
+  }
   for (let i = 0; i < loopPath.length; i++) {
     const a = loopPath[i], b = loopPath[(i + 1) % loopPath.length];
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
