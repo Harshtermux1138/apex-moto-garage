@@ -65,7 +65,7 @@ test("Render realtime Docker context includes the shared server physics module",
   const render = await read("../render.yaml");
   const docker = await read("../server/Dockerfile");
   const physics = await read("../server/bike-physics.mjs");
-  assert.ok(render.includes("dockerContext: ./server"));
+  assert.ok(render.includes("dockerContext: ."));
   assert.ok(docker.includes("COPY package.json package-lock.json ./"));
   assert.ok(docker.includes("COPY . ."));
   assert.ok(physics.includes("export function stepBikeSpeed"));
