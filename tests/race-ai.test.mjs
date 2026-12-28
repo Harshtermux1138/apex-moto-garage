@@ -11,7 +11,7 @@ test("race position improves as the player passes rivals", () => {
   const times = [11, 15, 20];
   assert.equal(getRacePosition(0.05, 2, times), 4);
   assert.equal(getRacePosition(0.7, 10, times), 2);
-  assert.equal(getRacePosition(1, 22, times), 1);
+  assert.equal(getRacePosition(1, 9, times), 1);
 });
 
 test("race position is bounded for invalid progress and time", () => {
