@@ -283,14 +283,15 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   function failDistrict(district, error) {
     district.failures += 1;
-    district.state = district.failures <= 4 ? "error" : "failed";
-    district.retryAt = performance.now() + Math.min(15000, 1200 * (2 ** (district.failures - 1)));
+    // Keep retrying transient CDN/network failures instead of permanently disabling a city.
+    district.state = "error";
+    district.retryAt = performance.now() + Math.min(30000, 1500 * (2 ** Math.min(5, district.failures - 1)));
     console.warn("Apex world: city district load failed", district.id, error);
     options.onDistrictState?.(district.id, district.state, { attempt: district.failures, retryInMs: Math.max(0, district.retryAt - performance.now()) });
   }
 
   function loadDistrict(district) {
-    if (district.state === "loading" || district.state === "loaded" || district.state === "failed") return;
+    if (district.state === "loading" || district.state === "loaded") return;
     if (performance.now() < district.retryAt) return;
     district.state = "loading";
     options.onDistrictState?.(district.id, "loading", { attempt: district.failures + 1 });
@@ -313,7 +314,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.castShadow = false;
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         const materialNames = materials.map((material) => material?.name || "").join(" ");
-        const isGround = /^(Ground|Street_|Road|Highway|Bridge)/i.test(object.name || "")
+        const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
+        const isGround = /Ground|Street|Road|Highway|Bridge/i.test(meshNames)
           || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
         object.receiveShadow = isGround;
         object.frustumCulled = true;
@@ -465,7 +467,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     update(pos, _dt) {
       for (const district of districts) {
         const distance = Math.hypot(pos.x - district.centerX, pos.z);
-        if (distance < 1050 && (district.state === "idle" || district.state === "error")) loadDistrict(district);
+        if (distance < 1050 && (district.state === "idle" || district.state === "error" || district.state === "failed")) loadDistrict(district);
         else if (distance > 1450 && district.state === "loaded") disposeDistrict(district);
       }
       const nowMs = performance.now();
