@@ -22,6 +22,13 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const width = Math.abs(z) === 1800 ? 38 : 30;
     addQuad(-extent, z - width / 2, extent, z + width / 2);
   }
+  // A continuous four-sided outer race loop joins the boulevard grid at its
+  // four corners and gives riders a clear long-distance circuit to follow.
+  const loopEdge = 2050, loopWidth = 44;
+  addQuad(-loopEdge, -loopEdge - loopWidth / 2, loopEdge, -loopEdge + loopWidth / 2);
+  addQuad(-loopEdge, loopEdge - loopWidth / 2, loopEdge, loopEdge + loopWidth / 2);
+  addQuad(-loopEdge - loopWidth / 2, -loopEdge, -loopEdge + loopWidth / 2, loopEdge);
+  addQuad(loopEdge - loopWidth / 2, -loopEdge, loopEdge + loopWidth / 2, loopEdge);
   // Elevated central expressway with long, gradual ramps and a level bridge deck.
   const flyoverX = 0, flyoverWidth = 38, rampStart = 2100, deckStart = 1550, deckHeight = 8.5;
   const rampSteps = 16;
@@ -87,12 +94,14 @@ export function buildProceduralCity(THREE, roadMaterial) {
   markings.name = "Procedural_Lane_Markings";
   root.add(markings);
 
-  // Matte ground plane and park plots. They are scenery only, never bike contact.
+  // Continuous grass/terrain is a valid low-speed ride surface across parks,
+  // open plots and verges; buildings and trunks remain separate solid obstacles.
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(extent * 2 + 160, extent * 2 + 160),
-    new THREE.MeshStandardMaterial({ color: 0x65796e, roughness: 1, metalness: 0 }));
+    new THREE.MeshStandardMaterial({ color: 0x65796e, roughness: 1, metalness: 0, side: THREE.DoubleSide }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.42;
-  ground.name = "Procedural_City_Ground";
+  ground.name = "Procedural_City_Ground_Drivable";
+  ground.userData.apexDrivable = true;
   ground.receiveShadow = false;
   root.add(ground);
 
@@ -252,5 +261,5 @@ export function buildProceduralCity(THREE, roadMaterial) {
 
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
-  return { root, roads, bounds, extent, obstacles };
+  return { root, roads, ground, bounds, extent, obstacles };
 }
