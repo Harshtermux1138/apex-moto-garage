@@ -95,7 +95,7 @@ export class RoomManager {
       connected: true,
       disconnectedAt: null,
       input: { throttle: false, brake: false, steer: 0, boost: false, acceleration: 18, brakePower: 38, traction: 1, speedLimit: 62, idleDrag: 1.5, engineBrake: 0.35, aeroDrag: 0.00035, turnRate: 1.25 },
-      state: { x: 0, z: 0, yaw: 0, speed: 0, bike: "race-sport-bike" },
+      state: { x: 0, z: 0, yOffset: 0, yaw: 0, pitch: 0, speed: 0, bike: "race-sport-bike" },
       lastInputAt: now
     };
     room.players.set(user.id, player);
@@ -134,8 +134,12 @@ export class RoomManager {
       idleDrag: number(input?.idleDrag, 1.5, 0, 8),
       engineBrake: number(input?.engineBrake, 0.35, 0, 2),
       aeroDrag: number(input?.aeroDrag, 0.00035, 0, 0.01),
-      turnRate: number(input?.turnRate, 1.25, 0, 6)
+      turnRate: number(input?.turnRate, 1.25, 0, 6),
+      yOffset: number(input?.yOffset, 0, -0.5, 8),
+      pitch: number(input?.pitch, 0, -1.1, 1.1)
     };
+    player.state.yOffset = player.input.yOffset;
+    player.state.pitch = player.input.pitch;
     if (BIKE_MODELS.has(input?.bike)) player.state.bike = input.bike;
     player.lastInputAt = now;
     return true;
@@ -170,6 +174,23 @@ export class RoomManager {
         state.z = clamp(state.z - Math.cos(state.yaw) * state.speed * step, -2400, 2400);
       }
     }
+  }
+
+  resolveCollision(userId, position) {
+    const roomId = this.users.get(userId);
+    const player = this.rooms.get(roomId)?.players.get(userId);
+    if (!player || !player.connected) return false;
+    const x = Number(position?.x), z = Number(position?.z);
+    if (![x, z].every(Number.isFinite)) return false;
+    // The map client reports its triangle-resolved contact point. The server
+    // accepts only a small correction near its simulated position and owns
+    // the corrected coordinates and braking state afterwards.
+    if (Math.hypot(x - player.state.x, z - player.state.z) > 8) return false;
+    player.state.x = clamp(x, -2400, 2400);
+    player.state.z = clamp(z, -2400, 2400);
+    player.state.speed = 0;
+    player.input = { ...player.input, throttle: false, brake: false, boost: false, steer: 0 };
+    return true;
   }
 
   setSpawn(userId, spawn) {
@@ -245,7 +266,7 @@ export class RoomManager {
       players: [...room.players.values()].map((player) => ({
         id: player.id, name: player.name, connected: player.connected,
         x: player.state.x, z: player.state.z, yaw: player.state.yaw,
-        speed: player.state.speed, bike: player.state.bike
+        speed: player.state.speed, yOffset: player.state.yOffset, pitch: player.state.pitch, bike: player.state.bike
       }))
     };
   }
