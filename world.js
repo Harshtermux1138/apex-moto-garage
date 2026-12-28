@@ -209,6 +209,51 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const fallbackGroup = new THREE.Group();
   scene.add(fallbackGroup);
 
+  const fuelStations = [
+    { x: 26, z: -230, label: "HIGHWAY FUEL" },
+    { x: 900, z: -238, label: "MOUNTAIN FUEL" },
+    { x: 1725, z: -118, label: "VILLAGE FUEL" },
+    { x: 2045, z: -118, label: "TOWN FUEL" }
+  ];
+
+  function addFuelStation(station) {
+    const group = new THREE.Group();
+    const dark = new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.72, metalness: 0.18 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.12 });
+    const white = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.08 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.22, metalness: 0.25 });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(12, 0.18, 10), dark);
+    slab.position.y = 0.09;
+    group.add(slab);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(12, 0.35, 8), red);
+    canopy.position.set(0, 4.3, 0);
+    group.add(canopy);
+    for (const x of [-5.2, 5.2]) for (const z of [-3.2, 3.2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.1, 0.22), white);
+      post.position.set(x, 2.15, z);
+      group.add(post);
+    }
+    for (const x of [-2.2, 2.2]) {
+      const pump = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.7, 0.72), white);
+      base.position.y = 1.02;
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.38, 0.035), glass);
+      screen.position.set(0, 1.42, 0.38);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.85), dark);
+      foot.position.y = 0.12;
+      const hose = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 6, 14, Math.PI), dark);
+      hose.rotation.z = Math.PI / 2;
+      hose.position.set(0.62, 1.0, 0.2);
+      pump.add(base, screen, foot, hose);
+      pump.position.set(x, 0, 0);
+      group.add(pump);
+    }
+    group.position.set(station.x, 0, station.z);
+    group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    fallbackGroup.add(group);
+  }
+  fuelStations.forEach(addFuelStation);
+
   const cityFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(3000, 1800),
     new THREE.MeshStandardMaterial({ map: winter ? makeSnowTexture(100) : makeGrassTexture(), roughness: 0.96, metalness: 0 })
@@ -404,6 +449,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     loadedDistrictBounds.set(district, districtBounds);
     loadedMapAssets += 1;
     options.onDistrictLoaded?.(district, districtBounds);
+    if (district === "road") options.onMapLoaded?.(root, districtBounds);
   }
 
   for (const district of ["road", "village", "town"]) {
@@ -509,6 +555,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   return {
     track,
     traffic,
+    fuelStations,
     isCustomMapLoaded,
     getGroundHeight,
     setWeather,
