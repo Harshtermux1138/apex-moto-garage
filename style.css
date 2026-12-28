@@ -388,3 +388,16 @@ body.hud-hidden .top-group:first-child > #menuBtn{display:inline-flex!important;
   .arrow-btn svg{width:66px;height:66px;stroke-width:2.9}
   .wheelie-btn{width:50px;height:42px}
 }
+
+
+/* Keep the city selector clear of the shortcut rail and wallet on compact landscape screens. */
+#cityQuickBtn{top:calc(env(safe-area-inset-top, 0px) + 94px)!important;left:9px!important;max-width:min(180px,38vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wallet-row{top:136px!important}
+@media(max-width:600px){
+  #cityQuickBtn{top:calc(env(safe-area-inset-top, 0px) + 88px)!important;left:6px!important;padding:8px 9px!important;font-size:9px!important}
+  .wallet-row{top:130px!important}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #cityQuickBtn{top:calc(env(safe-area-inset-top, 0px) + 88px)!important;left:6px!important}
+  .wallet-row{top:130px!important}
+}
