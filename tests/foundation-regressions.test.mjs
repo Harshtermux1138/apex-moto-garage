@@ -266,9 +266,15 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
   assert.ok(html.includes("world.findGroundPosition(box, c.x, c.z)"));
-  assert.ok(html.includes("world.getGroundHeight(0, -88.7, 12)"));
+  assert.ok(html.includes("world.getGroundHeight(3.4624, -94.1754, 12)"));
+  assert.ok(html.includes("renderer.toneMappingExposure = isFrostbayWorld ? 0.9 : 1.16"));
+  assert.ok(html.includes("realismController.setQuality(\"low\")"));
   assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z)"));
-  assert.ok(world.includes("/Map_Interconnected_Grand_Expressways/i.test(meshNames)"));
+  assert.ok(world.includes("materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || \"\"))"));
+  assert.ok(world.includes("district.drivable.push(object)"));
+  assert.ok(world.includes("const asphaltHits = raycaster.intersectObjects(district.drivable, false)"));
+  assert.ok(world.includes("FM_Wet_Winter_Asphalt: [0x303b47"));
+  assert.ok(world.includes("FM_Harbor_Bay_Water: [0x17465c"));
   assert.ok(world.includes("if (selectedMapId === \"frostbay\") return { x, z, collided: false };"));
   assert.ok(world.includes("function findGroundPosition(bounds, preferredX = 0, preferredZ = 0)"));
   assert.ok(world.includes("const originY = Math.max(currentY + 100, maxY + 50, 180)"));
@@ -282,8 +288,9 @@ test("Frostbay avoids merged-mesh collision raycasts and only samples its expres
   const html = await read("../index.html");
   assert.ok(world.includes('selectedMapId !== "frostbay" && object.geometry?.boundingBox && isCityBuildingObstacle'));
   assert.ok(world.includes('if (selectedMapId === "frostbay") return { x, z, collided: false };'));
-  assert.ok(world.includes('FM_Urban_SnowyGround: 0xb9c5cf'));
-  assert.ok(html.includes('world.getGroundHeight(0, -88.7, 12)'));
+  assert.ok(world.includes("FM_Urban_SnowyGround: [0x8795a3"));
+  assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
+  assert.ok(html.includes('world.getGroundHeight(3.4624, -94.1754, 12)'));
 });
 
 test("custom city maps build spatial building obstacles and resolve swept bike movement", async () => {
