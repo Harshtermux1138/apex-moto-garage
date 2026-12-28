@@ -116,7 +116,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     let base = positions.length / 3;
     positions.push(xA,hA,-crossWidth/2, xA,hA,crossWidth/2, xB,hB,crossWidth/2, xB,hB,-crossWidth/2);
     uvs.push(0,tA,1,tA,1,tB,0,tB);
-    indices.push(base,base+2,base+1,base,base+3,base+2);
+    indices.push(base,base+1,base+2,base,base+2,base+3); // west approach faces upward for ground raycasts
 
     const xrA = crossRampStart - (crossRampStart - crossDeckStart) * tA;
     const xrB = crossRampStart - (crossRampStart - crossDeckStart) * tB;
