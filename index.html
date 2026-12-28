@@ -1108,7 +1108,7 @@
         bikeRoot.rotation.y = yaw;
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean, 1 - Math.exp(-leanRate(state.handling) * dt));
-        glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, braking: input.brake, wheelie: pitch, longitudinalAcceleration, dt });
+        glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, steer, braking: input.brake, wheelie: pitch, longitudinalAcceleration, dt });
         const previousBikeX = bikeRoot.position.x, previousBikeZ = bikeRoot.position.z;
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
