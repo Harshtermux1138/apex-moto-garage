@@ -831,3 +831,15 @@ test("procedural city keeps moving fallback traffic on its central boulevard", a
   assert.ok(world.includes('car.visible = options.theme !== "city" || selectedMapId === "procedural-mega-city"'));
   assert.ok(world.includes('car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44)'));
 });
+
+
+test("Ring Interchange City has a continuous elevated circular expressway and four access ramps", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(city.includes("const ringRadius = 760, ringWidth = 42, ringHeight = 8.5"));
+  assert.ok(city.includes("addPathRoad(ringPath, ringWidth, ringHeight)"));
+  assert.ok(city.includes("const addRingAccessRamp = (angle) =>"));
+  assert.ok(city.includes("for (let i = 0; i < 4; i++) addRingAccessRamp"));
+  assert.ok(gps.includes("Elevated circular ring and four ground-access ramps"));
+  assert.ok(gps.includes("Math.cos(a)*760"));
+});
