@@ -75,6 +75,12 @@ test("selected city district invokes the map-loaded callback with its map id", a
   assert.ok(world.includes('const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "frostbay"'));
   assert.ok(world.includes('url: "./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"'));
   assert.ok(world.includes("ring <= 16"));
+  assert.ok(world.includes("FM_Fresh_WinterSnow: [0xb8c5d1"));
+  assert.ok(world.includes("FM_Wet_Winter_Asphalt: [0x303b47"));
+  assert.ok(world.includes("district.drivable.push(object)"));
+  assert.ok(world.includes("buildFrostbayCollisionChunks(object, district)"));
+  assert.ok(world.includes("district.collisionMeshes.push(mesh)"));
+  assert.ok(world.includes("district?.id === \"frostbay\" && district.drivable.length"));
 });
 
 test("fuel HUD updates its value without removing the refuel button", async () => {
@@ -262,6 +268,9 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(html.includes("bikeRoot.visible = false"));
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
+  assert.ok(html.includes("realismController.setQuality(\"low\")"));
+  assert.ok(html.includes("renderer.toneMappingExposure = isFrostbayWorld ? 0.94 : 1.16"));
+  assert.ok(html.includes("scene.environmentIntensity = isFrostbayWorld ? 0.55 : 0.85"));
   assert.ok(html.includes("world.findGroundPosition(box, c.x, c.z)"));
   assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z)"));
   assert.ok(world.includes("function findGroundPosition(bounds, preferredX = 0, preferredZ = 0)"));
