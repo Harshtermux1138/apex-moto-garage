@@ -16,6 +16,18 @@ test("weather never calls Color.set on a texture background", async () => {
   assert.ok(weather.includes("if (scene.background?.isColor) scene.background.setHex(next.fog);"));
 });
 
+test("only Downtown Los Angeles is exposed as a playable city map", async () => {
+  const html = await read("../index.html");
+  const world = await read("../world.js");
+  assert.ok(html.includes('cityMap: "los-angeles"'));
+  assert.ok(html.includes('state.cityMap = "los-angeles"'));
+  assert.ok(html.includes("Downtown Los Angeles"));
+  assert.ok(!html.includes("data-city-map"));
+  assert.ok(!html.includes("Frostbay Megalopolis"));
+  assert.ok(world.includes('const selectedMapId = "los-angeles"'));
+  assert.ok(world.includes('url: "./glbs/downtown-los-angeles.glb"'));
+});
+
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
