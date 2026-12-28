@@ -314,51 +314,113 @@ export function createApexWorld(scene, dirLight, options = {}) {
   else addScenery(fallbackGroup);
   loadProps(fallbackGroup, rails, winter);
 
-  const customMapGroup = new THREE.Group();
-  scene.add(customMapGroup);
+  // Load the three authored districts into one continuous world.
+  // Their origins/scales differ, so normalize each asset around its playable ground.
+  const mapAssetGroup = new THREE.Group();
+  mapAssetGroup.name = "combined-world-assets";
+  scene.add(mapAssetGroup);
+  let loadedMapAssets = 0;
+  const mapAssetUrls = {
+    road: options.supabaseUrl ? `${options.supabaseUrl}/storage/v1/object/public/models/road.glb` : "",
+    village: "./glbs/village.glb",
+    town: "./glbs/town.glb"
+  };
+  const districtCenters = {
+    road: { x: 900, z: -260 },
+    village: { x: 1750, z: -140 },
+    town: { x: 2070, z: -140 }
+  };
 
-  const mapUrl = winter ? "" : options.mapUrl
-    || (options.supabaseUrl ? `${options.supabaseUrl}/storage/v1/object/public/models/map.glb` : "");
-
-  if (mapUrl) {
-    const loader = new GLTFLoader();
-    loader.load(
-      mapUrl,
-      (gltf) => {
-        const root = gltf.scene;
-        const mapMeshes = [];
-        root.traverse((ch) => {
-          if (ch.isMesh) {
-            ch.castShadow = true;
-            ch.receiveShadow = true;
-            if (ch.material) {
-              ch.material.side = THREE.DoubleSide;
-            }
-            mapMeshes.push(ch);
-          }
-        });
-
-        const box = new THREE.Box3().setFromObject(root);
-        if (!box.isEmpty()) {
-          root.position.y -= box.min.y;
-          root.updateMatrixWorld(true);
-        }
-
-        customMapGroup.clear();
-        customMapGroup.add(root);
-        fallbackGroup.visible = false;
-        customMapLoaded = true;
-        groundMeshes.length = 0;
-        groundMeshes.push(...mapMeshes);
-        options.onMapLoaded?.(root, new THREE.Box3().setFromObject(root));
-      },
-      undefined,
-      () => {
-        fallbackGroup.visible = true;
-        customMapLoaded = false;
+  function registerGround(root, district) {
+    root.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const n = mesh.name || "";
+      const isGround = district === "road"
+        ? /SNOWY_ROAD|SNOW_FLOOR|ROAD_MARKING|SNOW_EDGE|DIRTY_SNOW_DECAL|ROAD_SNOW_OVERLAY/i.test(n)
+        : district === "village"
+          ? /Ground_White|Lake_Blue/i.test(n)
+          : /BackSide_0|BackSide_1/i.test(n);
+      if (isGround) {
+        mesh.receiveShadow = true;
+        groundMeshes.push(mesh);
       }
-    );
+    });
   }
+
+  function placeDistrict(district, root) {
+    root.updateMatrixWorld(true);
+    if (district === "town") root.scale.setScalar(5.5);
+    root.updateMatrixWorld(true);
+
+    let anchor = root;
+    if (district === "road") {
+      root.traverse((o) => {
+        if (o.isMesh && /SNOWY_ROAD_SNOWY_ROAD/i.test(o.name)) anchor = o;
+      });
+    } else if (district === "village") {
+      root.traverse((o) => {
+        if (o.isMesh && /Ground_White/i.test(o.name)) anchor = o;
+      });
+    } else {
+      root.traverse((o) => {
+        if (o.isMesh && /BackSide_0/i.test(o.name)) anchor = o;
+      });
+    }
+
+    const bounds = new THREE.Box3().setFromObject(anchor);
+    if (bounds.isEmpty()) return;
+    const center = bounds.getCenter(new THREE.Vector3());
+    const target = districtCenters[district];
+    root.position.x += target.x - center.x;
+    root.position.z += target.z - center.z;
+    root.position.y -= bounds.min.y;
+    root.updateMatrixWorld(true);
+
+    root.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (mesh.material) mesh.material.side = THREE.DoubleSide;
+    });
+    registerGround(root, district);
+    mapAssetGroup.add(root);
+    loadedMapAssets += 1;
+    options.onDistrictLoaded?.(district, new THREE.Box3().setFromObject(root));
+  }
+
+  for (const district of ["road", "village", "town"]) {
+    const url = mapAssetUrls[district];
+    if (!url) continue;
+    const loader = new GLTFLoader();
+    loader.load(url, (gltf) => {
+      placeDistrict(district, gltf.scene);
+    }, undefined, (error) => {
+      console.warn(`Apex world: could not load ${district} district`, error);
+    });
+  }
+
+  // Connect the original city/highway/circuit to the new districts.
+  const connectorMat = new THREE.MeshStandardMaterial({
+    map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
+    roughness: 0.78,
+    metalness: 0.08
+  });
+  function addConnector(x1, z1, x2, z2, width = 18) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const length = Math.hypot(dx, dz);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(length, width), connectorMat);
+    road.rotation.x = -Math.PI / 2;
+    road.rotation.z = -Math.atan2(dz, dx);
+    road.position.set((x1 + x2) / 2, 0.035, (z1 + z2) / 2);
+    road.receiveShadow = true;
+    fallbackGroup.add(road);
+    groundMeshes.push(road);
+  }
+  addConnector(0, -260, 868, -260, 22);
+  addConnector(932, -260, 1750, -260, 22);
+  addConnector(1750, -260, 1750, -140, 16);
+  addConnector(1750, -260, 2070, -260, 22);
+  addConnector(2070, -260, 2070, -140, 16);
 
   const rainCount = 800;
   const rainPos = new Float32Array(rainCount * 3);
