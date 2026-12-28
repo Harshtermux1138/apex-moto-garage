@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { circleOverlapsAabb, isCityBuildingObstacle } from "./game/city-collision.mjs";
+import { sweptCircleAabbFirstHit, isCityBuildingObstacle } from "./game/city-collision.mjs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
@@ -712,21 +712,26 @@ export function createApexWorld(scene, dirLight, options = {}) {
   }
 
   function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
-    const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
-    if (distance < 0.055) return { x, z, collided: false };
-    const sweepMinX = Math.min(previousX, x) - radius - 0.25;
-    const sweepMaxX = Math.max(previousX, x) + radius + 0.25;
-    const sweepMinZ = Math.min(previousZ, z) - radius - 0.25;
-    const sweepMaxZ = Math.max(previousZ, z) + radius + 0.25;
+    const dx = x - previousX, dz = z - previousZ;
+    if (dx * dx + dz * dz < 0.055 * 0.055) return { x, z, collided: false };
+    const sweepMinX = Math.min(previousX, x) - radius - 0.2;
+    const sweepMaxX = Math.max(previousX, x) + radius + 0.2;
+    const sweepMinZ = Math.min(previousZ, z) - radius - 0.2;
+    const sweepMaxZ = Math.max(previousZ, z) + radius + 0.2;
     const candidates = new Set();
-    const steps = Math.min(24, Math.max(1, Math.ceil(distance / 0.45)));
-    for (let step = 0; step <= steps; step++) {
-      const t = step / steps;
-      const px = previousX + dx * t, pz = previousZ + dz * t;
-      const cellX = Math.floor(px / cityObstacleCellSize), cellZ = Math.floor(pz / cityObstacleCellSize);
-      for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
-        const bucket = cityObstacleIndex.get(groundCellKey(cellX + ox, cellZ + oz));
-        if (bucket) for (const obstacle of bucket) {
+
+    // Query each spatial-index cell touched by the swept bike footprint once.
+    // The previous implementation sampled up to 25 positions and re-read 9
+    // neighbouring buckets at each position on every movement frame.
+    const minCellX = Math.floor(sweepMinX / cityObstacleCellSize);
+    const maxCellX = Math.floor(sweepMaxX / cityObstacleCellSize);
+    const minCellZ = Math.floor(sweepMinZ / cityObstacleCellSize);
+    const maxCellZ = Math.floor(sweepMaxZ / cityObstacleCellSize);
+    for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+      for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
+        const bucket = cityObstacleIndex.get(groundCellKey(cellX, cellZ));
+        if (!bucket) continue;
+        for (const obstacle of bucket) {
           if (obstacle.maxX >= sweepMinX && obstacle.minX <= sweepMaxX
             && obstacle.maxZ >= sweepMinZ && obstacle.minZ <= sweepMaxZ) candidates.add(obstacle);
         }
@@ -738,29 +743,16 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
     if (!candidates.size) return { x, z, collided: false };
 
-    // Building collision chunks already carry tight world-space bounds. Use
-    // their 2D bounds for the bike footprint instead of raycasting every GLB
-    // triangle three times per frame; this avoids long main-thread stalls on phones.
-    const obstacles = [...candidates];
+    // Swept segment against each candidate's radius-expanded AABB. This is a
+    // constant-cost slab test per candidate, rather than repeated path samples.
     let firstContact = Infinity;
-    for (const obstacle of obstacles) {
-      const box = obstacle;
-      for (let step = 0; step <= steps; step++) {
-        const t = step / steps;
-        const px = previousX + dx * t, pz = previousZ + dz * t;
-        if (circleOverlapsAabb(px, pz, radius, box)) {
-          firstContact = Math.min(firstContact, t);
-          break;
-        }
-      }
+    for (const obstacle of candidates) {
+      const hitT = sweptCircleAabbFirstHit(previousX, previousZ, dx, dz, radius, obstacle);
+      if (hitT !== null && hitT < firstContact) firstContact = hitT;
     }
     if (!Number.isFinite(firstContact)) return { x, z, collided: false };
-    const safeT = Math.max(0, firstContact - Math.min(0.04, 0.12 / Math.max(distance, 0.12)));
-    return {
-      x: previousX + dx * safeT,
-      z: previousZ + dz * safeT,
-      collided: true
-    };
+    const safeT = Math.max(0, firstContact - Math.min(0.04, 0.12 / Math.max(Math.hypot(dx, dz), 0.12)));
+    return { x: previousX + dx * safeT, z: previousZ + dz * safeT, collided: true };
   }
 
   let lastGroundReferenceY = NaN;
