@@ -623,3 +623,34 @@ test("non-critical riding HUD DOM updates are throttled", async () => {
   assert.ok(html.includes("if (now - hudUpdateAt >= 100)"));
   assert.ok(html.includes("if (performance.now() - extrasHudAt < 50) return"));
 });
+
+
+test("procedural city includes a connected outer race loop and rideable terrain", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  const world = await read("../world.js");
+  assert.ok(city.includes("const loopEdge = 2050, loopWidth = 44"));
+  assert.ok(city.includes("addQuad(-loopEdge, -loopEdge - loopWidth / 2"));
+  assert.ok(city.includes("Procedural_City_Ground_Drivable"));
+  assert.ok(city.includes("return { root, roads, ground, bounds, extent, obstacles }"));
+  assert.ok(world.includes("district.grounds = [generated.roads, generated.ground]"));
+  assert.ok(world.includes("indexGroundMesh(generated.ground, \"ground\")"));
+});
+
+test("live minimap reflects procedural road loop and rider orientation", async () => {
+  const gps = await read("../game/phone-gps.js");
+  const html = await read("../index.html");
+  assert.ok(gps.includes("ctx.rotate(yaw)"));
+  assert.ok(gps.includes("const loopEdge") === false);
+  assert.ok(gps.includes("[[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050]"));
+  assert.ok(gps.includes("now - lastDrawAt < 90"));
+  assert.ok(html.includes("mapId: state.cityMap"));
+});
+
+test("hidden HUD always exposes a separate restore control", async () => {
+  const html = await read("../index.html");
+  const css = await read("../style.css");
+  assert.ok(html.includes('id="restoreUiBtn"'));
+  assert.ok(html.includes("restoreUiBtn.onclick = showAllUi"));
+  assert.ok(css.includes("#restoreUiBtn{display:none;position:fixed"));
+  assert.ok(!css.includes("body.hud-hidden #minimap"));
+});
