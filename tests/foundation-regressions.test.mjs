@@ -281,7 +281,10 @@ test("Frostbay avoids merged-mesh collision raycasts and only samples its expres
   const world = await read("../world.js");
   const html = await read("../index.html");
   assert.ok(world.includes('selectedMapId !== "frostbay" && object.geometry?.boundingBox && isCityBuildingObstacle'));
-  assert.ok(world.includes('if (selectedMapId === "frostbay") return { x, z, collided: false };'));
+  assert.ok(world.includes("function indexFrostbayCollisionMesh(sourceMesh, district)"));
+  assert.ok(world.includes('selectedMapId === "frostbay" && /Map_Metropolis_Skyscrapers|Map_Urban_District_Blocks/i.test(meshNames)'));
+  assert.ok(world.includes("district.collisionMeshes.push(collider)"));
+  assert.ok(world.includes("raycaster.intersectObjects(meshes, false)"));
   assert.ok(world.includes('FM_Urban_SnowyGround: 0xb9c5cf'));
   assert.ok(html.includes('world.getGroundHeight(0, -88.7, 12)'));
 });
