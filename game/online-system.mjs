@@ -1,7 +1,17 @@
 import { MultiplayerClient } from "./multiplayer-client.mjs";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const BIKE_MODELS = new Set([
+  "race-sport-bike", "street-motorcycle", "grand-touring-bike",
+  "cafe-racer", "classic-cafe-racer"
+]);
+const bikeLoader = new GLTFLoader();
+const bikeTemplates = new Map();
 
 function makeRemoteBike(THREE, scene) {
   const root = new THREE.Group();
+  const placeholderBike = new THREE.Group();
+  const modelHolder = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.55, roughness: 0.38 });
   const accent = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45, roughness: 0.3 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.92 });
@@ -10,17 +20,18 @@ function makeRemoteBike(THREE, scene) {
     const wheel = new THREE.Mesh(wheelGeo, rubber);
     wheel.rotation.y = Math.PI / 2;
     wheel.position.set(0, 0.35, z);
-    root.add(wheel);
+    placeholderBike.add(wheel);
   }
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 1.08), accent);
   frame.position.set(0, 0.64, 0);
-  root.add(frame);
+  placeholderBike.add(frame);
   const tank = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.48), dark);
   tank.position.set(0, 0.86, -0.18);
-  root.add(tank);
+  placeholderBike.add(tank);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.42), dark);
   seat.position.set(0, 0.93, 0.35);
-  root.add(seat);
+  placeholderBike.add(seat);
+
   const rider = new THREE.Group();
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.48, 4, 8), dark);
   torso.position.set(0, 1.34, 0.12);
@@ -28,10 +39,39 @@ function makeRemoteBike(THREE, scene) {
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), accent);
   helmet.position.set(0, 1.68, -0.18);
   rider.add(torso, helmet);
-  root.add(rider);
+  root.add(placeholderBike, rider, modelHolder);
   root.visible = false;
   scene.add(root);
-  return { root, target: new THREE.Vector3(), targetYaw: 0, name: "" };
+
+  let modelKey = "";
+  function setBike(model) {
+    const safeModel = BIKE_MODELS.has(model) ? model : "race-sport-bike";
+    if (modelKey === safeModel) return;
+    modelKey = safeModel;
+    const applyTemplate = (template) => {
+      if (modelKey !== safeModel) return;
+      const clone = template.clone(true);
+      clone.scale.setScalar(1.1);
+      clone.rotation.y = Math.PI;
+      clone.traverse((object) => {
+        if (object.isMesh) { object.castShadow = false; object.receiveShadow = false; }
+      });
+      modelHolder.clear();
+      modelHolder.add(clone);
+      placeholderBike.visible = false;
+    };
+    const cached = bikeTemplates.get(safeModel);
+    if (cached) { applyTemplate(cached); return; }
+    bikeLoader.load(`./glbs/${safeModel}.glb`, (gltf) => {
+      bikeTemplates.set(safeModel, gltf.scene);
+      applyTemplate(gltf.scene);
+    }, undefined, (error) => {
+      console.warn(`Remote bike model failed to load: ${safeModel}`, error);
+      if (modelKey === safeModel) placeholderBike.visible = true;
+    });
+  }
+
+  return { root, target: new THREE.Vector3(), targetYaw: 0, name: "", setBike };
 }
 
 export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, serverUrl, getLocalState, riderAccount, riderAccountError }) {
@@ -101,6 +141,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       if (!item) { item = makeRemoteBike(THREE, scene); remotes.set(player.id, item); }
       item.root.visible = player.connected !== false;
       item.name = player.name || "Rider";
+      item.setBike(player.bike);
       item.target.set(Number(player.x) || 0, 0.08, Number(player.z) || 0);
       item.targetYaw = Number(player.yaw) || 0;
     }
