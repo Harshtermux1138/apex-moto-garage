@@ -1188,7 +1188,7 @@
           const brakePressure = wp.axle === "front" ? braking.frontPressure : braking.rearPressure;
           const wheelStep = stepWheelAngularVelocity(wp.omega, {
             roadSpeed: speed,
-            driveAcceleration: wp.axle === "rear" && input.gas ? tyreResponse.driveAcceleration : 0,
+            driveAcceleration: wp.axle === "rear" && (input.gas || input.nitro) ? tyreResponse.driveAcceleration : 0,
             brakePressure,
             grip: surfaceGrip,
             dt
