@@ -33,6 +33,9 @@ export function sanitizeSaveData(raw, defaults, {
   state.steerMode = ["buttons", "joystick", "gyro"].includes(source.steerMode) ? source.steerMode : base.steerMode || "buttons";
   state.engineMode = ["recorded", "synth"].includes(source.engineMode) ? source.engineMode : base.engineMode || "recorded";
   state.map = ["winter", "city"].includes(source.map) ? source.map : base.map || "winter";
+  state.cityMap = ["los-angeles", "manhattan", "seattle"].includes(source.cityMap)
+    ? source.cityMap
+    : (["los-angeles", "manhattan", "seattle"].includes(base.cityMap) ? base.cityMap : "los-angeles");
   state.tyreCompound = tyreCompounds.includes(source.tyreCompound) ? source.tyreCompound : base.tyreCompound || "street";
   state.muted = typeof source.muted === "boolean" ? source.muted : !!base.muted;
 
