@@ -329,6 +329,8 @@
       console.warn("Rider account unavailable; continuing with local save:", error.message);
     }
     const state = sanitizeSaveData(saved, defState, { bikeCount: BIKES.length, tyreCompounds: Object.keys(TYRE_COMPOUNDS), dnaProfiles: Object.keys(DNA_PROFILES), fuelCapacity: 18 });
+    let absEnabled = safeLocalStorageGet("apex_abs") !== "off";
+    let tractionControlEnabled = safeLocalStorageGet("apex_tc") !== "off";
     // This build uses one validated city map only. Override legacy local/cloud
     // saves so no rider can be sent back to the unusable previous road maps.
     state.map = "city";
@@ -900,11 +902,13 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>Downtown Los Angeles</b><small>Single active city map · previous maps retired</small></div><span class="reward">ACTIVE</span></div>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>Downtown Los Angeles</b><small>Single active city map · previous maps retired</small></div><span class="reward">ACTIVE</span></div>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bSky").onclick = () => { safeLocalStorageSet("apex_sky", safeLocalStorageGet("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
 
 
+        document.getElementById("bAbs").onclick = () => { absEnabled = !absEnabled; safeLocalStorageSet("apex_abs", absEnabled ? "on" : "off"); renderTab(); };
+        document.getElementById("bTc").onclick = () => { tractionControlEnabled = !tractionControlEnabled; safeLocalStorageSet("apex_tc", tractionControlEnabled ? "on" : "off"); renderTab(); };
         document.getElementById("bSound").onclick = () => { state.engineMode = state.engineMode === "synth" ? "recorded" : "synth"; saveLocal(); renderTab(); };
       } else {
         const rem = stuntSystem.getRemainingBoost();
@@ -1064,18 +1068,19 @@
         const braking = stepBrakeSystem({
           brakeInput: lobby.classList.contains("hidden") && input.brake ? 1 : 0,
           grip: surfaceGrip,
-          brakePower: 38 + (state.brk - 1) * 7
+          brakePower: 38 + (state.brk - 1) * 7,
+          absEnabled
         });
         const requestedDriveAcceleration = baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm) * clutchEngagement;
         const tyreResponse = stepTyreDynamics({
           driveAcceleration: requestedDriveAcceleration,
           grip: surfaceGrip,
           lateralAcceleration: Math.tan(Math.abs(bikeRoot.rotation.z)) * 9.81,
-          tractionControl: true
+          tractionControl: tractionControlEnabled
         });
-        assistHud.textContent = `ABS ${braking.absActive ? "ACTIVE" : "READY"} · TC ${tyreResponse.intervention ? "ACTIVE" : "READY"}`;
-        assistHud.dataset.abs = braking.absActive ? "active" : "ready";
-        assistHud.dataset.tc = tyreResponse.intervention ? "active" : "ready";
+        assistHud.textContent = `ABS ${absEnabled ? (braking.absActive ? "ACTIVE" : "READY") : "OFF"} · TC ${tractionControlEnabled ? (tyreResponse.intervention ? "ACTIVE" : "READY") : "OFF"}`;
+        assistHud.dataset.abs = absEnabled ? (braking.absActive ? "active" : "ready") : "off";
+        assistHud.dataset.tc = tractionControlEnabled ? (tyreResponse.intervention ? "active" : "ready") : "off";
         const speedBeforePhysicsStep = speed;
         speed = stepBikeSpeed({
           speed,
