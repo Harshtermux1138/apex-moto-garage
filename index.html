@@ -162,15 +162,18 @@
         <span id="modalTitle">Garage &amp; DNA</span>
         <button class="pill-btn" id="gClose" type="button">Resume</button>
       </h2>
-      <div class="tabs">
-        <div class="tab active" data-tab="dna">DNA</div>
-        <div class="tab" data-tab="tune">Tune</div>
-        <div class="tab" data-tab="bikes">Bikes</div>
-        <div class="tab" data-tab="paint">Paint</div>
+      <div class="tabs primary-tabs">
+        <div class="tab active" data-tab="bikes">Garage</div>
         <div class="tab" data-tab="codes">Codes</div>
         <div class="tab" data-tab="quests">Quests</div>
         <div class="tab" data-tab="records">Records</div>
         <div class="tab" data-tab="settings">Settings</div>
+      </div>
+      <div class="tabs garage-subtabs" aria-label="Garage sections">
+        <div class="tab" data-tab="bikes">Motorcycles</div>
+        <div class="tab" data-tab="tune">Performance</div>
+        <div class="tab" data-tab="dna">Riding DNA</div>
+        <div class="tab" data-tab="paint">Paint</div>
       </div>
       <div id="tabBody"></div>
     </div>
@@ -669,7 +672,7 @@
 
     const modal = document.getElementById("modal"), tabBody = document.getElementById("tabBody");
     let activeTab = "dna", paused = false;
-    function openModal(tab = "dna") { activeTab = tab; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab)); renderTab(); }
+    function openModal(tab = "bikes") { activeTab = tab; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "dna", "paint"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "dna", "paint"].includes(tab)); renderTab(); }
     function renderTab() {
       if (activeTab === "dna") {
         tabBody.innerHTML = `<div class="dna-grid">${Object.entries(DNA_PROFILES).map(([k, p]) => `<button class="dna-card ${state.dna === k ? "active" : ""}" data-dna="${k}" type="button"><b>${p.name}</b><small>${p.desc}</small></button>`).join("")}</div>`;
@@ -679,10 +682,17 @@
         const xc = state.ecu * 650, ex = state.exhaust * 550, wc = state.weight * 700;
         tabBody.innerHTML = `<div class="item"><div><b>Engine Lv.${state.eng}</b><small>+Top speed & acceleration</small></div><button class="pill-btn" id="bEng">$ ${ec}</button></div><div class="item"><div><b>Damper Lv.${state.dmp}</b><small>Turn stability</small></div><button class="pill-btn" id="bDmp">$ ${dc}</button></div><div class="item"><div><b>Brakes Lv.${state.brk}</b><small>Stopping power</small></div><button class="pill-btn" id="bBrk">$ ${bc}</button></div><div class="item"><div><b>ECU Lv.${state.ecu}</b><small>Sharper throttle response</small></div><button class="pill-btn" id="bEcu">$ ${xc}</button></div><div class="item"><div><b>Exhaust Lv.${state.exhaust}</b><small>Power and top speed</small></div><button class="pill-btn" id="bExhaust">$ ${ex}</button></div><div class="item"><div><b>Weight reduction Lv.${state.weight}</b><small>Improved acceleration</small></div><button class="pill-btn" id="bWeight">$ ${wc}</button></div>`;
         const upgrade = (key, cost, button) => { document.getElementById(button).onclick = () => { if (state[key] >= 10) return showToast("MAX LEVEL REACHED", "#38bdf8"); if (state.cash >= cost) { state.cash -= cost; state[key]++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); }; };
+        const tyreLabel = TYRE_COMPOUNDS[state.tyreCompound]?.label || TYRE_COMPOUNDS.street.label;
+        tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">TYRES &amp; ROAD GRIP</div><div class="item"><div><b>Tyre Compound</b><small>Grip adapts to dry, wet and snowy roads</small></div><button class="pill-btn" id="bTyre">${tyreLabel}</button></div>`);
+        document.getElementById("bTyre").onclick = () => { const compounds = Object.keys(TYRE_COMPOUNDS); const current = Math.max(0, compounds.indexOf(state.tyreCompound || "street")); state.tyreCompound = compounds[(current + 1) % compounds.length]; saveLocal(); renderTab(); showToast(`${TYRE_COMPOUNDS[state.tyreCompound].label.toUpperCase()} TYRES`); };
         upgrade("eng", ec, "bEng"); upgrade("dmp", dc, "bDmp"); upgrade("brk", bc, "bBrk");
         upgrade("ecu", xc, "bEcu"); upgrade("exhaust", ex, "bExhaust"); upgrade("weight", wc, "bWeight");
       } else if (activeTab === "bikes") {
-        tabBody.innerHTML = BIKES.map((b) => `<div class="item"><div><b>${b.name}</b><small>${(b.maxSpd * 3.6) | 0} km/h</small></div><button class="pill-btn" data-bike="${b.id}">${state.bike === b.id ? "RIDING" : state.owned.includes(b.id) ? "SELECT" : "$" + b.price.toLocaleString()}</button></div>`).join("");
+        const currentBike = BIKES[state.bike] || BIKES[0];
+        const currentDna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
+        const selectedTopSpeed = Math.round((currentBike.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * currentDna.spdMult * 3.6);
+        const selectedAcceleration = Math.round((currentBike.accel + (state.eng - 1) * 2 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * currentDna.accMult);
+        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">CURRENT MOTORCYCLE</div><h3>${currentBike.name}</h3><div class="garage-stats"><div><strong>${selectedTopSpeed}</strong><span>TOP SPEED · KM/H</span></div><div><strong>${selectedAcceleration}</strong><span>ACCELERATION</span></div><div><strong>${currentBike.price ? "$" + currentBike.price.toLocaleString() : "STARTER"}</strong><span>BIKE VALUE</span></div></div><p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round(b.maxSpd * 3.6); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div><button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
       } else if (activeTab === "paint") {
         tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div><button class="pill-btn" id="factoryPaint">FACTORY PAINT</button>`;
@@ -694,18 +704,9 @@
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
         tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Map</b><small>Restarts the game</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div>`;
-        const tyreLabel = TYRE_COMPOUNDS[state.tyreCompound]?.label || TYRE_COMPOUNDS.street.label;
-        tabBody.insertAdjacentHTML("afterbegin", `<div class="item"><div><b>Tyre Compound</b><small>Grip adapts to dry, wet and snowy roads</small></div><button class="pill-btn" id="bTyre">${tyreLabel}</button></div>`);
-        tabBody.insertAdjacentHTML("beforeend", `<div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
+        tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
         document.getElementById("bSound").onclick = () => { state.engineMode = state.engineMode === "synth" ? "recorded" : "synth"; saveLocal(); renderTab(); };
-        document.getElementById("bTyre").onclick = () => {
-          const compounds = Object.keys(TYRE_COMPOUNDS);
-          const current = Math.max(0, compounds.indexOf(state.tyreCompound || "street"));
-          state.tyreCompound = compounds[(current + 1) % compounds.length];
-          saveLocal(); renderTab();
-          showToast(`${TYRE_COMPOUNDS[state.tyreCompound].label.toUpperCase()} TYRES`);
-        };
       } else {
         const rem = stuntSystem.getRemainingBoost();
         tabBody.innerHTML = `<div class="code-row"><input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" /><button class="pill-btn" id="codeBtn" type="button">CLAIM</button></div><div class="item"><div><b>2X Cash Boost</b><small>${rem > 0 ? rem + "s remaining" : "Inactive"}</small></div></div><div id="codeMsg"></div>`;
@@ -716,12 +717,12 @@
     document.getElementById("gClose").onclick = () => { modal.classList.remove("open"); paused = false; saveLocal(); };
     document.getElementById("bikesRailBtn").onclick = () => openModal("bikes");
     document.getElementById("shopRailBtn").onclick = () => openModal("tune");
-    document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("dna"); };
+    document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("bikes"); };
     document.getElementById("codesQuickBtn").onclick = () => openModal("codes");
     document.getElementById("settingsBtn").onclick = () => openModal("settings");
     document.getElementById("recordsBtn").onclick = () => openModal("records");
     document.getElementById("questsBtn").onclick = () => openModal("quests");
-    document.getElementById("menuBtn").onclick = () => openModal("dna");
+    document.getElementById("menuBtn").onclick = () => openModal("bikes");
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
     function drawTach(rpmRatio, kmh) {
