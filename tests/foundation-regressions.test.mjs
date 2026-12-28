@@ -765,7 +765,7 @@ test("procedural mega city has detailed grass, layered trees, facade architectur
   assert.ok(city.includes("Procedural_Instanced_Grass_Blades"));
   assert.ok(city.includes("Procedural_Instanced_Architectural_Podiums"));
   assert.ok(city.includes("Procedural_Instanced_Architectural_Fins"));
-  assert.ok(city.includes("new THREE.SphereGeometry(3.5, 12, 9)"));
+  assert.ok(city.includes("new THREE.SphereGeometry(4.2, 16, 12)"));
   assert.ok(city.includes("addCurvedRamp([0,-520]"));
   assert.ok(city.includes("addCurvedRamp([0,520]"));
   assert.ok(city.includes("for (const path of curvedRampPaths)"));
@@ -817,4 +817,17 @@ test("expanded city minimap includes block footprints and interchange deck legen
   assert.ok(gps.includes("Soft park parcels and tiny building footprints"));
   assert.ok(gps.includes("GROUND / LOWER DECK"));
   assert.ok(gps.includes("ELEVATED CONNECTORS"));
+});
+
+test("procedural city always uses neutral daylight with reduced atmospheric haze", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes('const cityDaylight = selectedMapId === "procedural-mega-city"'));
+  assert.ok(world.includes("scene.fog.density = cityDaylight ? 0.00042 : 0.0021"));
+  assert.ok(world.includes("dirLight.intensity = cityDaylight ? 1.75 : 1.3"));
+});
+
+test("procedural city keeps moving fallback traffic on its central boulevard", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes('car.visible = options.theme !== "city" || selectedMapId === "procedural-mega-city"'));
+  assert.ok(world.includes('car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44)'));
 });
