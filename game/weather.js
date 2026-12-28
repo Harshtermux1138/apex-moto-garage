@@ -47,6 +47,15 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
   document.body.appendChild(chip);
 
   const baseFog = scene.fog?.color?.clone() || new THREE.Color(0x132238);
+  const surfaceMaterials = new Map();
+  scene.traverse((object) => {
+    if (!object.isMesh || !object.material) return;
+    const name = (object.name || "").toLowerCase();
+    if (!/(road|asphalt|ground|street|snow|terrain)/.test(name)) return;
+    for (const material of (Array.isArray(object.material) ? object.material : [object.material])) {
+      if (!surfaceMaterials.has(material)) surfaceMaterials.set(material, { roughness: material.roughness, metalness: material.metalness });
+    }
+  });
   const baseBackground = scene.background?.clone?.() || new THREE.Color(0x0b1526);
   const baseLight = dirLight.color.clone();
   const baseIntensity = dirLight.intensity;
@@ -56,6 +65,16 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
 
   function setCondition(next) {
     condition = next;
+    for (const [surface, original] of surfaceMaterials) {
+      if (next.kind === "rain" || next.kind === "storm") {
+        surface.roughness = Math.min(original.roughness ?? 0.8, 0.28);
+        if (surface.metalness !== undefined) surface.metalness = Math.min(0.22, (original.metalness ?? 0) + 0.08);
+      } else {
+        surface.roughness = original.roughness;
+        if (surface.metalness !== undefined) surface.metalness = original.metalness;
+      }
+      surface.needsUpdate = true;
+    }
     material.opacity = ["rain", "storm"].includes(next.kind) ? 0.72 : next.kind === "snow" ? 0.85 : 0;
     material.size = next.kind === "snow" ? 0.2 : 0.105;
     material.color.set(next.kind === "snow" ? 0xffffff : 0xb9d9ef);
@@ -136,6 +155,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     chip.remove();
     if (scene.fog) scene.fog.color.copy(baseFog);
     if (scene.background?.copy) scene.background.copy(baseBackground);
+    for (const [surface, original] of surfaceMaterials) { surface.roughness = original.roughness; if (surface.metalness !== undefined) surface.metalness = original.metalness; }
     dirLight.color.copy(baseLight); dirLight.intensity = baseIntensity;
     renderer.toneMappingExposure = baseExposure;
   }
