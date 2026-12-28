@@ -27,6 +27,12 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("raycaster.intersectObjects(fallbackGroundMeshes, false)"));
 });
 
+test("city GLB material preparation helper is defined before use", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("function prepareCityMaterials(root)"));
+  assert.ok(world.includes("prepareCityMaterials(root);"));
+});
+
 test("selected city district invokes the map-loaded callback with its map id", async () => {
   const world = await read("../world.js");
   assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
