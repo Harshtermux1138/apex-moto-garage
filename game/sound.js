@@ -1,6 +1,11 @@
 // Recorded engine: idle and rev loops crossfaded by RPM, plus one-shot effects.
 const LOOPS = { idle: "./sounds/motorbike_idle_loop.wav", rev: "./sounds/motorbike_rev_loop.wav" };
-const SHOTS = { start: "./sounds/fx/start.mp3", nitro: "./sounds/fx/nitro.mp3", decel: "./sounds/fx/decel.mp3" };
+const SHOTS = {
+  start: "./sounds/mixkit-motorcycle-starts-the-ride-2731.wav",
+  rev: "./sounds/mixkit-racing-motorcycle-speeding-up-2724.wav",
+  nitro: "./sounds/fx/nitro.mp3",
+  decel: "./sounds/mixkit-motorcycle-engine-decelerating-2726.wav"
+};
 
 // Per bike id: pitch of each loop, how much of the V-twin beat stays in at high revs, and tone
 const VOICES = [
@@ -22,7 +27,7 @@ export function createEngineSound(ctx) {
   engine.connect(output);
 
   const buffers = {}, voices = {}, lastPlayed = {};
-  let ready = false;
+  let ready = false, wasThrottle = false;
 
   async function load(name, url) {
     const res = await fetch(url);
@@ -73,6 +78,10 @@ export function createEngineSound(ctx) {
     set(voices.rev.src.playbackRate, v.rev * (0.55 + rpm * 0.8));
     set(tone.frequency, v.tone * (throttle ? 1 : 0.55));
     set(engine.gain, shifting ? 0.35 : throttle ? 1 : 0.7, shifting ? 0.02 : 0.08);
+    // Add a short, recorded acceleration transient when the rider opens throttle;
+    // the RPM-linked loops remain the continuous engine bed.
+    if (throttle && !wasThrottle && rpm > 0.2) play("rev", 0.2, 1.5);
+    wasThrottle = throttle;
     return true;
   }
 
