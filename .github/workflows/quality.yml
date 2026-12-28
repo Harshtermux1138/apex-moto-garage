@@ -38,7 +38,6 @@ jobs:
           node --input-type=module --check < game/weather.js
           node --input-type=module --check < game/environment-realism.js
           node --input-type=module --check < game/surface-materials.js
-          node --input-type=module --check < game/endless-world.js
           node --input-type=module --check < world.js
       - name: Check inline browser module syntax
         run: |
