@@ -79,3 +79,24 @@ test("spawn sync positions riders in the shared world with bounded coordinates",
   assert.equal(player.state.z, -2400);
   assert.ok(player.state.yaw <= Math.PI * 8);
 });
+
+test("shared-world joins place riders together and shard when full", () => {
+  const manager = new RoomManager({ maxPlayers: 2 });
+  const first = manager.joinWorld(user("one"), { worldId: "global" });
+  const second = manager.joinWorld(user("two"), { worldId: "global" });
+  assert.equal(first.roomId, second.roomId);
+  assert.equal(second.worldId, "global");
+  assert.equal(second.players.length, 2);
+  const third = manager.joinWorld(user("three"), { worldId: "global" });
+  assert.notEqual(third.roomId, first.roomId);
+  assert.equal(third.players.length, 1);
+});
+
+test("shared-world joins move a rider out of a private room", () => {
+  const manager = new RoomManager();
+  const privateRoom = manager.createRoom(user("one"));
+  const shared = manager.joinWorld(user("one"), { worldId: "global" });
+  assert.notEqual(shared.roomId, privateRoom.roomId);
+  assert.equal(shared.privateRoom, false);
+  assert.equal(manager.roomForUser("one").worldId, "global");
+});
