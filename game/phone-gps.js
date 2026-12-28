@@ -68,10 +68,20 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     };
     if (mapId === "procedural-mega-city") {
       // Block parcels provide street-map context; roads follow the generated city coordinates.
-      ctx.fillStyle = "rgba(89,122,112,.28)";
+      // Soft park parcels and tiny building footprints give the overview a
+      // readable city-plan appearance instead of a bare square-line diagram.
       for (let x=-1500;x<=1500;x+=600) for(let z=-1500;z<=1500;z+=600) {
         const a=point(x-245,z-245), b=point(x+245,z+245);
-        ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+        ctx.fillStyle = ((Math.abs(x / 600) + Math.abs(z / 600)) % 3 === 0)
+          ? "rgba(77,132,91,.48)" : "rgba(89,122,112,.30)";
+        ctx.beginPath(); ctx.roundRect(a[0],a[1],b[0]-a[0],b[1]-a[1],7); ctx.fill();
+        if (mapExpanded) {
+          ctx.fillStyle = "rgba(184,199,207,.58)";
+          for (let bx=0;bx<3;bx++) for(let bz=0;bz<3;bz++) {
+            const px=a[0]+12+bx*19, py=a[1]+12+bz*19;
+            ctx.beginPath(); ctx.roundRect(px,py,12,14,2); ctx.fill();
+          }
+        }
       }
       for (const road of [-1800,-1200,-600,600,1200,1800]) {
         stroke([[road,-2200],[road,2200]], 5.2, "#65788a");
@@ -119,7 +129,24 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
         rampCurve([0,520],[290,520],[520,290],[520,0]),
         rampCurve([0,-520],[-290,-520],[-520,-290],[-520,0]),
         rampCurve([0,520],[-290,520],[-520,290],[-520,0])
-      ]) stroke(pts, 4.2, "#a78bfa");
+      ]) {
+        stroke(pts, 6.2, "#8b79c7");
+        stroke(pts, 1.1, "#e7e1ff", [4,4]);
+      }
+      if (mapExpanded) {
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 13px system-ui";
+        ctx.fillText("NORTH EXPRESSWAY", -78, -190);
+        ctx.fillText("EAST–WEST FLYOVER", -88, 24);
+        ctx.fillStyle = "#fbbf24"; ctx.font = "bold 11px system-ui";
+        ctx.fillText("UPPER DECK", 108, -18);
+        ctx.fillStyle = "#a78bfa";
+        ctx.fillText("CURVED CONNECTORS", -92, 92);
+        // Compact legend is only shown on the full overview.
+        ctx.fillStyle = "rgba(8,15,25,.88)";
+        ctx.beginPath(); ctx.roundRect(-282, 245, 190, 45, 8); ctx.fill();
+        ctx.font = "bold 10px system-ui"; ctx.fillStyle = "#fbbf24"; ctx.fillText("GROUND / LOWER DECK", -270, 263);
+        ctx.fillStyle = "#a78bfa"; ctx.fillText("ELEVATED CONNECTORS", -270, 279);
+      }
     } else {
       // Northport's exact GLB road graph is not yet extracted; avoid presenting
       // a fabricated square grid as if it were the real road layout.

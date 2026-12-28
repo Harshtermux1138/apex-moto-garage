@@ -576,7 +576,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v76"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v77"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -765,7 +765,7 @@ test("procedural mega city has detailed grass, layered trees, facade architectur
   assert.ok(city.includes("Procedural_Instanced_Grass_Blades"));
   assert.ok(city.includes("Procedural_Instanced_Architectural_Podiums"));
   assert.ok(city.includes("Procedural_Instanced_Architectural_Fins"));
-  assert.ok(city.includes("new THREE.SphereGeometry(3.5, 12, 9)"));
+  assert.ok(city.includes("new THREE.SphereGeometry(4.2, 16, 12)"));
   assert.ok(city.includes("addCurvedRamp([0,-520]"));
   assert.ok(city.includes("addCurvedRamp([0,520]"));
   assert.ok(city.includes("for (const path of curvedRampPaths)"));
@@ -789,4 +789,45 @@ test("procedural city uses the two-lane central boulevard for moving fallback tr
   const world = await read("../world.js");
   assert.ok(world.includes('selectedMapId === "procedural-mega-city"'));
   assert.ok(world.includes("car.visible = options.theme !== \"city\" || selectedMapId === \"procedural-mega-city\";"));
+});
+
+test("city spawn starts on a ground-level road away from the stacked flyover crossing", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes("const spawnX = 600, spawnZ = 600"));
+  assert.ok(world.includes("castGroundAt(spawnX, spawnZ, null)"));
+});
+
+test("city skyline uses rounded architectural tower geometry and layered 3D trees", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("new THREE.CylinderGeometry(0.72, 0.84, 1, 8, 1)"));
+  assert.ok(city.includes("treeSites.length * 3"));
+  assert.ok(city.includes("new THREE.SphereGeometry(4.2, 16, 12)"));
+  assert.ok(city.includes("Procedural_Instanced_Park_Shrubs"));
+});
+
+test("urban road network has raised curbs and curved ramp safety barriers", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("Procedural_Instanced_Street_Curbs"));
+  assert.ok(city.includes("Procedural_Instanced_Curved_Ramp_Barriers"));
+  assert.ok(city.includes("const rampRailCount = curvedRampPaths.reduce"));
+});
+
+test("expanded city minimap includes block footprints and interchange deck legend", async () => {
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(gps.includes("Soft park parcels and tiny building footprints"));
+  assert.ok(gps.includes("GROUND / LOWER DECK"));
+  assert.ok(gps.includes("ELEVATED CONNECTORS"));
+});
+
+test("procedural city always uses neutral daylight with reduced atmospheric haze", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes('const cityDaylight = selectedMapId === "procedural-mega-city"'));
+  assert.ok(world.includes("scene.fog.density = cityDaylight ? 0.00042 : 0.0021"));
+  assert.ok(world.includes("dirLight.intensity = cityDaylight ? 1.75 : 1.3"));
+});
+
+test("procedural city keeps moving fallback traffic on its central boulevard", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes('car.visible = options.theme !== "city" || selectedMapId === "procedural-mega-city"'));
+  assert.ok(world.includes('car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44)'));
 });

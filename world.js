@@ -652,17 +652,18 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const now = new Date();
     currentHour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     const p = getSkyPaletteByHour(currentHour);
-    const overcast = options.overcast !== false;
-    isNight = overcast ? false : p.isNight;
+    const cityDaylight = selectedMapId === "procedural-mega-city";
+    const overcast = options.overcast !== false && !cityDaylight;
+    isNight = overcast || cityDaylight ? false : p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
-    if (overcast) {
+    if (overcast || cityDaylight) {
       overcastSky ||= makeOvercastSky();
       scene.background = overcastSky;
       scene.backgroundIntensity = 1;
-      scene.fog.color.setHex(0xcbd6e0);
-      scene.fog.density = 0.0021;
-      dirLight.color.setHex(0xeaf0f8);
-      dirLight.intensity = 1.3;
+      scene.fog.color.setHex(cityDaylight ? 0xd7e2e8 : 0xcbd6e0);
+      scene.fog.density = cityDaylight ? 0.00042 : 0.0021;
+      dirLight.color.setHex(cityDaylight ? 0xfff5e7 : 0xeaf0f8);
+      dirLight.intensity = cityDaylight ? 1.75 : 1.3;
       streetLamps.forEach((b) => { b.visible = false; });
       streetLampLights.forEach((light) => { light.visible = false; });
       return;
@@ -836,11 +837,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   function findGroundPosition(bounds, preferredX = 0, preferredZ = 0) {
     if (!bounds || bounds.isEmpty()) return null;
-    // The procedural city has a known, validated road crossing at its spawn.
-    // Avoid the expensive full-map candidate sweep during first launch.
+    // Spawn on the ground-level east/south city boulevard intersection,
+    // away from the stacked 17 m flyover crossing at the map origin. This
+    // prevents the first camera view from starting on a blank upper deck.
     if (selectedMapId === "procedural-mega-city") {
-      const y = castGroundAt(0, 0, null);
-      return y === null ? null : { x: 0, y, z: 0 };
+      const spawnX = 600, spawnZ = 600;
+      const y = castGroundAt(spawnX, spawnZ, null);
+      return y === null ? null : { x: spawnX, y, z: spawnZ };
     }
     const size = bounds.getSize(new THREE.Vector3());
     const marginX = Math.min(20, size.x * 0.12);
