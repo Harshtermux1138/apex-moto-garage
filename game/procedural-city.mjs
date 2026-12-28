@@ -46,19 +46,35 @@ export function buildProceduralCity(THREE, roadMaterial) {
   addArc(-loopTangent, loopTangent, Math.PI / 2, Math.PI);
   loopPath.push([-loopEdge, -loopTangent]);
   addArc(-loopTangent, -loopTangent, Math.PI, Math.PI * 1.5);
-  const addPathRoad = (points, width, y = 0.035) => {
-    for (let i = 0; i < points.length - 1; i++) {
-      const [ax, az] = points[i], [bx, bz] = points[i + 1];
-      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
-      const nx = -dz / len * width / 2, nz = dx / len * width / 2;
-      const base = positions.length / 3;
-      positions.push(ax + nx, y, az + nz, ax - nx, y, az - nz,
-        bx - nx, y, bz - nz, bx + nx, y, bz + nz);
-      uvs.push(0, 0, 0, 1, len / 24, 1, len / 24, 0);
-      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  const addPathRoad = (inputPoints, width, y = 0.035) => {
+    const points = inputPoints.slice();
+    if (points.length > 2 && Math.hypot(points[0][0] - points[points.length - 1][0], points[0][1] - points[points.length - 1][1]) < 0.01) points.pop();
+    const count = points.length, half = width / 2, closed = true;
+    const offsets = [], cumulative = [0];
+    for (let i = 0; i < count; i++) {
+      const prev = points[(i - 1 + count) % count], cur = points[i], next = points[(i + 1) % count];
+      const ix = cur[0] - prev[0], iz = cur[1] - prev[1], il = Math.hypot(ix, iz) || 1;
+      const ox = next[0] - cur[0], oz = next[1] - cur[1], ol = Math.hypot(ox, oz) || 1;
+      const n1 = [-iz / il, ix / il], n2 = [-oz / ol, ox / ol];
+      let mx = n1[0] + n2[0], mz = n1[1] + n2[1], ml = Math.hypot(mx, mz) || 1;
+      mx /= ml; mz /= ml;
+      const denom = Math.max(0.5, Math.abs(mx * n2[0] + mz * n2[1]));
+      const miter = Math.min(half / denom, half * 2.2);
+      offsets.push([mx * miter, mz * miter]);
+      if (i > 0) cumulative.push(cumulative[i - 1] + Math.hypot(cur[0] - prev[0], cur[1] - prev[1]));
+    }
+    const base = positions.length / 3;
+    for (let i = 0; i < count; i++) {
+      const [x, z] = points[i], [nx, nz] = offsets[i], u = cumulative[i] / 24;
+      positions.push(x + nx, y, z + nz, x - nx, y, z - nz);
+      uvs.push(u, 0, u, 1);
+    }
+    for (let i = 0; i < count; i++) {
+      const a = base + i * 2, b = base + ((i + 1) % count) * 2;
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
     }
   };
-  addPathRoad([...loopPath, loopPath[0]], loopWidth);
+  addPathRoad(loopPath, loopWidth);
   // Elevated central expressway has proper ground-level approaches at the
   // north and south junctions, then climbs smoothly to a clear overpass deck.
   const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400, deckHeight = 8.5;
