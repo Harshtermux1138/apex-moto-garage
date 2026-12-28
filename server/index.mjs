@@ -33,8 +33,8 @@ function broadcastRoom(room) {
   }
 }
 
-function safeName(user, preferred) {
-  const value = String(preferred || user.user_metadata?.display_name || user.email?.split("@")[0] || "Rider");
+function safeName(preferred) {
+  const value = String(preferred || "Rider");
   return value.replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Rider";
 }
 
@@ -63,11 +63,11 @@ async function handleMessage(peer, raw) {
       manager.disconnect(guestUserId);
       previousPeer.ws.close(4001, "Guest session moved to another connection");
     }
-    peer.user = { id: guestUserId, name: safeName({}, message.displayName) };
+    peer.user = { id: guestUserId, name: safeName(message.displayName) };
     const restored = manager.reconnect(guestUserId);
     peers.set(guestUserId, peer);
     clearTimeout(peer.guestTimer);
-    send(peer.ws, "authenticated", { userId: guestUserId, guest: true });
+    send(peer.ws, "guest_ready", { userId: guestUserId, guest: true });
     if (restored) joinPeerRoom(peer, restored);
     return;
   }
