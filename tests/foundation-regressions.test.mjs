@@ -33,6 +33,7 @@ test("Downtown Los Angeles and Northport are selectable authored city maps", asy
 });
 
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
+  const html = await read("../index.html");
   const world = await read("../world.js");
   assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
   assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
