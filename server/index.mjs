@@ -83,6 +83,8 @@ async function handleMessage(peer, raw) {
     catch (error) { send(peer.ws, "error", { message: error.message }); }
   } else if (message.type === "quick_match") {
     joinPeerRoom(peer, manager.quickMatch(peer.user));
+  } else if (message.type === "select_bike") {
+    if (!manager.setBike(peer.user.id, message.bike)) send(peer.ws, "error", { message: "Invalid motorcycle selection" });
   } else if (message.type === "spawn") {
     if (!manager.setSpawn(peer.user.id, message.spawn)) send(peer.ws, "error", { message: "Invalid spawn position" });
   } else if (message.type === "input") {
