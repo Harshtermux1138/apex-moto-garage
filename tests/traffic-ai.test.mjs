@@ -40,3 +40,26 @@ test("traffic does not change into a lane occupied by the player", () => {
   stepTraffic(cars, 1 / 60, { player: { x: 6.5, z: -300, speed: 18 } });
   assert.equal(cars[0].userData.targetLane, 0);
 });
+
+
+test("traffic brakes based on closing speed and time to collision", () => {
+  const cars = [car(-6.5, -300, 24), car(-6.5, -318, 8)];
+  for (let i = 0; i < 45; i++) stepTraffic(cars, 1 / 60);
+  assert.ok(cars[0].userData.timeToCollision < 3.2 || cars[0].userData.aiSpeed < cars[0].userData.baseSpeed);
+  assert.ok(cars[0].userData.aiSpeed < cars[0].userData.baseSpeed);
+});
+
+test("traffic maintains a lane-change cooldown to prevent weaving", () => {
+  const cars = [car(-6.5, -300, 22), car(-6.5, -315, 8), car(6.5, -300, 18)];
+  stepTraffic(cars, 1 / 60);
+  assert.ok(cars[0].userData.laneChangeCooldown > 0);
+  const lane = cars[0].userData.targetLane;
+  for (let i = 0; i < 20; i++) stepTraffic(cars, 1 / 60);
+  assert.equal(cars[0].userData.targetLane, lane);
+});
+
+test("traffic exposes braking state when following a slower vehicle", () => {
+  const cars = [car(-6.5, -300, 22), car(-6.5, -314, 8)];
+  for (let i = 0; i < 30; i++) stepTraffic(cars, 1 / 60);
+  assert.equal(cars[0].userData.braking, true);
+});
