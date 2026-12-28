@@ -55,6 +55,8 @@ export function createGlbRider(model) {
   const bones = ["Hips", "Spine", "Chest", "Neck", "Head", ...["Left", "Right"].flatMap((s) => ["UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"].map((p) => s + p))].map(bone);
   if (bones.some((b) => !b)) return null;
   const rest = bones.map((b) => b.quaternion.clone());
+  let ridingPose = rest.map((q) => q.clone());
+  let rideClock = 0;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; paintJacket(o); } });
 
   const helmet = new THREE.Group();
@@ -107,6 +109,40 @@ export function createGlbRider(model) {
     group.updateMatrixWorld(true);
     head.attach(helmet);
     parent?.add(group);
+    ridingPose = bones.map((b) => b.quaternion.clone());
+  }
+
+  // Subtle continuous riding motion layered over the fitted IK pose.
+  // Reapply the fitted pose every frame so small rotations never accumulate.
+  function updateRide({ lean = 0, speed = 0, braking = false, wheelie = 0, dt = 1 / 60 } = {}) {
+    rideClock += dt;
+    bones.forEach((b, i) => b.quaternion.copy(ridingPose[i]));
+
+    const bank = THREE.MathUtils.clamp(lean, -0.55, 0.55);
+    const pace = THREE.MathUtils.clamp(Math.abs(speed) / 55, 0, 1);
+    const brake = braking ? 1 : 0;
+    const lift = THREE.MathUtils.clamp(wheelie, 0, 0.55);
+    const bob = Math.sin(rideClock * (5 + pace * 8)) * (0.004 + pace * 0.009);
+
+    bone("Spine").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(-lift * 0.22 + brake * 0.025 + bob, 0, -bank * 0.28)
+    ));
+    bone("Chest").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(-lift * 0.1 + brake * 0.018, 0, -bank * 0.2)
+    ));
+    bone("Neck").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(lift * 0.08, 0, bank * 0.14)
+    ));
+    bone("Head").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(0, -bank * 0.06, bank * 0.05)
+    ));
+
+    for (const side of ["Left", "Right"]) {
+      bone(side + "LowerArm").quaternion.multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(0, 0, Math.sin(rideClock * 7 + (side === "Left" ? 0 : Math.PI)) * pace * 0.012)
+      ));
+    }
+    group.updateMatrixWorld(true);
   }
 
   // loose arms and legs while thrown off the bike
@@ -121,5 +157,5 @@ export function createGlbRider(model) {
     });
   }
 
-  return { group, head: bones[4], setPose, flail };
+  return { group, head: bones[4], setPose, updateRide, flail };
 }
