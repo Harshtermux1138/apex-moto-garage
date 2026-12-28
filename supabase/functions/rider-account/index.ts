@@ -17,12 +17,19 @@ const send = (body: unknown, status: number, origin: string | null) => {
 };
 const idPattern = /^APX-[A-Z2-7]{8}$/;
 const codePattern = /^[A-Z2-7]{26}$/;
+const requestWindows = new Map<string, { count: number; resetAt: number }>();
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return send({}, 204, origin);
   if (req.method !== "POST") return send({ error: "Method not allowed" }, 405, origin);
   if (!origin || !allowedOrigins.has(origin)) return send({ error: "Origin not allowed" }, 403, origin);
+  const now = Date.now();
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const window = requestWindows.get(ip);
+  if (window && window.resetAt > now && window.count >= 5) return send({ error: "Too many Rider ID requests. Wait a minute and retry." }, 429, origin);
+  if (!window || window.resetAt <= now) requestWindows.set(ip, { count: 1, resetAt: now + 60_000 });
+  else window.count++;
   try {
     const body = await req.json();
     const riderId = String(body?.riderId || "").toUpperCase();
