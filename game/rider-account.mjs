@@ -31,9 +31,11 @@ export async function createRiderAccount({ url, publishableKey }) {
       body: { action: "link", riderId, recoveryCode, displayName: user.user_metadata?.display_name || `RIDER-${riderId.slice(4)}` }
     });
     if (error) throw new Error("Could not secure your existing account with a Rider ID. Please reload to retry.");
-    const refreshed = await supabase.auth.refreshSession();
-    if (refreshed.error || !refreshed.data.user) throw new Error("Rider ID was linked, but the session could not refresh.");
-    user = refreshed.data.user;
+    const linked = await supabase.auth.signInWithPassword({
+      email: emailFor(riderId), password: recoveryCode
+    });
+    if (linked.error || !linked.data.session) throw new Error("Rider ID was linked, but sign-in could not be completed.");
+    user = linked.data.user;
     newRecoveryCode = recoveryCode;
   }
 
