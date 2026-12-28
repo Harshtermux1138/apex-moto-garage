@@ -297,7 +297,7 @@
       subFilter.frequency.setTargetAtTime(baseHz * 3.6 + rpmRatio * 140, t, 0.03);
       pipeFilter.frequency.setTargetAtTime((isRevving ? baseHz * 8 : baseHz * 4) + rpmRatio * 750 * cut, t, 0.03);
       noiseGain.gain.setTargetAtTime((isRevving ? 0.07 : 0.02) + rpmRatio * 0.08 + (decel && speedAbs > 8 ? 0.12 : 0), t, 0.04);
-      const recorded = state.engineMode !== "synth" && !!engineSound?.update(spec.id, rpmRatio, isRevving, shiftDipTimer > 0);
+      const recorded = state.engineMode !== "synth" && !!engineSound?.update(spec.id, rpmRatio, isRevving, shiftDipTimer > 0, speedAbs);
       if (state.engineMode === "synth") engineSound?.silence();
       if (nitro && !wasNitro) engineSound?.play("nitro", 0.55);
       if (wasThrottle && !isRevving && speedAbs > 22) engineSound?.play("decel", 0.3, 7);
