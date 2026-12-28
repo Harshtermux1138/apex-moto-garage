@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
-import { createHash } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { RoomManager } from "./room-manager.mjs";
+import { guestUserFromToken } from "./guest-auth.mjs";
 
 const PORT = Number(process.env.PORT || 8080);
 const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean));
@@ -32,18 +32,6 @@ function broadcastRoom(room) {
     const peer = peers.get(player.id);
     if (peer?.ws?.readyState === WebSocket.OPEN) send(peer.ws, "snapshot", snapshot);
   }
-}
-
-function guestUserFromToken(token, preferredName) {
-  // The browser creates a 256-bit random bearer token and stores it on this device.
-  // Its hash is a stable anonymous player ID; no email provider or Supabase call is involved.
-  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
-    throw new Error("Invalid guest session. Reload the game to create a new guest identity.");
-  }
-  const id = createHash("sha256").update(token).digest("hex");
-  const fallback = `Rider-${id.slice(0, 5).toUpperCase()}`;
-  const value = String(preferredName || fallback);
-  return { id, name: value.replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || fallback };
 }
 
 function joinPeerRoom(peer, summary) {
