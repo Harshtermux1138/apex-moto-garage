@@ -2,15 +2,17 @@
 // Instanced meshes and deterministic placement keep the world mobile-friendly.
 import * as THREE from "three";
 
-function makeGroundTexture() {
+function makeGroundTexture(winter = false) {
   const c = document.createElement("canvas");
   c.width = c.height = 512;
   const g = c.getContext("2d");
-  g.fillStyle = "#514b3c";
+  g.fillStyle = winter ? "#dce5ec" : "#514b3c";
   g.fillRect(0, 0, 512, 512);
   let seed = 918273;
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const colors = ["#343b2d", "#596044", "#6b6249", "#77715a", "#282f28", "#8a8065"];
+  const colors = winter
+    ? ["#f4f7fa", "#dce5ec", "#c2ccd5", "#aab7c2", "#e9eef2", "#ffffff"]
+    : ["#343b2d", "#596044", "#6b6249", "#77715a", "#282f28", "#8a8065"];
   for (let i = 0; i < 24000; i++) {
     g.globalAlpha = 0.18 + rand() * 0.42;
     g.fillStyle = colors[Math.floor(rand() * colors.length)];
@@ -46,20 +48,21 @@ function makeTerrainPatch(x, z, width, length, material) {
   return mesh;
 }
 
-export function addEnvironmentRealism(scene, track) {
+export function addEnvironmentRealism(scene, track, options = {}) {
+  const winter = Boolean(options.winter);
   const root = new THREE.Group();
   root.name = "apex-realistic-environment";
-  const groundMap = makeGroundTexture();
+  const groundMap = makeGroundTexture(winter);
   const terrainMat = new THREE.MeshStandardMaterial({
-    map: groundMap, color: 0xb5aa8d, roughness: 1, metalness: 0
+    map: groundMap, color: winter ? 0xe6edf2 : 0xb5aa8d, roughness: 1, metalness: 0
   });
   root.add(makeTerrainPatch(-118, -270, 150, 920, terrainMat));
   root.add(makeTerrainPatch(118, -270, 150, 920, terrainMat));
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x59402c, roughness: 1 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x536b42, roughness: 0.96, flatShading: true });
-  const bushMat = new THREE.MeshStandardMaterial({ color: 0x3e5938, roughness: 1, flatShading: true });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x77786f, roughness: 1, flatShading: true });
+  const leafMat = new THREE.MeshStandardMaterial({ color: winter ? 0x3d5549 : 0x536b42, roughness: 0.96, flatShading: true });
+  const bushMat = new THREE.MeshStandardMaterial({ color: winter ? 0xe7edf2 : 0x3e5938, roughness: 1, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ color: winter ? 0xcbd5dd : 0x77786f, roughness: 1, flatShading: true });
   const grassMat = new THREE.MeshStandardMaterial({ color: 0x71804b, roughness: 1, side: THREE.DoubleSide });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x68727c, metalness: 0.72, roughness: 0.42 });
   const signMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.78 });
@@ -76,13 +79,13 @@ export function addEnvironmentRealism(scene, track) {
 
   const treeSpots = [];
   const circuit = track || { cx: 185, cz: -340, r: 95 };
-  for (let i = 0; i < 88; i++) {
+  for (let i = 0; !winter && i < 88; i++) {
     const side = i % 2 ? 1 : -1;
     const z = -190 - rand() * 520;
     const x = side * (37 + rand() * 43);
     treeSpots.push({ x, z, s: 0.72 + rand() * 0.82, rot: rand() * Math.PI * 2 });
   }
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; !winter && i < 34; i++) {
     const a = rand() * Math.PI * 2;
     const radius = circuit.r + 48 + rand() * 48;
     treeSpots.push({
@@ -103,10 +106,20 @@ export function addEnvironmentRealism(scene, track) {
     dummy.scale.set(t.s * 1.18, t.s * (1.15 + rand() * 0.35), t.s * 1.12);
     dummy.updateMatrix();
     crowns.setMatrixAt(i, dummy.matrix);
-    crowns.setColorAt(i, new THREE.Color().setHSL(0.25 + rand() * 0.09, 0.32 + rand() * 0.18, 0.22 + rand() * 0.12));
+    crowns.setColorAt(i, winter ? new THREE.Color(0x52685a) : new THREE.Color().setHSL(0.25 + rand() * 0.09, 0.32 + rand() * 0.18, 0.22 + rand() * 0.12));
   });
   trunks.castShadow = crowns.castShadow = true;
   root.add(trunks, crowns);
+  if (winter && treeSpots.length) {
+    const snowCaps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.65, 1), new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.94 }), treeSpots.length);
+    treeSpots.forEach((t, i) => {
+      dummy.position.set(t.x, 7.0 * t.s, t.z);
+      dummy.scale.set(t.s, t.s * 0.48, t.s);
+      dummy.updateMatrix();
+      snowCaps.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(snowCaps);
+  }
 
   const bushes = new THREE.InstancedMesh(bushGeo, bushMat, 210);
   for (let i = 0; i < 210; i++) {
@@ -125,7 +138,7 @@ export function addEnvironmentRealism(scene, track) {
     dummy.scale.set(s * 1.2, s * 0.7, s);
     dummy.updateMatrix();
     bushes.setMatrixAt(i, dummy.matrix);
-    bushes.setColorAt(i, new THREE.Color().setHSL(0.23 + rand() * 0.08, 0.28 + rand() * 0.22, 0.18 + rand() * 0.12));
+    bushes.setColorAt(i, winter ? new THREE.Color(0xeaf0f4) : new THREE.Color().setHSL(0.23 + rand() * 0.08, 0.28 + rand() * 0.22, 0.18 + rand() * 0.12));
   }
   bushes.castShadow = true;
   root.add(bushes);
@@ -145,19 +158,21 @@ export function addEnvironmentRealism(scene, track) {
   rocks.castShadow = true;
   root.add(rocks);
 
-  const grass = new THREE.InstancedMesh(grassGeo, grassMat, 460);
-  for (let i = 0; i < 460; i++) {
-    const side = i % 2 ? 1 : -1;
-    const x = side * (21 + rand() * 63);
-    const z = -175 - rand() * 570;
-    const s = 0.35 + rand() * 1.05;
-    dummy.position.set(x, 0.45 * s, z);
-    dummy.rotation.set((rand() - 0.5) * 0.35, rand() * 6.28, (rand() - 0.5) * 0.35);
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix();
-    grass.setMatrixAt(i, dummy.matrix);
+  if (!winter) {
+    const grass = new THREE.InstancedMesh(grassGeo, grassMat, 460);
+    for (let i = 0; i < 460; i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = side * (21 + rand() * 63);
+      const z = -175 - rand() * 570;
+      const s = 0.35 + rand() * 1.05;
+      dummy.position.set(x, 0.45 * s, z);
+      dummy.rotation.set((rand() - 0.5) * 0.35, rand() * 6.28, (rand() - 0.5) * 0.35);
+      dummy.scale.set(s, s, s);
+      dummy.updateMatrix();
+      grass.setMatrixAt(i, dummy.matrix);
+    }
+    root.add(grass);
   }
-  root.add(grass);
 
   // Reflective roadside posts and readable route boards.
   const postGeo = new THREE.CylinderGeometry(0.12, 0.15, 1.2, 8);
