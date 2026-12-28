@@ -200,3 +200,10 @@ body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
 .online-room li{padding:8px 10px;margin-top:5px;background:#172033;border-radius:7px;font-size:12px;color:#e2e8f0}
 .online-foot{margin:16px 0 0}
 @media(max-height:620px){.online-card{padding:14px}.online-card label{margin:7px 0}.online-card input{padding:9px}}
+
+
+/* Universal Rider ID recovery */
+.online-recovery-code{display:block;overflow-wrap:anywhere;padding:12px;border:1px dashed #38bdf8;border-radius:8px;background:#020617;color:#bae6fd;font:800 15px ui-monospace,monospace;letter-spacing:1.4px;text-align:center;user-select:all}
+#newRiderRecovery strong{display:block;color:#fef08a;font-size:13px}
+#newRiderRecovery p,#switchRiderPanel p{font-size:11px;line-height:1.5;color:#cbd5e1}
+#switchRiderPanel label{margin:8px 0}
