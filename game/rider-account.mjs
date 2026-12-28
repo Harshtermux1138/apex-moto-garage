@@ -53,7 +53,7 @@ export async function createRiderAccount({ url, publishableKey }) {
     const { data, error } = await supabase.from("garage_saves")
       .select("save_data,updated_at").eq("user_id", user.id).maybeSingle();
     if (error) throw error;
-    return data?.save_data && typeof data.save_data === "object" ? data.save_data : null;
+    return data?.save_data && typeof data.save_data === "object" ? { saveData: data.save_data, updatedAt: data.updated_at } : null;
   }
 
   let saveTimer = null, pendingSave = null, saving = false;
