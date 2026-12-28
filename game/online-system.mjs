@@ -316,7 +316,9 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   showAccount(null);
   if (canConnect) {
     setStatus("Guest identity ready · joining shared world…", "good");
-    enterGame().catch((joinError) => { setStatus(joinError?.message || "Multiplayer unavailable", "error"); root.classList.add("open"); });
+    // A background auto-join failure must never cover the game at launch.
+    // The rider can open Online Riders manually when they want multiplayer.
+    enterGame().catch((joinError) => { setStatus(joinError?.message || "Multiplayer unavailable", "error"); });
   } else {
     setStatus("Multiplayer server URL is not configured", "warning");
   }
