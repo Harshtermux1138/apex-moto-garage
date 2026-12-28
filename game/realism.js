@@ -54,8 +54,8 @@ export function createRealismController(renderer) {
       }
     } else if (average > 16.5) {
       slowWindows++; fastWindows = 0;
-      if (slowWindows >= 2 && order.indexOf(current) > 1) {
-        setQuality(order[Math.max(1, order.indexOf(current) - 1)]);
+      if (slowWindows >= 2 && order.indexOf(current) > 0) {
+        setQuality(order[Math.max(0, order.indexOf(current) - 1)]);
         slowWindows = 0;
       }
     } else if (average < 11.5) {
