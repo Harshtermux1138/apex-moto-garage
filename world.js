@@ -230,9 +230,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
   addFuelStation(1460, -80, "Manhattan Fuel");
   addFuelStation(2880, -80, "Seattle Fuel");
   const districts = [
-    { id: "los-angeles", url: "./glbs/downtown-los-angeles.glb", centerX: 0, state: "idle", root: null, bounds: null, grounds: [] },
-    { id: "manhattan", url: "./glbs/midtown-manhattan.glb", centerX: 1420, state: "idle", root: null, bounds: null, grounds: [] },
-    { id: "seattle", url: "./glbs/downtown-seattle.glb", centerX: 2840, state: "idle", root: null, bounds: null, grounds: [] }
+    { id: "los-angeles", url: "./glbs/downtown-los-angeles.glb", centerX: 0, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 },
+    { id: "manhattan", url: "./glbs/midtown-manhattan.glb", centerX: 1420, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 },
+    { id: "seattle", url: "./glbs/downtown-seattle.glb", centerX: 2840, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 }
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
@@ -278,16 +278,25 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.state = "idle";
   }
 
+  function failDistrict(district, error) {
+    district.failures += 1;
+    district.state = district.failures <= 4 ? "error" : "failed";
+    district.retryAt = performance.now() + Math.min(15000, 1200 * (2 ** (district.failures - 1)));
+    console.warn("Apex world: city district load failed", district.id, error);
+    options.onDistrictState?.(district.id, district.state, { attempt: district.failures, retryInMs: Math.max(0, district.retryAt - performance.now()) });
+  }
+
   function loadDistrict(district) {
-    if (district.state !== "idle") return;
+    if (district.state === "loading" || district.state === "loaded" || district.state === "failed") return;
+    if (performance.now() < district.retryAt) return;
     district.state = "loading";
+    options.onDistrictState?.(district.id, "loading", { attempt: district.failures + 1 });
     districtLoader.load(district.url, (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
       const sourceBounds = new THREE.Box3().setFromObject(root);
       if (sourceBounds.isEmpty()) {
-        district.state = "idle";
-        console.warn("Apex world: empty city district", district.id);
+        failDistrict(district, new Error("The GLB contains no visible mesh bounds"));
         return;
       }
       const center = sourceBounds.getCenter(new THREE.Vector3());
@@ -303,7 +312,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const materialNames = materials.map((material) => material?.name || "").join(" ");
         const isGround = /^(Ground|Street_|Road|Highway|Bridge)/i.test(object.name || "")
           || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
-        object.castShadow = false;
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
@@ -315,14 +323,21 @@ export function createApexWorld(scene, dirLight, options = {}) {
       district.bounds = new THREE.Box3().setFromObject(root);
       district.grounds.forEach((mesh) => groundMeshes.push(mesh));
       district.state = "loaded";
+      district.failures = 0;
+      district.retryAt = 0;
       lastGroundSampleAt = 0;
       loadedDistrictBounds.set(district.id, district.bounds);
+      options.onDistrictState?.(district.id, "loaded", { meshes: district.grounds.length });
       options.onDistrictLoaded?.(district.id, district.bounds);
       if (district.id === "los-angeles") options.onMapLoaded?.(root, district.bounds);
-    }, undefined, (error) => {
-      district.state = "idle";
-      console.warn("Apex world: could not load city district " + district.id, error);
-    });
+    }, (event) => {
+      if (event.lengthComputable) {
+        options.onDistrictState?.(district.id, "loading", {
+          loadedBytes: event.loaded, totalBytes: event.total,
+          progress: Math.round((event.loaded / Math.max(1, event.total)) * 100)
+        });
+      }
+    }, (error) => failDistrict(district, error));
   }
 
   const trafficColors = [0xe5e7eb, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
@@ -447,7 +462,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     update(pos, _dt) {
       for (const district of districts) {
         const distance = Math.hypot(pos.x - district.centerX, pos.z);
-        if (distance < 1050) loadDistrict(district);
+        if (distance < 1050 && (district.state === "idle" || district.state === "error")) loadDistrict(district);
         else if (distance > 1450 && district.state === "loaded") disposeDistrict(district);
       }
       const nowMs = performance.now();
