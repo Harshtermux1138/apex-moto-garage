@@ -505,13 +505,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const meshNames = [object.name, object.geometry?.name, parentNames].filter(Boolean).join(" ");
         // Driving surfaces are deliberately narrower than visual ground:
         // sidewalks, plazas, lawns, curbs and snow blankets must never support a bike.
-        const roadLike = /Road|Roadway|RoadSurface|DriveLane|Drivable|Lane|Street|Highway|Bridge|Asphalt|Tarmac|Carriageway|Expressway|Motorway|Ramp/i.test(`${meshNames} ${materialNames}`);
+        const roadLike = /Road|Roadway|RoadSurface|DriveLane|Drivable|LaneSurface|LaneMark|Street|Highway|Bridge|Asphalt|Tarmac|Carriageway|Expressway|Motorway|Ramp/i.test(`${meshNames} ${materialNames}`);
         const isGround = roadLike || /Ground/i.test(meshNames)
           || /Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
         // Vehicles embedded in an authored city GLB are visual traffic/parked props,
         // not building walls. Treating their body meshes as solid city obstacles
         // produces a sudden backward shove when the motorcycle touches a car.
-        const isVehicle = /Car|Vehicle|Traffic|Automobile|Bus|Truck|Van/i.test(`${meshNames} ${materialNames}`);
+        const isVehicle = /(?:^|[_.\\s-])(Car|Vehicle|Traffic|Automobile|Bus|Truck|Van)(?:$|[_.\\s-])/i.test(`${meshNames} ${materialNames}`);
         if (roadLike) {
           district.drivable.push(object);
           object.userData.apexDrivable = true;
