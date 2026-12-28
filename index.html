@@ -830,7 +830,8 @@
     function stepCrash(dt, now) {
       const done = crash.update(dt);
       const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText;
-      world.update(bikeRoot.position, dt, realismController.quality);
+      world.setQuality(realismController.quality);
+      world.update(bikeRoot.position, dt);
       syncHeadlights();
       const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
       smoothedRpm = THREE.MathUtils.lerp(smoothedRpm, 0.14, 1 - Math.exp(-8 * dt));
@@ -947,7 +948,8 @@
         safeTime = Math.max(0, safeTime - dt);
         bikePitchGroup.visible = safeTime <= 0 || Math.floor(safeTime * 8) % 2 === 0;
 
-        world.update(bikeRoot.position, dt, realismController.quality);
+        world.setQuality(realismController.quality);
+      world.update(bikeRoot.position, dt);
         syncHeadlights();
         const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
