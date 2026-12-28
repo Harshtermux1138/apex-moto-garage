@@ -641,7 +641,7 @@ test("live minimap reflects procedural road loop and rider orientation", async (
   const html = await read("../index.html");
   assert.ok(gps.includes("ctx.rotate(yaw)"));
   assert.ok(gps.includes("const loopEdge") === false);
-  assert.ok(gps.includes("[[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050]"));
+  assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
   assert.ok(gps.includes("now - lastDrawAt < 90"));
   assert.ok(html.includes("mapId: state.cityMap"));
 });
@@ -682,7 +682,7 @@ test("procedural city roads have texture UVs on boulevards and both flyover ramp
 
 test("minimap shows the generated city street network and race loop rather than a generic square grid", async () => {
   const gps = await read("../game/phone-gps.js");
-  assert.ok(gps.includes("stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]]") === false);
+  assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
   assert.ok(gps.includes('ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT"'));
 });
 
