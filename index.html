@@ -984,6 +984,8 @@
     });
     let last = performance.now(), bonusCD = 0, hitCD = 0, safeTime = 0, hitCar = null;
     let terrainSampleAt = 0, terrainPitch = 0, terrainRoll = 0;
+    let previousFrontGround = null, previousRearGround = null;
+    let terrainFrontBump = 0, terrainRearBump = 0;
 
     function startCrash(car) {
       hitCar = car;
@@ -1002,6 +1004,8 @@
       speed = 0; pitch = 0; liftOffset = 0; fallVelocity = 0;
       bikeRoot.rotation.set(0, yaw, 0);
       terrainPitch = 0; terrainRoll = 0; terrainSampleAt = 0;
+      previousFrontGround = previousRearGround = null;
+      terrainFrontBump = terrainRearBump = 0;
       bikePitchGroup.rotation.set(0, 0, 0);
       bikePitchGroup.position.y = 0;
       serverSnapshot = null;
@@ -1132,6 +1136,18 @@
               Math.atan2(wheelHeights.front - wheelHeights.rear, 1.35), -0.48, 0.48
             );
             terrainPitch = THREE.MathUtils.lerp(terrainPitch, targetPitch, 0.42);
+            // Feed only the change in each wheel's road height into its own
+            // suspension. A constant uphill/downhill grade tilts the chassis;
+            // sudden height changes compress the corresponding axle.
+            terrainFrontBump = previousFrontGround === null ? 0
+              : THREE.MathUtils.clamp((wheelHeights.front - previousFrontGround) * 0.7, -0.7, 0.7);
+            terrainRearBump = previousRearGround === null ? 0
+              : THREE.MathUtils.clamp((wheelHeights.rear - previousRearGround) * 0.7, -0.7, 0.7);
+            previousFrontGround = wheelHeights.front;
+            previousRearGround = wheelHeights.rear;
+          } else {
+            terrainFrontBump = terrainRearBump = 0;
+            previousFrontGround = previousRearGround = null;
           }
           if (wheelHeights.left !== null && wheelHeights.right !== null) {
             const targetRoll = THREE.MathUtils.clamp(
@@ -1215,6 +1231,8 @@
         const suspension = stepSuspension(suspensionState, {
           dt, speed, throttle: input.gas || input.nitro, brake: input.brake,
           bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7),
+          frontBump: terrainFrontBump,
+          rearBump: terrainRearBump,
           longitudinalAcceleration
         });
         bikePitchGroup.position.y = suspension.heave;
