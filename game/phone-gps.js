@@ -5,7 +5,10 @@ export function createPhoneGps(scene, { track, onToast }) {
     { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
     { label: "CIRCUIT", pos: new THREE.Vector3(track.cx, 0.5, track.cz) },
     { label: "CITY RACE", pos: new THREE.Vector3(-55, 0.5, 40) },
-    { label: "DOWNTOWN", pos: new THREE.Vector3(0, 0.5, 45) }
+    { label: "DOWNTOWN", pos: new THREE.Vector3(0, 0.5, 45) },
+    { label: "MOUNTAIN ROAD", pos: new THREE.Vector3(900, 0.5, -260) },
+    { label: "WINTER VILLAGE", pos: new THREE.Vector3(1750, 0.5, -140) },
+    { label: "SNOW TOWN", pos: new THREE.Vector3(2070, 0.5, -140) }
   ];
 
   let activeIdx = -1;
