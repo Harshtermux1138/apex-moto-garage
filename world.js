@@ -410,7 +410,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const length = Math.hypot(dx, dz);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(length, width), connectorMat);
     road.rotation.x = -Math.PI / 2;
-    road.rotation.z = -Math.atan2(dz, dx);
+    road.rotation.y = -Math.atan2(dz, dx);
     road.position.set((x1 + x2) / 2, 0.035, (z1 + z2) / 2);
     road.receiveShadow = true;
     fallbackGroup.add(road);
