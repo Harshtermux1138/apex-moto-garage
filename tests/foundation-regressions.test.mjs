@@ -268,7 +268,7 @@ test("custom city maps build spatial building obstacles and resolve swept bike m
   const world = await read("../world.js");
   const html = await read("../index.html");
   assert.ok(world.includes("const cityObstacleIndex = new Map()"));
-  assert.ok(world.includes("function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.92)"));
+  assert.ok(world.includes("function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48)"));
   assert.ok(world.includes("circleOverlapsAabb(testX, testZ, radius, obstacle)"));
-  assert.ok(html.includes("world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.92)"));
+  assert.ok(html.includes("world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.48)"));
 });
