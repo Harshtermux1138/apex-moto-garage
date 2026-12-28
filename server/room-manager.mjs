@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { stepBikeSpeed } from "../game/bike-physics.mjs";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const BIKE_MODELS = new Set(["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"]);
@@ -93,7 +94,7 @@ export class RoomManager {
       name: cleanName(user.name),
       connected: true,
       disconnectedAt: null,
-      input: { throttle: false, brake: false, steer: 0, boost: false },
+      input: { throttle: false, brake: false, steer: 0, boost: false, acceleration: 18, brakePower: 38, traction: 1, speedLimit: 62, idleDrag: 1.5, engineBrake: 0.35, aeroDrag: 0.00035, turnRate: 1.25 },
       state: { x: 0, z: 0, yaw: 0, speed: 0, bike: "race-sport-bike" },
       lastInputAt: now
     };
@@ -120,30 +121,51 @@ export class RoomManager {
     const roomId = this.users.get(userId);
     const player = this.rooms.get(roomId)?.players.get(userId);
     if (!player || !player.connected) return false;
+    const number = (value, fallback, min, max) => clamp(Number.isFinite(Number(value)) ? Number(value) : fallback, min, max);
     player.input = {
       throttle: input?.throttle === true,
       brake: input?.brake === true,
       boost: input?.boost === true,
-      steer: clamp(Number(input?.steer) || 0, -1, 1)
+      steer: number(input?.steer, 0, -1, 1),
+      acceleration: number(input?.acceleration, 18, 0, 80),
+      brakePower: number(input?.brakePower, 38, 0, 100),
+      traction: number(input?.traction, 1, 0.35, 1.2),
+      speedLimit: number(input?.speedLimit, 62, 1, 80),
+      idleDrag: number(input?.idleDrag, 1.5, 0, 8),
+      engineBrake: number(input?.engineBrake, 0.35, 0, 2),
+      aeroDrag: number(input?.aeroDrag, 0.00035, 0, 0.01),
+      turnRate: number(input?.turnRate, 1.25, 0, 6)
     };
     if (BIKE_MODELS.has(input?.bike)) player.state.bike = input.bike;
     player.lastInputAt = now;
     return true;
   }
 
-  step(dt = 0.05) {
+  step(dt = 0.05, now = Date.now()) {
     const step = clamp(Number(dt) || 0, 0, 0.05);
     for (const room of this.rooms.values()) {
       for (const player of room.players.values()) {
         if (!player.connected) continue;
-        const input = player.input;
+        const stale = now - player.lastInputAt > 300;
+        const input = stale
+          ? { ...player.input, throttle: false, brake: false, boost: false, steer: 0 }
+          : player.input;
         const state = player.state;
-        const acceleration = input.throttle ? (input.boost ? 26 : 18) : 0;
-        const braking = input.brake ? 34 : 0;
-        const drag = input.throttle || input.brake ? 0 : 1.7;
-        state.speed = clamp(state.speed + (acceleration - braking - drag * state.speed) * step, 0, 62);
-        const steerAuthority = clamp(state.speed / 12, 0.12, 1);
-        state.yaw += input.steer * 1.25 * steerAuthority * step;
+        state.speed = stepBikeSpeed({
+          speed: state.speed,
+          throttle: input.throttle,
+          brake: input.brake,
+          acceleration: input.acceleration,
+          brakePower: input.brakePower,
+          traction: input.traction,
+          speedLimit: input.speedLimit,
+          reverseLimit: 0,
+          idleDrag: input.idleDrag,
+          engineBrake: input.engineBrake,
+          aeroDrag: input.aeroDrag,
+          dt: step
+        });
+        state.yaw += input.steer * input.turnRate * step;
         state.x = clamp(state.x - Math.sin(state.yaw) * state.speed * step, -2400, 2400);
         state.z = clamp(state.z - Math.cos(state.yaw) * state.speed * step, -2400, 2400);
       }
@@ -168,7 +190,7 @@ export class RoomManager {
     if (!player) return false;
     player.connected = false;
     player.disconnectedAt = now;
-    player.input = { throttle: false, brake: false, steer: 0, boost: false };
+    player.input = { ...player.input, throttle: false, brake: false, steer: 0, boost: false };
     return true;
   }
 
