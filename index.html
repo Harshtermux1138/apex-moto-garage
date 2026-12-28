@@ -481,7 +481,6 @@
       serverUrl: MULTIPLAYER_SERVER_URL,
       getLocalState: () => ({ x: bikeRoot.position.x, z: bikeRoot.position.z, yaw, throttle: input.gas || input.nitro, brake: input.brake, boost: input.nitro, steer: (input.left ? 1 : 0) - (input.right ? 1 : 0) })
     });
-    if (riderAccount?.newRecoveryCode) online.open();
     document.getElementById("onlineLobbyBtn").onclick = () => online.open();
     document.getElementById("onlineHudBtn").onclick = () => online.open();
     function syncInputUI() {
