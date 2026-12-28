@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const VALID_BIKES = new Set(["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"]);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function makeCode() {
@@ -146,6 +147,15 @@ export class RoomManager {
         state.z = clamp(state.z - Math.cos(state.yaw) * state.speed * step, -2400, 2400);
       }
     }
+  }
+
+  setBike(userId, bike) {
+    const roomId = this.users.get(userId);
+    const player = this.rooms.get(roomId)?.players.get(userId);
+    const selected = String(bike || "");
+    if (!player || !player.connected || !VALID_BIKES.has(selected)) return false;
+    player.state.bike = selected;
+    return true;
   }
 
   setSpawn(userId, spawn) {
