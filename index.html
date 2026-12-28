@@ -339,10 +339,14 @@
     };
 
     const canvas = document.getElementById("c");
+    const isFrostbayWorld = state.map === "city" && state.cityMap === "frostbay";
     const isMobileRenderer = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileRenderer, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
+    // Frostbay is a broad, dense environment. Start mobile GPUs at a stable
+    // reduced render target rather than waiting for adaptive downshift.
+    if (isFrostbayWorld && isMobileRenderer) realismController.setQuality("low");
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
     const CITY_MAPS = [
       { id: "frostbay", name: "Frostbay Megalopolis", file: "Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb" },
@@ -371,22 +375,22 @@
     let perfHudFrames = 0;
     let perfHudFps = 0;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = isFrostbayWorld ? 0.9 : 1.16;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1526);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = isFrostbayWorld ? 0.48 : 0.85;
     scene.fog = new THREE.FogExp2(0x132238, 0.0012);
 
-    const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1600);
+    const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, isFrostbayWorld ? 950 : 1600);
     cam.up.set(0, 1, 0);
     const winter = state.map === "winter";
     if (winter) { renderer.toneMappingExposure = 0.92; scene.environmentIntensity = 0.45; }
-    scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : 1.35));
-    const dirLight = new THREE.DirectionalLight(0xfef3c7, 2.6);
+    scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : (isFrostbayWorld ? 0.85 : 1.35)));
+    const dirLight = new THREE.DirectionalLight(0xe5edf5, isFrostbayWorld ? 1.65 : 2.6);
     dirLight.position.set(90, 150, 70); dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(2048, 2048);
     dirLight.shadow.camera.left = -120;
@@ -469,8 +473,9 @@
           // Frostbay's verified asphalt surface is near the western expressway
           // entry. The authored snow blanket sits several metres below the deck,
           // so a generic bounds-centre search would spawn under the highway.
+          // Exact centroid of a verified triangle in the GLB asphalt index buffer.
           const spawn = mapId === "frostbay"
-            ? { x: 0, z: -88.7, y: world.getGroundHeight(0, -88.7, 12) ?? 11.25 }
+            ? { x: 3.4624, z: -94.1754, y: world.getGroundHeight(3.4624, -94.1754, 12) ?? 11.4374 }
             : world.findGroundPosition(box, c.x, c.z);
           if (spawn) {
             bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
@@ -914,7 +919,10 @@
       if (state.map === "city" && !mapSpawnReady && mapSpawnBounds && now >= mapSpawnRetryAt) {
         mapSpawnRetryAt = now + 1200;
         const spawn = state.cityMap === "frostbay"
-          ? { x: 0, z: -88.7, y: world.getGroundHeight(0, -88.7, 12) ?? 11.25 }
+          ? (() => {
+              const y = world.getGroundHeight(3.4624, -94.1754, 12);
+              return y === null ? null : { x: 3.4624, y, z: -94.1754 };
+            })()
           : world.findGroundPosition(mapSpawnBounds, 0, 0);
         if (spawn) {
           bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
