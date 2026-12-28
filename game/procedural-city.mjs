@@ -109,6 +109,9 @@ export function buildProceduralCity(THREE, roadMaterial) {
   windows.name = "Procedural_Instanced_Facade_Details";
   windows.castShadow = false;
   const roofGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const colliderGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const colliderMaterial = new THREE.MeshBasicMaterial({ visible: false });
+  const obstacles = [];
   const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa8b4, roughness: 0.82, vertexColors: true });
   const roofUnits = new THREE.InstancedMesh(roofGeometry, roofMaterial, maxBuildings);
   roofUnits.name = "Procedural_Instanced_Rooftop_Details";
@@ -162,6 +165,11 @@ export function buildProceduralCity(THREE, roadMaterial) {
             }
           }
         }
+        const collider = new THREE.Mesh(colliderGeometry, colliderMaterial);
+        collider.position.set(x, height / 2, z);
+        collider.scale.set(width, height, depth);
+        collider.updateMatrixWorld(true);
+        obstacles.push({ mesh: collider, minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 });
         buildingCount++;
       }
     }
@@ -227,5 +235,5 @@ export function buildProceduralCity(THREE, roadMaterial) {
 
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
-  return { root, roads, bounds, extent };
+  return { root, roads, bounds, extent, obstacles };
 }
