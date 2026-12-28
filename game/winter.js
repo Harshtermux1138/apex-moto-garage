@@ -106,7 +106,7 @@ function addPines(group) {
       place(caps, i * tiers + t, x, y + 0.6 * s, z, r * 0.68, 1.6 * s, turn);
     }
   }
-  trunk.castShadow = needles.castShadow = true;
+  // distant trees skip the shadow pass to keep phones smooth
   group.add(trunk, needles, caps);
 }
 
@@ -141,7 +141,24 @@ function addOverpass(group, z) {
   for (const x of [-55, -24, 24, 55]) box(2.2, 9, 9, x, 4.5, 0, concrete);
 }
 
+function addMountains(group) {
+  const rock = new THREE.MeshStandardMaterial({ color: 0x5a6b85, roughness: 1, flatShading: true });
+  const snow = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9, flatShading: true });
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    const h = 100 + ((i * 53) % 120), r = 150 + ((i * 29) % 70);
+    const x = Math.cos(a) * 820, z = -260 + Math.sin(a) * 820;
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), rock);
+    peak.position.set(x, h / 2 - 4, z);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.42, 7), snow);
+    cap.position.set(x, h - h * 0.21 - 3, z);
+    peak.rotation.y = cap.rotation.y = i;
+    group.add(peak, cap);
+  }
+}
+
 export function addWinterScenery(group) {
+  addMountains(group);
   addBanks(group);
   addPines(group);
   addOverpass(group, -300);

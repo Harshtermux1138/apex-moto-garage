@@ -221,7 +221,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   fallbackGroup.add(highway);
   groundMeshes.push(highway);
 
-  const curbMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9, metalness: 0.05 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: winter ? 0xdbe4ee : 0x334155, roughness: 0.9, metalness: 0.05 });
   for (const side of [-18.5, 18.5]) {
     const sw = new THREE.Mesh(new THREE.BoxGeometry(7, 0.28, 880), curbMat);
     sw.position.set(side, 0.14, -260);

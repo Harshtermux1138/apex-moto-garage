@@ -182,6 +182,7 @@
     import { createPhoneGps } from "./game/phone-gps.js";
     import { createQuestSystem } from "./game/quests.js";
     import { buildBike, buildRider } from "./game/models.js";
+    import { createEngineSound } from "./game/sound.js";
     import { createGlbRider, POSES } from "./game/rider-glb.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
@@ -233,34 +234,19 @@
       nSrc.connect(noiseGain); noiseGain.connect(masterGain); masterGain.connect(audioCtx.destination);
       oscSub.start(); oscFire.start(); oscHarm.start(); nSrc.start();
     }
-    let sample = null, sampleGain = null, sampleBike = -1;
-    const sampleCache = new Map();
-    async function loadSample(id) {
-      if (sampleBike === id) return;
-      sampleBike = id;
-      try {
-        if (!sampleCache.has(id)) sampleCache.set(id, await audioCtx.decodeAudioData(await (await fetch(`./sounds/bikeS-${(id % 3) + 1}.wav`)).arrayBuffer()));
-        if (sampleBike !== id) return;
-        sample?.stop();
-        sample = audioCtx.createBufferSource(); sample.buffer = sampleCache.get(id); sample.loop = true;
-        sampleGain ||= Object.assign(audioCtx.createGain(), {});
-        sample.connect(sampleGain); sampleGain.connect(audioCtx.destination); sample.start();
-      } catch { sampleBike = -1; state.sound = "synth"; }
-    }
+    let engineSound = null, wasThrottle = false, wasNitro = false;
     function stopEngineAudioHard() {
       if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+      engineSound?.silence();
       if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(() => {});
     }
     function initEngineAudio() {
       audioUnlocked = true; ensureAudioSynth();
+      if (audioCtx) engineSound ||= createEngineSound(audioCtx);
       if (!appBackgrounded && !muted && audioCtx?.state === "suspended") audioCtx.resume().catch(() => {});
     }
     function updateEngineSynth(spec, dna, speedAbs, rpmRatio, gearIdx, isRevving, nitro, decel, dt) {
       if (!audioUnlocked || muted || appBackgrounded || paused || !lobby.classList.contains("hidden") || !audioCtx) { stopEngineAudioHard(); return; }
-      const recorded = state.sound === "recorded";
-      if (recorded) loadSample(spec.id);
-      if (sampleGain) sampleGain.gain.setTargetAtTime(recorded ? 0.3 + rpmRatio * 0.5 : 0, audioCtx.currentTime, 0.05);
-      if (sample) sample.playbackRate.setTargetAtTime(0.75 + rpmRatio * 0.9, audioCtx.currentTime, 0.05);
       shiftDipTimer = Math.max(0, shiftDipTimer - dt); shiftCooldown = Math.max(0, shiftCooldown - dt);
       const baseHz = Math.max(26, (spec.baseHz || 42) + (dna.hzOffset || 0));
       const gearRatio = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)][3];
@@ -273,12 +259,17 @@
       subFilter.frequency.setTargetAtTime(baseHz * 3.6 + rpmRatio * 140, t, 0.03);
       pipeFilter.frequency.setTargetAtTime((isRevving ? baseHz * 8 : baseHz * 4) + rpmRatio * 750 * cut, t, 0.03);
       noiseGain.gain.setTargetAtTime((isRevving ? 0.07 : 0.02) + rpmRatio * 0.08 + (decel && speedAbs > 8 ? 0.12 : 0), t, 0.04);
-      masterGain.gain.setTargetAtTime(recorded && sample ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
+      const recorded = state.engineMode !== "synth" && !!engineSound?.update(spec.id, rpmRatio, isRevving, shiftDipTimer > 0);
+      if (state.engineMode === "synth") engineSound?.silence();
+      if (nitro && !wasNitro) engineSound?.play("nitro", 0.55);
+      if (wasThrottle && !isRevving && speedAbs > 22) engineSound?.play("decel", 0.3, 7);
+      wasNitro = nitro; wasThrottle = isRevving;
+      masterGain.gain.setTargetAtTime(recorded ? 0 : shiftDipTimer > 0 ? 0.09 : (isRevving || speedAbs > 0.6 ? 0.25 + rpmRatio * 0.24 : 0.09), t, 0.03);
     }
 
     const playerId = localStorage.getItem("apex_pid") || crypto.randomUUID();
     localStorage.setItem("apex_pid", playerId);
-    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, sound: "synth", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
     const state = { ...defState, ...saved };
@@ -307,7 +298,17 @@
 
     const canvas = document.getElementById("c");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    let pixelRatio = Math.min(devicePixelRatio || 1, 1.6), frameCount = 0, frameClock = performance.now();
+    renderer.setPixelRatio(pixelRatio);
+    function autoQuality(now) {
+      frameCount++;
+      if (now - frameClock < 3000) return;
+      const fps = frameCount * 1000 / (now - frameClock);
+      frameCount = 0; frameClock = now;
+      if (document.hidden || fps >= 38 || fps < 3) return; // under 3 means the tab was asleep
+      if (pixelRatio > 0.9) { pixelRatio = Math.max(0.9, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); }
+      else dirLight.castShadow = false;
+    }
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
@@ -441,7 +442,7 @@
     equipBike(state.bike);
 
     const lobby = document.getElementById("lobby");
-    document.getElementById("playBtn").onclick = () => { initEngineAudio(); navigator.wakeLock?.request("screen").catch(() => {}); lobby.classList.add("hidden"); };
+    document.getElementById("playBtn").onclick = () => { initEngineAudio(); if (!muted) setTimeout(() => engineSound?.play("start", 0.7), 250); navigator.wakeLock?.request("screen").catch(() => {}); lobby.classList.add("hidden"); };
     document.getElementById("lobbyOpenBtn").onclick = () => { lobby.classList.remove("hidden"); stopEngineAudioHard(); };
     const muteBtn = document.getElementById("lobbyMuteBtn");
     muteBtn.textContent = muted ? "Muted" : "Audio On";
@@ -584,10 +585,10 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded downloads a few MB per bike</small></div><button class="pill-btn" id="bSound">${state.sound === "recorded" ? "Recorded" : "Synth"}</button></div><div class="item"><div><b>Map</b><small>Restarts the game</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div>`;
-        tabBody.insertAdjacentHTML("beforeend", `<div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Rider by Mint, mint.gg (CC0).</small></div></div>`);
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Map</b><small>Restarts the game</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div>`;
+        tabBody.insertAdjacentHTML("beforeend", `<div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
-        document.getElementById("bSound").onclick = () => { state.sound = state.sound === "recorded" ? "synth" : "recorded"; saveLocal(); renderTab(); };
+        document.getElementById("bSound").onclick = () => { state.engineMode = state.engineMode === "synth" ? "recorded" : "synth"; saveLocal(); renderTab(); };
       } else {
         const rem = stuntSystem.getRemainingBoost();
         tabBody.innerHTML = `<div class="code-row"><input class="code-in" id="codeInput" placeholder="APEX2X / MOTO5K" maxlength="16" /><button class="pill-btn" id="codeBtn" type="button">CLAIM</button></div><div class="item"><div><b>2X Cash Boost</b><small>${rem > 0 ? rem + "s remaining" : "Inactive"}</small></div></div><div id="codeMsg"></div>`;
@@ -758,6 +759,7 @@
         document.getElementById("lvlVal").textContent = Math.max(1, Math.floor(1 + state.xp / 500));
         drawTach(smoothedRpm, kmh);
         updateExtras(dt);
+        autoQuality(now);
       }
       renderer.render(scene, cam);
       requestAnimationFrame(tick);

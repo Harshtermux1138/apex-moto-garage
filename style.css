@@ -149,6 +149,7 @@ body.hud-hidden.stealth-drive .steer-stack,body.hud-hidden.stealth-drive .pedal-
 #xpPop.show{opacity:1}
 .tach-wrap{width:190px;height:180px;bottom:2px}
 #tachCanvas{width:190px;height:180px}
+.tach-wrap{transform:translateX(-50%) scale(.82);transform-origin:50% 100%}
 .tach-readout{bottom:4px}
 .tach-gear{font-size:28px;color:#ff2d2d;font-style:italic;text-shadow:0 0 8px rgba(255,45,45,.7)}
 .tach-spd{font:700 18px ui-monospace,monospace;background:rgba(10,12,16,.85);border-radius:4px;padding:0 8px;min-width:58px;text-align:right}
