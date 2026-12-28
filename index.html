@@ -642,7 +642,7 @@
           yOffset: bikeRoot.position.y - groundY, pitch,
           throttle: (input.gas || input.nitro) && state.fuel > 0, brake: input.brake, boost: input.nitro,
           steer: state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: spec.model,
-          acceleration: tyreResponse.driveAcceleration,
+          acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm) * clutchEngagement,
           brakePower: 38 + (state.brk - 1) * 7, traction: surfaceGrip,
           speedLimit: manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd,
           idleDrag: 1.5, engineBrake: 0.28 + gSpec[2] * 0.25, aeroDrag: 0.00035, turnRate
@@ -1074,7 +1074,7 @@
           speed,
           throttle: lobby.classList.contains("hidden") && (input.gas || input.nitro) && state.fuel > 0,
           brake: lobby.classList.contains("hidden") && input.brake,
-          acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm),
+          acceleration: tyreResponse.driveAcceleration,
           brakePower: braking.brakePower,
           traction: surfaceGrip,
           speedLimit: lobby.classList.contains("hidden") ? gearCapSpd : bikeMaxSpd,
