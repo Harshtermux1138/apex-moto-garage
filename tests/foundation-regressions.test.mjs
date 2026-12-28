@@ -728,6 +728,13 @@ test("flyover has smooth north and south hill ramps from ground-level junctions"
   assert.ok(city.includes("tC * tC * (3 - 2 * tC)"));
 });
 
+test("ground-level north-south and east-west routes remain continuous beneath both flyovers", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("addQuad(-15, -extent, 15, extent)"));
+  assert.ok(city.includes("addQuad(-extent, -15, extent, 15)"));
+  assert.ok(city.includes("Keep both central ground-level corridors continuous beneath the elevated decks"));
+});
+
 test("city has two grade-separated expressways with four gradual ramps", async () => {
   const city = await read("../game/procedural-city.mjs");
   const gps = await read("../game/phone-gps.js");
