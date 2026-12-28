@@ -317,6 +317,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
   for (let i = 0; i < 10; i++) {
     const car = buildCar(colors[i % colors.length]);
     car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
+    // buildCar faces the highway's -Z direction; keep initial traffic aligned.
+    car.rotation.y = 0;
     car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
     fallbackGroup.add(car);
     traffic.push(car);
