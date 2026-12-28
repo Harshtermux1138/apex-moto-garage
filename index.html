@@ -645,7 +645,7 @@
         return {
           x: bikeRoot.position.x, z: bikeRoot.position.z, yaw,
           throttle: (input.gas || input.nitro) && state.fuel > 0, brake: input.brake, boost: input.nitro,
-          steer: (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: spec.model,
+          steer: state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: spec.model,
           acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm),
           brakePower: 38 + (state.brk - 1) * 7, traction: surfaceGrip,
           speedLimit: manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd,

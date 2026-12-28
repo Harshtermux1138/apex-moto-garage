@@ -5,6 +5,8 @@ export function createHudMenu({ toggle, items, extras = [] }) {
   for (const [id, label] of items) {
     const button = document.getElementById(id);
     if (!button) continue;
+    // "Hide buttons" must not empty the menu it is pressed from
+    button.classList.remove("hideable");
     const row = document.createElement("div");
     row.className = "more-item";
     const caption = document.createElement("span");
