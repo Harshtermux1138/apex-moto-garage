@@ -788,7 +788,9 @@
           dt
         });
 
-        const fuelStep = consumeFuel({ fuelPercent: state.fuel, speed, throttle: throttleActive, rpm: smoothedRpm, dt });
+        const fuelStep = lobby.classList.contains("hidden")
+          ? consumeFuel({ fuelPercent: state.fuel, speed, throttle: throttleActive, rpm: smoothedRpm, dt })
+          : { fuelPercent: state.fuel, empty: state.fuel <= 0.001 };
         state.fuel = fuelStep.fuelPercent;
         if (fuelStep.empty && !fuelEmptyNotified) {
           fuelEmptyNotified = true;
