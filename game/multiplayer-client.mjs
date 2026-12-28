@@ -12,6 +12,13 @@ export class MultiplayerClient {
   }
 
   async connect() {
+    if (this.connecting) return this.connecting;
+    this.connecting = this._connect();
+    try { return await this.connecting; }
+    finally { this.connecting = null; }
+  }
+
+  async _connect() {
     if (!this.url) throw new Error("Multiplayer server URL is not configured");
     if (this.socket?.readyState === WebSocket.OPEN && this.authenticated) return true;
     const token = await this.getAccessToken?.();
