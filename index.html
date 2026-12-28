@@ -196,7 +196,6 @@
     import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
     import { createOnlineSystem } from "./game/online-system.mjs";
-    import { createRiderAccount } from "./game/rider-account.mjs";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
     const BIKES = [
@@ -282,16 +281,6 @@
     const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "winter", records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
-    let riderAccount = null, riderAccountError = null, cloudSave = null;
-    try {
-      riderAccount = await createRiderAccount({ url: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY });
-      cloudSave = await riderAccount.loadSave();
-      const localSavedAt = Number(localStorage.getItem("apex_save_updated_at") || 0);
-      if (cloudSave?.saveData && Date.parse(cloudSave.updatedAt || "") > localSavedAt) saved = { ...saved, ...cloudSave.saveData };
-    } catch (error) {
-      riderAccountError = error;
-      console.warn("Rider account unavailable; continuing with local save:", error.message);
-    }
     const state = { ...defState, ...saved };
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
     let muted = !!state.muted;
@@ -300,18 +289,17 @@
     const saveLocal = () => {
       localStorage.setItem("apex_save", JSON.stringify(state));
       localStorage.setItem("apex_save_updated_at", String(Date.now()));
-      riderAccount?.save(state);
     };
 
     setInterval(saveLocal, 5000);
-    addEventListener("pagehide", () => { saveLocal(); riderAccount?.flushSave().catch(() => {}); });
+    addEventListener("pagehide", saveLocal);
 
     const syncTxt = document.getElementById("syncTxt");
-    document.getElementById("syncBtn").onclick = async () => {
-      if (!riderAccount) { syncTxt.textContent = "Local"; return; }
-      syncTxt.textContent = "Saving...";
-      try { saveLocal(); await riderAccount.flushSave(); syncTxt.textContent = "Synced"; }
-      catch { syncTxt.textContent = "Local"; }
+    syncTxt.textContent = "Local";
+    document.getElementById("syncBtn").onclick = () => {
+      saveLocal();
+      syncTxt.textContent = "Saved";
+      setTimeout(() => { syncTxt.textContent = "Local"; }, 1200);
     };
 
     const canvas = document.getElementById("c");
@@ -477,11 +465,10 @@
     const controlState = createInputState(CONTROL_KEYS);
     const input = controlState.values, controlEls = {};
     const online = createOnlineSystem({
-      THREE, scene, supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY, riderAccount, riderAccountError,
+      THREE, scene,
       serverUrl: MULTIPLAYER_SERVER_URL,
       getLocalState: () => ({ x: bikeRoot.position.x, z: bikeRoot.position.z, yaw, throttle: input.gas || input.nitro, brake: input.brake, boost: input.nitro, steer: (input.left ? 1 : 0) - (input.right ? 1 : 0) })
     });
-    if (riderAccount?.newRecoveryCode) online.open();
     document.getElementById("onlineLobbyBtn").onclick = () => online.open();
     document.getElementById("onlineHudBtn").onclick = () => online.open();
     function syncInputUI() {
