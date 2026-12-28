@@ -299,11 +299,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
           let vertices = cell.groups.get(group.materialIndex);
           if (!vertices) { vertices = []; cell.groups.set(group.materialIndex, vertices); }
           vertices.push(localA.x, localA.y, localA.z, localB.x, localB.y, localB.z, localC.x, localC.y, localC.z);
-          for (const point of [a, b, d]) {
-            cell.minX = Math.min(cell.minX, point.x); cell.maxX = Math.max(cell.maxX, point.x);
-            cell.minY = Math.min(cell.minY, point.y); cell.maxY = Math.max(cell.maxY, point.y);
-            cell.minZ = Math.min(cell.minZ, point.z); cell.maxZ = Math.max(cell.maxZ, point.z);
-          }
+          cell.minX = Math.min(cell.minX, a.x, b.x, d.x); cell.maxX = Math.max(cell.maxX, a.x, b.x, d.x);
+          cell.minY = Math.min(cell.minY, a.y, b.y, d.y); cell.maxY = Math.max(cell.maxY, a.y, b.y, d.y);
+          cell.minZ = Math.min(cell.minZ, a.z, b.z, d.z); cell.maxZ = Math.max(cell.maxZ, a.z, b.z, d.z);
         }
       }
     }
@@ -312,7 +310,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const geometry = new THREE.BufferGeometry();
       for (const [materialIndex, values] of cell.groups) {
         const start = vertices.length / 3;
-        vertices.push(...values);
+        for (let i = 0; i < values.length; i++) vertices.push(values[i]);
         geometry.addGroup(start, values.length / 3, materialIndex);
       }
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
