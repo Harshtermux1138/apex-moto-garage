@@ -311,7 +311,6 @@
       console.warn("Rider account unavailable; continuing with local save:", error.message);
     }
     const state = sanitizeSaveData(saved, defState, { bikeCount: BIKES.length, tyreCompounds: Object.keys(TYRE_COMPOUNDS), dnaProfiles: Object.keys(DNA_PROFILES), fuelCapacity: 18 });
-    if (state.map === "winter") state.map = "city";
     if (!["los-angeles", "manhattan", "seattle"].includes(state.cityMap)) state.cityMap = "los-angeles";
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
