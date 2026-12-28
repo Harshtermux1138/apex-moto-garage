@@ -866,7 +866,7 @@
         const gpsState = phoneGps.update(bikeRoot.position, yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
 
         if (!world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
-          stepTraffic(traffic, dt);
+          stepTraffic(traffic, dt, { player: { x: bikeRoot.position.x, z: bikeRoot.position.z, speed } });
           for (const car of traffic) {
             const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
             if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) {
