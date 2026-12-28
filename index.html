@@ -1007,7 +1007,7 @@
       return true;
     }
     function resetBike() {
-      const spot = rescue.take({ x: bikeRoot.position.x, z: bikeRoot.position.z });
+      const spot = rescue.take({ x: bikeRoot.position.x, y: bikeRoot.position.y, z: bikeRoot.position.z });
       if (!placeAtSafeSpot(spot)) showToast("NO SAFE ROAD CHECKPOINT", "#f87171");
     }
     function respawn() {
