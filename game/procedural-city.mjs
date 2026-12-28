@@ -26,20 +26,47 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const width = Math.abs(z) === 1800 ? 38 : 30;
     addQuad(-extent, z - width / 2, extent, z + width / 2);
   }
-  // A continuous four-sided outer race loop joins the boulevard grid at its
-  // four corners and gives riders a clear long-distance circuit to follow.
-  const loopEdge = 2050, loopWidth = 44;
-  addQuad(-loopEdge, -loopEdge - loopWidth / 2, loopEdge, -loopEdge + loopWidth / 2);
-  addQuad(-loopEdge, loopEdge - loopWidth / 2, loopEdge, loopEdge + loopWidth / 2);
-  addQuad(-loopEdge - loopWidth / 2, -loopEdge, -loopEdge + loopWidth / 2, loopEdge);
-  addQuad(loopEdge - loopWidth / 2, -loopEdge, loopEdge + loopWidth / 2, loopEdge);
-  // Elevated central expressway with long, gradual ramps and a level bridge deck.
-  const flyoverX = 0, flyoverWidth = 38, rampStart = 2100, deckStart = 1550, deckHeight = 8.5;
+  // Rounded racetrack circuit: four long straights joined by sampled 90-degree
+  // bends. Its straight sections meet the outer boulevard branches at +/-1800m.
+  const loopEdge = 2050, loopWidth = 44, loopRadius = 200, loopTangent = loopEdge - loopRadius;
+  const loopPath = [];
+  const addArc = (cx, cz, from, to) => {
+    for (let i = 0; i <= 12; i++) {
+      const a = from + (to - from) * i / 12;
+      const p = [cx + Math.cos(a) * loopRadius, cz + Math.sin(a) * loopRadius];
+      const last = loopPath[loopPath.length - 1];
+      if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.01) loopPath.push(p);
+    }
+  };
+  loopPath.push([-loopTangent, -loopEdge], [loopTangent, -loopEdge]);
+  addArc(loopTangent, -loopTangent, -Math.PI / 2, 0);
+  loopPath.push([loopEdge, loopTangent]);
+  addArc(loopTangent, loopTangent, 0, Math.PI / 2);
+  loopPath.push([-loopTangent, loopEdge]);
+  addArc(-loopTangent, loopTangent, Math.PI / 2, Math.PI);
+  loopPath.push([-loopEdge, -loopTangent]);
+  addArc(-loopTangent, -loopTangent, Math.PI, Math.PI * 1.5);
+  const addPathRoad = (points, width, y = 0.035) => {
+    for (let i = 0; i < points.length - 1; i++) {
+      const [ax, az] = points[i], [bx, bz] = points[i + 1];
+      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len * width / 2, nz = dx / len * width / 2;
+      const base = positions.length / 3;
+      positions.push(ax + nx, y, az + nz, ax - nx, y, az - nz,
+        bx - nx, y, bz - nz, bx + nx, y, bz + nz);
+      uvs.push(0, 0, 0, 1, len / 24, 1, len / 24, 0);
+      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    }
+  };
+  addPathRoad([...loopPath, loopPath[0]], loopWidth);
+  // Elevated central expressway has proper ground-level approaches at the
+  // north and south junctions, then climbs smoothly to a clear overpass deck.
+  const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400, deckHeight = 8.5;
   const rampSteps = 16;
   for (let i = 0; i < rampSteps; i++) {
     const zA = -rampStart + (rampStart - deckStart) * i / rampSteps;
     const zB = -rampStart + (rampStart - deckStart) * (i + 1) / rampSteps;
-    const yA = deckHeight * i / rampSteps, yB = deckHeight * (i + 1) / rampSteps;
+    const tA = i / rampSteps, tB = (i + 1) / rampSteps;\n    const yA = deckHeight * (tA * tA * (3 - 2 * tA)), yB = deckHeight * (tB * tB * (3 - 2 * tB));
     const base = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yA, zA, flyoverX + flyoverWidth / 2, yA, zA,
       flyoverX + flyoverWidth / 2, yB, zB, flyoverX - flyoverWidth / 2, yB, zB);
@@ -47,7 +74,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     const zC = rampStart - (rampStart - deckStart) * i / rampSteps;
     const zD = rampStart - (rampStart - deckStart) * (i + 1) / rampSteps;
-    const yC = deckHeight * i / rampSteps, yD = deckHeight * (i + 1) / rampSteps;
+    const tC = i / rampSteps, tD = (i + 1) / rampSteps;\n    const yC = deckHeight * (tC * tC * (3 - 2 * tC)), yD = deckHeight * (tD * tD * (3 - 2 * tD));
     const base2 = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yC, zC, flyoverX + flyoverWidth / 2, yC, zC,
       flyoverX + flyoverWidth / 2, yD, zD, flyoverX - flyoverWidth / 2, yD, zD);
