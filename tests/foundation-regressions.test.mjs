@@ -689,8 +689,8 @@ test("minimap shows the generated city street network and race loop rather than 
 
 test("outer race loop has lane markings on all four sides and skyline landmarks", async () => {
   const city = await read("../game/procedural-city.mjs");
-  assert.ok(city.includes("for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48)"));
-  assert.ok(city.includes("for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48)"));
+  assert.ok(city.includes("const addPathMark = (a, b, width = 0.32, y = 0.078) => {"));
+  assert.ok(city.includes("for (let i = 0; i < loopPath.length; i++)"));
   assert.ok(city.includes("Procedural_Instanced_Landmark_Towers"));
   assert.ok(city.includes('addObstacle(site.x, site.height / 2, site.z'));
 });
