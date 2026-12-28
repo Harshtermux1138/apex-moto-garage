@@ -93,6 +93,23 @@ export function buildProceduralCity(THREE, roadMaterial) {
     addMark(-11.5, z, -11.2, z + 22, deckHeight + 0.045);
     addMark(11.2, z, 11.5, z + 22, deckHeight + 0.045);
   }
+  // Give the outer circuit proper multi-lane markings on all four sides.
+  for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48) {
+    addMark(x, -loopEdge - 0.16, x + 22, -loopEdge + 0.16);
+    addMark(x, loopEdge - 0.16, x + 22, loopEdge + 0.16);
+    addMark(x, -loopEdge - 15.2, x + 22, -loopEdge - 14.9);
+    addMark(x, -loopEdge + 14.9, x + 22, -loopEdge + 15.2);
+    addMark(x, loopEdge - 15.2, x + 22, loopEdge - 14.9);
+    addMark(x, loopEdge + 14.9, x + 22, loopEdge + 15.2);
+  }
+  for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48) {
+    addMark(-loopEdge - 0.16, z, -loopEdge + 0.16, z + 22);
+    addMark(loopEdge - 0.16, z, loopEdge + 0.16, z + 22);
+    addMark(-loopEdge - 15.2, z, -loopEdge - 14.9, z + 22);
+    addMark(-loopEdge + 14.9, z, -loopEdge + 15.2, z + 22);
+    addMark(loopEdge - 15.2, z, loopEdge - 14.9, z + 22);
+    addMark(loopEdge + 14.9, z, loopEdge + 15.2, z + 22);
+  }
   const markingGeometry = new THREE.BufferGeometry();
   markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
   markingGeometry.setIndex(markIndices);
@@ -200,6 +217,29 @@ export function buildProceduralCity(THREE, roadMaterial) {
       }
     }
   }
+  // Landmark towers break up the repeated low-rise block silhouettes.
+  const landmarkSites = [];
+  for (let x = -1500; x <= 1500; x += 600) for (let z = -1500; z <= 1500; z += 600) {
+    const height = 78 + ((Math.abs(x * 7 + z * 11) % 95));
+    const radius = 25 + ((Math.abs(x + z * 3) % 15));
+    landmarkSites.push({ x, z, height, radius });
+  }
+  const landmarkTowers = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.76, 1, 1, 10, 1),
+    new THREE.MeshStandardMaterial({ color: 0x8298a8, roughness: 0.56, metalness: 0.2, vertexColors: true }),
+    landmarkSites.length
+  );
+  landmarkTowers.name = "Procedural_Instanced_Landmark_Towers";
+  landmarkSites.forEach((site, i) => {
+    dummy.position.set(site.x, site.height / 2, site.z);
+    dummy.scale.set(site.radius, site.height, site.radius);
+    dummy.rotation.set(0, (i % 6) * Math.PI / 12, 0);
+    dummy.updateMatrix(); landmarkTowers.setMatrixAt(i, dummy.matrix);
+    color.setHex(palette[i % palette.length]); landmarkTowers.setColorAt(i, color);
+    addObstacle(site.x, site.height / 2, site.z, site.radius * 1.7, site.height, site.radius * 1.7, "landmark-tower");
+  });
+  landmarkTowers.instanceMatrix.needsUpdate = true;
+  landmarkTowers.computeBoundingSphere();
   buildings.count = buildingCount;
   roofUnits.count = roofCount;
   windows.count = windowCount;
@@ -209,7 +249,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   buildings.computeBoundingSphere();
   roofUnits.computeBoundingSphere();
   windows.computeBoundingSphere();
-  root.add(buildings, roofUnits, windows);
+  root.add(buildings, roofUnits, windows, landmarkTowers);
 
   // Simple low-poly street trees, instanced into two draw calls.
   const treeSites = [];
