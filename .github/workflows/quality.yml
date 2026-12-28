@@ -35,6 +35,10 @@ jobs:
           node --input-type=module --check < game/environment-realism.js
           node --input-type=module --check < game/surface-materials.js
           node --input-type=module --check < world.js
+      - name: Check inline browser module syntax
+        run: |
+          sed -n '/<script type="module">/,/<\/script>/p' index.html | sed '1d;$d' > /tmp/apex-inline.mjs
+          node --check /tmp/apex-inline.mjs
       - name: Install multiplayer server dependencies
         run: npm ci --prefix server
       - name: Run deterministic gameplay and multiplayer tests
