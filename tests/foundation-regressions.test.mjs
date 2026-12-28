@@ -578,3 +578,20 @@ test("manifest provides a dedicated maskable icon", async () => {
   const manifest = JSON.parse(await read("../manifest.json"));
   assert.ok(manifest.icons.some((icon) => icon.purpose === "maskable" && icon.src === "./icon-maskable.svg"));
 });
+
+test("wheel-pair midpoint supplies terrain contact and side samples are throttled", async () => {
+  const world = await read("../world.js");
+  const html = await read("../index.html");
+  assert.ok(world.includes("includeSides = true"));
+  assert.ok(world.includes("includeSides ? castGroundAt"));
+  assert.ok(html.includes("wheelGroundY = (wheelHeights.front + wheelHeights.rear) * 0.5"));
+  assert.ok(html.includes("now - terrainSampleAt >= 100"));
+  assert.ok(html.includes("now - terrainSideSampleAt >= 300"));
+  assert.ok(html.includes("const wheelContactFresh = wheelGroundY !== null"));
+});
+
+test("non-critical riding HUD DOM updates are throttled", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes("if (now - hudUpdateAt >= 100)"));
+  assert.ok(html.includes("if (performance.now() - extrasHudAt < 50) return"));
+});
