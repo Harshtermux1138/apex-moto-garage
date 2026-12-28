@@ -173,6 +173,28 @@ function loadProps(group, rails, winter) {
   });
 }
 
+// Prepare authored city GLB materials after loading. Keep this pass conservative:
+ // preserve the source PBR values while ensuring texture color spaces and mobile-safe filtering.
+function prepareCityMaterials(root) {
+  root.traverse((object) => {
+    if (!object.isMesh) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material) continue;
+      for (const [key, texture] of Object.entries(material)) {
+        if (!texture?.isTexture) continue;
+        if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(8, texture.anisotropy || 1);
+        texture.needsUpdate = true;
+      }
+      if ("envMapIntensity" in material && !Number.isFinite(material.envMapIntensity)) {
+        material.envMapIntensity = 1;
+      }
+      material.needsUpdate = true;
+    }
+  });
+}
+
 export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme === "winter";
   const track = { cx: 185, cz: -340, r: 95 };
