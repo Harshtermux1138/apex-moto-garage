@@ -364,6 +364,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         return;
       }
       const center = sourceBounds.getCenter(new THREE.Vector3());
+      const cityVerticalSpan = Math.max(1, sourceBounds.max.y - sourceBounds.min.y);
       root.position.x += district.centerX - center.x;
       root.position.z -= center.z;
       // City GLBs are authored in metres with their streets at world Y=0.
@@ -375,21 +376,24 @@ export function createApexWorld(scene, dirLight, options = {}) {
         if (!object.isMesh) return;
         district.meshes.push(object);
         object.castShadow = false;
-        // Preselect broad, low city surfaces once at load time. This fallback
-        // avoids raycasting every building mesh during gameplay.
+        // Preselect broad, nearly-horizontal surfaces in the lower city band.
+        // Do not assume the road is at world Y=0: city GLBs can use different
+        // vertical origins and may contain below-grade geometry.
         object.geometry?.computeBoundingBox?.();
-        if (object.geometry?.boundingBox) {
-          const meshBounds = new THREE.Box3().setFromObject(object);
-          const meshSize = meshBounds.getSize(new THREE.Vector3());
-          if (meshBounds.min.y <= 3.2 && meshBounds.max.y <= 4.2 && (meshSize.x > 2 || meshSize.z > 2)) {
-            district.fallbackGrounds.push(object);
-          }
-        }
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         const materialNames = materials.map((material) => material?.name || "").join(" ");
         const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
         const isGround = /Ground|Street|Road|Highway|Bridge/i.test(meshNames)
           || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
+        if (object.geometry?.boundingBox) {
+          const meshBounds = new THREE.Box3().setFromObject(object);
+          const meshSize = meshBounds.getSize(new THREE.Vector3());
+          const horizontalArea = meshSize.x * meshSize.z;
+          const isBroadFlatSurface = meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)
+            && horizontalArea >= 25
+            && meshBounds.max.y <= sourceBounds.min.y + cityVerticalSpan * 0.42;
+          if (isBroadFlatSurface && !isGround) district.fallbackGrounds.push(object);
+        }
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
