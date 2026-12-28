@@ -13,7 +13,7 @@ function describe(code) {
   return { kind: "cloud", label: "Changing skies", icon: "☁", fog: 0x8296a8, exposure: 0.95 };
 }
 
-export function createWeatherSystem({ scene, dirLight, renderer, isWinter = false }) {
+export function createWeatherSystem({ scene, dirLight, renderer, isWinter = false, onCondition = () => {} }) {
   const count = Math.min(1100, Math.max(320, Math.floor((innerWidth * innerHeight) / 1800)));
   const positions = new Float32Array(count * 3);
   const speeds = new Float32Array(count);
@@ -48,14 +48,17 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
 
   const baseFog = scene.fog?.color?.clone() || new THREE.Color(0x132238);
   const surfaceMaterials = new Map();
-  scene.traverse((object) => {
-    if (!object.isMesh || !object.material) return;
-    const name = (object.name || "").toLowerCase();
-    if (!/(road|asphalt|ground|street|snow|terrain)/.test(name)) return;
-    for (const material of (Array.isArray(object.material) ? object.material : [object.material])) {
-      if (!surfaceMaterials.has(material)) surfaceMaterials.set(material, { roughness: material.roughness, metalness: material.metalness });
-    }
-  });
+  function collectSurfaceMaterials() {
+    scene.traverse((object) => {
+      if (!object.isMesh || !object.material) return;
+      const name = (object.name || "").toLowerCase();
+      if (!/(road|asphalt|ground|street|snow|terrain)/.test(name)) return;
+      for (const surface of (Array.isArray(object.material) ? object.material : [object.material])) {
+        if (!surfaceMaterials.has(surface)) surfaceMaterials.set(surface, { roughness: surface.roughness, metalness: surface.metalness });
+      }
+    });
+  }
+  collectSurfaceMaterials();
   const baseBackground = scene.background?.clone?.() || new THREE.Color(0x0b1526);
   const baseLight = dirLight.color.clone();
   const baseIntensity = dirLight.intensity;
@@ -65,6 +68,8 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
 
   function setCondition(next) {
     condition = next;
+    collectSurfaceMaterials();
+    try { onCondition(next); } catch (error) { console.warn("Weather integration failed:", error?.message); }
     for (const [surface, original] of surfaceMaterials) {
       if (next.kind === "rain" || next.kind === "storm") {
         surface.roughness = Math.min(original.roughness ?? 0.8, 0.28);

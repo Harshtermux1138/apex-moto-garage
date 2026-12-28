@@ -22,10 +22,13 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
 });
 
-test("world precipitation uses elapsed frame time", async () => {
+test("one live weather system drives precipitation and world wetness", async () => {
+  const weather = await read("../game/weather.js");
   const world = await read("../world.js");
-  assert.ok(world.includes("update(pos, frameDt = 1 / 60)"));
-  assert.ok(world.includes("(winter ? 4.2 : 57) * dt"));
+  assert.ok(weather.includes("speeds[i] * dt"));
+  assert.ok(weather.includes("onCondition(next)"));
+  assert.ok(world.includes("function setWeather(condition = {})"));
+  assert.ok(!world.includes("api.open-meteo.com"));
 });
 
 test("recovery endpoint accepts authenticated rotation and parses Bearer token", async () => {
@@ -37,6 +40,6 @@ test("recovery endpoint accepts authenticated rotation and parses Bearer token",
 test("suspension travel is applied to the corresponding bike wheels", async () => {
   const html = await read("../index.html");
   assert.ok(html.includes("wp.obj.position.y = wp.baseY + travel"));
-  assert.ok(html.includes("world.update(bikeRoot.position, dt)"));
+  assert.ok(html.includes("world.update(bikeRoot.position)"));
   assert.ok(html.includes("world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)"));
 });

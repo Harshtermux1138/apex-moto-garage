@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v33";
+const CACHE = "apex-moto-v34";
 const ASSETS = [
   "./",
   "./index.html",
