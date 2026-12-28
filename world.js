@@ -573,6 +573,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
     raycaster.set(rayOrigin, downDir);
     raycaster.far = Math.max(500, originY - minY + 100);
 
+    // Frostbay's huge snow blanket is not a road. Prefer the authored asphalt
+    // primitive so the bike follows elevated expressways instead of spawning or
+    // snapping onto the lower white terrain plane.
+    if (district?.id === "frostbay" && district.drivable.length) {
+      const asphaltHits = raycaster.intersectObjects(district.drivable, false);
+      const asphaltHit = asphaltHits.find((hit) => {
+        const materials = Array.isArray(hit.object.material) ? hit.object.material : [hit.object.material];
+        return /FM_Wet_Winter_Asphalt|Driveable_Road_Surface/i.test(materials[hit.face?.materialIndex || 0]?.name || "");
+      });
+      if (asphaltHit && asphaltHit.point.y >= minY - 2 && asphaltHit.point.y <= maxY + 2) return asphaltHit.point.y;
+    }
     const nearbyGrounds = groundCandidates(x, z, "ground");
     const roadHits = nearbyGrounds.length ? raycaster.intersectObjects(nearbyGrounds, false) : [];
     const validRoadHits = roadHits.filter((hit) => hit.point.y >= minY - 2 && hit.point.y <= maxY + 2);
@@ -637,6 +648,43 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   function findGroundPosition(bounds, preferredX = 0, preferredZ = 0) {
     if (!bounds || bounds.isEmpty()) return null;
+    const district = districts.find((entry) => entry.state === "loaded" && entry.bounds);
+    if (district?.id === "frostbay" && district.drivable.length) {
+      const candidates = [];
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
+      for (const mesh of district.drivable) {
+        const position = mesh.geometry?.attributes?.position;
+        if (!position) continue;
+        const index = mesh.geometry.index;
+        const total = index ? index.count : position.count;
+        const triangleCount = Math.floor(total / 3);
+        const stride = Math.max(1, Math.floor(triangleCount / 650));
+        for (let triangle = 0; triangle < triangleCount; triangle += stride) {
+          const offset = triangle * 3;
+          const ia = index ? index.getX(offset) : offset;
+          const ib = index ? index.getX(offset + 1) : offset + 1;
+          const ic = index ? index.getX(offset + 2) : offset + 2;
+          a.fromBufferAttribute(position, ia);
+          b.fromBufferAttribute(position, ib);
+          d.fromBufferAttribute(position, ic);
+          const abx = b.x - a.x, abz = b.z - a.z;
+          const acx = d.x - a.x, acz = d.z - a.z;
+          if (Math.abs(abz * acx - abx * acz) < 0.12) continue;
+          const point = a.clone().add(b).add(d).multiplyScalar(1 / 3);
+          mesh.localToWorld(point);
+          if (point.x < bounds.min.x || point.x > bounds.max.x || point.z < bounds.min.z || point.z > bounds.max.z) continue;
+          candidates.push({ x: point.x, y: point.y, z: point.z, distance: Math.hypot(point.x - preferredX, point.z - preferredZ) });
+        }
+      }
+      candidates.sort((left, right) => left.distance - right.distance);
+      if (candidates.length) {
+        const best = candidates[0];
+        lastGroundSampleAt = 0;
+        cachedGroundHeight = best.y;
+        return { x: best.x, y: best.y, z: best.z };
+      }
+      return null;
+    }
     const size = bounds.getSize(new THREE.Vector3());
     const marginX = Math.min(20, size.x * 0.12);
     const marginZ = Math.min(20, size.z * 0.12);
