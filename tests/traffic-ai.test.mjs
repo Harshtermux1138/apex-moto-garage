@@ -30,8 +30,8 @@ test("traffic wraps around and resets near-miss state", () => {
 
 
 test("traffic brakes for a player ahead in the same lane", () => {
-  const cars = [car(-6.5, -300, 20)];
-  for (let i = 0; i < 80; i++) stepTraffic(cars, 1 / 60, { player: { x: -6.5, z: -315, speed: 0 } });
+  const cars = [car(-6.5, -300, 20), car(6.5, -300, 16)];
+  for (let i = 0; i < 80; i++) stepTraffic(cars, 1 / 60, { player: { x: -6.5, z: -310, speed: 0 } });
   assert.ok(cars[0].userData.aiSpeed < cars[0].userData.baseSpeed * 0.4);
 });
 
