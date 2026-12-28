@@ -11,7 +11,8 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const base = positions.length / 3;
     positions.push(x0, y0, z0, x1, y0, z0, x1, y1, z1, x0, y1, z1);
     const vertical = Math.abs(z1 - z0) >= Math.abs(x1 - x0);
-    uvs.push(0,0, 1,0, 1,1, 0,1);
+    if (vertical) uvs.push(0,0, 1,0, 1,1, 0,1);
+    else uvs.push(0,0, 0,1, 1,1, 1,0);
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   };
   // Connected 4-lane boulevard grid. The centre north/south corridor is
@@ -42,6 +43,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const base = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yA, zA, flyoverX + flyoverWidth / 2, yA, zA,
       flyoverX + flyoverWidth / 2, yB, zB, flyoverX - flyoverWidth / 2, yB, zB);
+    uvs.push(0, i / rampSteps, 1, i / rampSteps, 1, (i + 1) / rampSteps, 0, (i + 1) / rampSteps);
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     const zC = rampStart - (rampStart - deckStart) * i / rampSteps;
     const zD = rampStart - (rampStart - deckStart) * (i + 1) / rampSteps;
@@ -49,6 +51,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const base2 = positions.length / 3;
     positions.push(flyoverX - flyoverWidth / 2, yC, zC, flyoverX + flyoverWidth / 2, yC, zC,
       flyoverX + flyoverWidth / 2, yD, zD, flyoverX - flyoverWidth / 2, yD, zD);
+    uvs.push(0, i / rampSteps, 1, i / rampSteps, 1, (i + 1) / rampSteps, 0, (i + 1) / rampSteps);
     indices.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
   }
   addQuad(-flyoverWidth / 2, -deckStart, flyoverWidth / 2, deckStart, deckHeight, deckHeight);
