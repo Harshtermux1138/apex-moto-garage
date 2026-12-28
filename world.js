@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { circleOverlapsAabb } from "./game/city-collision.mjs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
@@ -208,6 +209,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const fallbackGroundMeshes = [];
   const groundCellSize = 64;
   const groundSpatialIndex = new Map();
+  const cityObstacleIndex = new Map();
+  const cityObstacleCellSize = 64;
   const overflowGroundMeshes = { ground: [], fallback: [] };
   function groundCellKey(x, z) { return `${x},${z}`; }
   function indexGroundMesh(mesh, kind) {
@@ -334,6 +337,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     district.fallbackGrounds = [];
     loadedDistrictBounds.delete(district.id);
     groundSpatialIndex.clear();
+    cityObstacleIndex.clear();
     overflowGroundMeshes.ground.length = 0;
     overflowGroundMeshes.fallback.length = 0;
     lastGroundSampleAt = 0;
@@ -397,6 +401,23 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
+        else if (object.geometry?.boundingBox && meshSize.y > 2.5 && meshSize.x < 120 && meshSize.z < 120 && meshSize.x * meshSize.z < 10000) {
+          // Cache compact vertical city meshes as solid obstacles; broad ground/plaza surfaces stay out.
+          const obstacleBounds = meshBounds.clone();
+          obstacleBounds.min.x -= 0.08; obstacleBounds.max.x += 0.08;
+          obstacleBounds.min.z -= 0.08; obstacleBounds.max.z += 0.08;
+          const obstacle = { minX: obstacleBounds.min.x, maxX: obstacleBounds.max.x, minZ: obstacleBounds.min.z, maxZ: obstacleBounds.max.z };
+          const minCellX = Math.floor(obstacle.minX / cityObstacleCellSize), maxCellX = Math.floor(obstacle.maxX / cityObstacleCellSize);
+          const minCellZ = Math.floor(obstacle.minZ / cityObstacleCellSize), maxCellZ = Math.floor(obstacle.maxZ / cityObstacleCellSize);
+          if ((maxCellX - minCellX + 1) * (maxCellZ - minCellZ + 1) <= 64) {
+            for (let cx = minCellX; cx <= maxCellX; cx++) for (let cz = minCellZ; cz <= maxCellZ; cz++) {
+              const key = `${cx},${cz}`;
+              let bucket = cityObstacleIndex.get(key);
+              if (!bucket) { bucket = []; cityObstacleIndex.set(key, bucket); }
+              bucket.push(obstacle);
+            }
+          }
+        }
       });
 
       prepareCityMaterials(root);
@@ -531,6 +552,21 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return validFallbackHits.length ? validFallbackHits[0].point.y : null;
   }
 
+  function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.92) {
+    const distance = Math.hypot(x - previousX, z - previousZ);
+    const steps = Math.max(1, Math.min(24, Math.ceil(distance / 0.4)));
+    let safeX = previousX, safeZ = previousZ;
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      const testX = previousX + (x - previousX) * t;
+      const testZ = previousZ + (z - previousZ) * t;
+      const obstacles = cityObstacleIndex.get(`${Math.floor(testX / cityObstacleCellSize)},${Math.floor(testZ / cityObstacleCellSize)}`) || [];
+      if (obstacles.some((obstacle) => circleOverlapsAabb(testX, testZ, radius, obstacle))) return { x: safeX, z: safeZ, collided: true };
+      safeX = testX; safeZ = testZ;
+    }
+    return { x: safeX, z: safeZ, collided: false };
+  }
+
   function getGroundHeight(x, z, currentY = 0) {
     if (!groundMeshes.length && !fallbackGroundMeshes.length) return null;
     const now = performance.now();
@@ -580,6 +616,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations,
     isCustomMapLoaded,
     getGroundHeight,
+    resolveCityCollision,
     findGroundPosition,
     isNight: () => isNight,
     isRaining: () => isRaining,
