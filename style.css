@@ -96,7 +96,7 @@ body.steer-gyro .arrow-row,body.steer-gyro #joyWrap{display:none}
 #raceHud{top:52px}#comboHud{top:80px;border-color:rgba(250,204,21,.65);color:#fef08a}#gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
 #raceHud.show,#comboHud.show,#gpsHud.show{display:block}
 
-body.hud-hidden .left-rail,body.hud-hidden .right-rail,body.hud-hidden .wallet-row,body.hud-hidden .light-btn,body.hud-hidden .tach-wrap,body.hud-hidden #raceHud,body.hud-hidden #comboHud,body.hud-hidden #gpsHud,body.hud-hidden #toast,body.hud-hidden #minimap,body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),body.hud-hidden .top-group:last-child{display:none!important}
+body.hud-hidden .left-rail,body.hud-hidden .right-rail,body.hud-hidden .wallet-row,body.hud-hidden .light-btn,body.hud-hidden .tach-wrap,body.hud-hidden #raceHud,body.hud-hidden #comboHud,body.hud-hidden #gpsHud,body.hud-hidden #toast,body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),body.hud-hidden .top-group:last-child{display:none!important}
 body.hud-hidden .top-bar{pointer-events:none!important}
 body.hud-hidden .top-group:first-child{pointer-events:auto!important}
 body.hud-hidden.stealth-drive .steer-stack,body.hud-hidden.stealth-drive .pedal-row,body.hud-hidden.stealth-drive .shift-pads{display:flex!important;opacity:.34!important;visibility:visible!important;pointer-events:auto!important}
@@ -437,3 +437,10 @@ body.hud-hidden #menuBtn{opacity:.5}
 /* Live rider-assistance telemetry */
 .assist-hud{position:absolute;top:0;left:50%;transform:translateX(-50%);white-space:nowrap;padding:4px 8px;border:1px solid rgba(148,163,184,.28);border-radius:6px;background:rgba(5,10,18,.78);color:#94a3b8;font:800 8px/1.2 system-ui,sans-serif;letter-spacing:.7px;text-shadow:0 1px 2px #000}
 .assist-hud[data-abs="active"],.assist-hud[data-tc="active"]{border-color:rgba(250,204,21,.65);color:#fde68a}
+
+
+/* Always-available recovery control when the full HUD is hidden. */
+#restoreUiBtn{display:none;position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:100001;min-height:38px;padding:8px 13px;border:1px solid rgba(125,211,252,.75);border-radius:999px;background:rgba(4,14,28,.94);color:#e0f2fe;font:900 11px system-ui,sans-serif;letter-spacing:.6px;box-shadow:0 4px 18px #0009;touch-action:manipulation}
+#restoreUiBtn:active{transform:scale(.96)}
+#minimap{z-index:11!important;right:12px!important;top:calc(env(safe-area-inset-top,0px) + 54px)!important;width:112px!important;height:112px!important;border-radius:12px!important;border:1px solid rgba(125,211,252,.75)!important;box-shadow:0 5px 18px #0009}
+@media(max-width:520px){#minimap{width:92px!important;height:92px!important;right:8px!important;top:calc(env(safe-area-inset-top,0px) + 48px)!important}}
