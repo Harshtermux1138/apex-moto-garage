@@ -38,6 +38,7 @@
     <div class="lobby-center">
       <div class="logo-title">Apex Moto</div>
       <button class="play-btn" id="playBtn" type="button">Play</button>
+      <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button">Online Multiplayer</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage &amp; DNA</button>
     </div>
     <div class="lobby-ver">V2.2 GROUND-LOCK · <span id="zoneLobbyTag">DOWNTOWN</span></div>
@@ -57,6 +58,7 @@
       <div class="top-group">
         <button class="pill-btn hideable" id="tpBtn" type="button">TP</button>
         <button class="pill-btn hideable" id="syncBtn" type="button"><span id="syncTxt">Local</span></button>
+        <button class="pill-btn hideable" id="onlineHudBtn" type="button">Online</button>
         <button class="pill-btn icon-only" id="fsBtn" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
       </div>
     </div>
@@ -192,7 +194,8 @@
     import { stepSuspension } from "./game/suspension.mjs";
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
-    import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
+    import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
+    import { createOnlineSystem } from "./game/online-system.mjs";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
     const BIKES = [
@@ -455,6 +458,13 @@
     const CONTROL_KEYS = ["gas", "brake", "left", "right", "nitro", "wheelie"];
     const controlState = createInputState(CONTROL_KEYS);
     const input = controlState.values, controlEls = {};
+    const online = createOnlineSystem({
+      THREE, scene, supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY,
+      serverUrl: MULTIPLAYER_SERVER_URL,
+      getLocalState: () => ({ x: bikeRoot.position.x, z: bikeRoot.position.z, yaw, throttle: input.gas || input.nitro, brake: input.brake, boost: input.nitro, steer: (input.left ? 1 : 0) - (input.right ? 1 : 0) })
+    });
+    document.getElementById("onlineLobbyBtn").onclick = () => online.open();
+    document.getElementById("onlineHudBtn").onclick = () => online.open();
     function syncInputUI() {
       for (const key of CONTROL_KEYS) {
         controlEls[key]?.classList.toggle("pressed", input[key]);
@@ -838,6 +848,7 @@
         realismController.sample(dt * 1000, now, !document.hidden);
       }
       liveWeather.update(dt, bikeRoot.position);
+      online.update(now, dt);
       renderer.render(scene, cam);
       requestAnimationFrame(tick);
     }
