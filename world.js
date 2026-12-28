@@ -210,6 +210,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const groundCellSize = 64;
   const groundSpatialIndex = new Map();
   const cityObstacleIndex = new Map();
+  const overflowCityObstacles = [];
   const cityObstacleCellSize = 64;
   const overflowGroundMeshes = { ground: [], fallback: [] };
   function groundCellKey(x, z) { return `${x},${z}`; }
@@ -338,6 +339,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     loadedDistrictBounds.delete(district.id);
     groundSpatialIndex.clear();
     cityObstacleIndex.clear();
+    overflowCityObstacles.length = 0;
     overflowGroundMeshes.ground.length = 0;
     overflowGroundMeshes.fallback.length = 0;
     lastGroundSampleAt = 0;
@@ -389,12 +391,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const meshNames = [object.name, object.geometry?.name].filter(Boolean).join(" ");
         const isGround = /Ground|Street|Road|Highway|Bridge/i.test(meshNames)
           || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
-        let meshBounds = null, meshSize = null;
+        let meshBounds = null, meshSize = null, isBroadFlatSurface = false;
         if (object.geometry?.boundingBox) {
           meshBounds = new THREE.Box3().setFromObject(object);
           meshSize = meshBounds.getSize(new THREE.Vector3());
           const horizontalArea = meshSize.x * meshSize.z;
-          const isBroadFlatSurface = meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)
+          isBroadFlatSurface = meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)
             && horizontalArea >= 25
             && meshBounds.max.y <= sourceBounds.min.y + cityVerticalSpan * 0.42;
           if (isBroadFlatSurface && !isGround) district.fallbackGrounds.push(object);
@@ -402,12 +404,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround)) {
-          // Cache compact vertical city meshes as solid obstacles; broad ground/plaza surfaces stay out.
+        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
+          // Broad phase only: index the real mesh, not its filled rectangular bounds.
+          // The resolver raycasts triangles so gaps between buildings remain driveable.
           const obstacleBounds = meshBounds.clone();
-          obstacleBounds.min.x -= 0.02; obstacleBounds.max.x += 0.02;
-          obstacleBounds.min.z -= 0.02; obstacleBounds.max.z += 0.02;
-          const obstacle = { minX: obstacleBounds.min.x, maxX: obstacleBounds.max.x, minZ: obstacleBounds.min.z, maxZ: obstacleBounds.max.z };
+          obstacleBounds.min.x -= 0.12; obstacleBounds.max.x += 0.12;
+          obstacleBounds.min.z -= 0.12; obstacleBounds.max.z += 0.12;
+          const obstacle = { mesh: object, minX: obstacleBounds.min.x, maxX: obstacleBounds.max.x, minZ: obstacleBounds.min.z, maxZ: obstacleBounds.max.z };
           const minCellX = Math.floor(obstacle.minX / cityObstacleCellSize), maxCellX = Math.floor(obstacle.maxX / cityObstacleCellSize);
           const minCellZ = Math.floor(obstacle.minZ / cityObstacleCellSize), maxCellZ = Math.floor(obstacle.maxZ / cityObstacleCellSize);
           if ((maxCellX - minCellX + 1) * (maxCellZ - minCellZ + 1) <= 64) {
@@ -417,6 +420,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
               if (!bucket) { bucket = []; cityObstacleIndex.set(key, bucket); }
               bucket.push(obstacle);
             }
+          } else {
+            overflowCityObstacles.push(obstacle);
           }
         }
       });
@@ -553,19 +558,42 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return validFallbackHits.length ? validFallbackHits[0].point.y : null;
   }
 
-  function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48) {
-    const distance = Math.hypot(x - previousX, z - previousZ);
-    const steps = Math.max(1, Math.min(24, Math.ceil(distance / 0.4)));
-    let safeX = previousX, safeZ = previousZ;
-    for (let step = 1; step <= steps; step++) {
-      const t = step / steps;
-      const testX = previousX + (x - previousX) * t;
-      const testZ = previousZ + (z - previousZ) * t;
-      const obstacles = cityObstacleIndex.get(`${Math.floor(testX / cityObstacleCellSize)},${Math.floor(testZ / cityObstacleCellSize)}`) || [];
-      if (obstacles.some((obstacle) => circleOverlapsAabb(testX, testZ, radius, obstacle))) return { x: safeX, z: safeZ, collided: true };
-      safeX = testX; safeZ = testZ;
+  function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
+    const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
+    if (distance < 0.001) return { x, z, collided: false };
+    const dirX = dx / distance, dirZ = dz / distance, sideX = -dirZ, sideZ = dirX;
+    const steps = Math.max(1, Math.ceil(distance / 0.5));
+    const candidates = new Set(overflowCityObstacles);
+    for (let step = 0; step <= steps; step++) {
+      const t = step / steps, px = previousX + dx * t, pz = previousZ + dz * t;
+      const cellX = Math.floor(px / cityObstacleCellSize), cellZ = Math.floor(pz / cityObstacleCellSize);
+      for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+        const bucket = cityObstacleIndex.get(`${cellX + ox},${cellZ + oz}`);
+        if (bucket) for (const obstacle of bucket) candidates.add(obstacle);
+      }
     }
-    return { x: safeX, z: safeZ, collided: false };
+    const meshes = [];
+    for (const obstacle of candidates) {
+      if (obstacle.maxX < Math.min(previousX, x) - radius - 0.2 || obstacle.minX > Math.max(previousX, x) + radius + 0.2
+        || obstacle.maxZ < Math.min(previousZ, z) - radius - 0.2 || obstacle.minZ > Math.max(previousZ, z) + radius + 0.2) continue;
+      meshes.push(obstacle.mesh);
+    }
+    if (!meshes.length) return { x, z, collided: false };
+    const heights = [0.42, 0.92, 1.42], lateralOffsets = [-radius * 0.72, 0, radius * 0.72];
+    let nearest = Infinity;
+    const direction = new THREE.Vector3(dirX, 0, dirZ);
+    for (const height of heights) for (const lateral of lateralOffsets) {
+      rayOrigin.set(previousX - dirX * radius + sideX * lateral, bikeY + height, previousZ - dirZ * radius + sideZ * lateral);
+      raycaster.set(rayOrigin, direction);
+      raycaster.near = 0; raycaster.far = distance + radius * 2;
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length && hits[0].distance < nearest) nearest = hits[0].distance;
+    }
+    if (nearest < Infinity) {
+      const safeDistance = Math.max(0, Math.min(distance, nearest - radius));
+      return { x: previousX + dirX * safeDistance, z: previousZ + dirZ * safeDistance, collided: true };
+    }
+    return { x, z, collided: false };
   }
 
   function getGroundHeight(x, z, currentY = 0) {

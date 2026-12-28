@@ -971,7 +971,7 @@
         }
 
         if (world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
-          const cityHit = world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.48);
+          const cityHit = world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.48, bikeRoot.position.y);
           if (cityHit.collided) {
             bikeRoot.position.x = cityHit.x;
             bikeRoot.position.z = cityHit.z;
