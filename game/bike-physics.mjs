@@ -10,6 +10,8 @@ export function stepBikeSpeed({
   speedLimit = 40,
   reverseLimit = 10,
   idleDrag = 1.5,
+  engineBrake = 0.35,
+  aeroDrag = 0.00035,
   dt = 0
 } = {}) {
   const n = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
@@ -25,6 +27,9 @@ export function stepBikeSpeed({
   } else if (brake) {
     next -= Math.max(0, n(brakePower, 38)) * (1 - (1 - grip) * 0.45) * step;
   } else {
+    const coastDecel = Math.max(0, n(engineBrake, 0.35)) * grip;
+    const aerodynamicDecel = Math.max(0, n(aeroDrag, 0.00035)) * next * next;
+    next = Math.sign(next) * Math.max(0, Math.abs(next) - (coastDecel + aerodynamicDecel) * step);
     next *= Math.exp(-Math.max(0, n(idleDrag, 1.5)) * step);
   }
 
