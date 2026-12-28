@@ -21,7 +21,21 @@ export async function createRiderAccount({ url, publishableKey }) {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
   let newRecoveryCode = null;
-  let user = (await supabase.auth.getSession()).data.session?.user || null;
+  let authState = (await supabase.auth.getSession()).data.session || null;
+  let user = authState?.user || null;
+
+  if (user && !validId(user.user_metadata?.rider_id)) {
+    const riderId = `APX-${randomBase32(5)}`;
+    const recoveryCode = randomBase32(16);
+    const { error } = await supabase.functions.invoke("rider-account", {
+      body: { action: "link", riderId, recoveryCode, displayName: user.user_metadata?.display_name || "Rider" }
+    });
+    if (error) throw new Error("Could not secure your existing account with a Rider ID. Please reload to retry.");
+    const refreshed = await supabase.auth.refreshSession();
+    if (refreshed.error || !refreshed.data.user) throw new Error("Rider ID was linked, but the session could not refresh.");
+    user = refreshed.data.user;
+    newRecoveryCode = recoveryCode;
+  }
 
   if (!user) {
     let created = false;
