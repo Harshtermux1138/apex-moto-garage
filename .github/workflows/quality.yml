@@ -18,6 +18,8 @@ jobs:
         run: |
           node --check game/bike-physics.mjs
           node --check game/input-state.mjs
+          node --check game/suspension.mjs
+          node --check game/traffic-ai.mjs
           node --input-type=module --check < game/realism.js
       - name: Run deterministic bike physics tests
-        run: node --test tests/bike-physics.test.mjs tests/input-state.test.mjs
+        run: node --test tests/bike-physics.test.mjs tests/input-state.test.mjs tests/suspension.test.mjs tests/traffic-ai.test.mjs
