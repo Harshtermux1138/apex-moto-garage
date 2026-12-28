@@ -684,3 +684,12 @@ test("minimap shows the generated city street network and race loop rather than 
   assert.ok(gps.includes("stroke([[-2050,-2050],[2050,-2050],[2050,2050],[-2050,2050],[-2050,-2050]]"));
   assert.ok(gps.includes('ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT"'));
 });
+
+
+test("outer race loop has lane markings on all four sides and skyline landmarks", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(city.includes("for (let x = -loopEdge + 30; x < loopEdge - 20; x += 48)"));
+  assert.ok(city.includes("for (let z = -loopEdge + 30; z < loopEdge - 20; z += 48)"));
+  assert.ok(city.includes("Procedural_Instanced_Landmark_Towers"));
+  assert.ok(city.includes('addObstacle(site.x, site.height / 2, site.z'));
+});
