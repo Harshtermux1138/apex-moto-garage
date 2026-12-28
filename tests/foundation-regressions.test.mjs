@@ -24,11 +24,13 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
+  assert.ok(world.includes("raycaster.intersectObjects(fallbackGroundMeshes, false)"));
 });
 
-test("road district invokes the legacy map-loaded callback", async () => {
+test("selected city district invokes the map-loaded callback with its map id", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes('if (district.id === "los-angeles") options.onMapLoaded?.(root, district.bounds)'));
+  assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
+  assert.ok(world.includes('const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles"'));
 });
 
 test("fuel HUD updates its value without removing the refuel button", async () => {
