@@ -26,3 +26,20 @@ test("suspension remains finite with invalid frame input", () => {
   assert.ok(Number.isFinite(result.heave));
   assert.ok(Number.isFinite(result.pitch));
 });
+
+test("measured braking and acceleration transfer load in opposite directions", () => {
+  const braking = {}, accelerating = {};
+  for (let i = 0; i < 24; i++) {
+    stepSuspension(braking, { dt: 1 / 60, longitudinalAcceleration: -8, speed: 24 });
+    stepSuspension(accelerating, { dt: 1 / 60, longitudinalAcceleration: 5, speed: 24 });
+  }
+  assert.ok(braking.pitch > accelerating.pitch);
+});
+
+test("measured suspension load transfer is clamped under extreme acceleration", () => {
+  const state = {};
+  const result = stepSuspension(state, { dt: 0.05, longitudinalAcceleration: -200 });
+  assert.ok(result.pitch <= 0.075);
+  assert.ok(result.pitch >= -0.075);
+  assert.ok(Number.isFinite(result.frontTravel));
+});

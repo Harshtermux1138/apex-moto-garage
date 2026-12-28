@@ -1054,6 +1054,7 @@
         const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind });
         const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
 
+        const speedBeforePhysicsStep = speed;
         speed = stepBikeSpeed({
           speed,
           throttle: lobby.classList.contains("hidden") && (input.gas || input.nitro) && state.fuel > 0,
@@ -1155,11 +1156,13 @@
           fallVelocity = 0;
           bikeRoot.position.y = groundY + 0.08 + Math.max(0, pitch) * 0.28;
         }
+        const longitudinalAcceleration = dt > 0 ? (speed - speedBeforePhysicsStep) / dt : 0;
         const groundDelta = groundedOnRoad ? rayGround - previousGroundY : 0;
         if (groundedOnRoad) previousGroundY = rayGround;
         const suspension = stepSuspension(suspensionState, {
           dt, speed, throttle: input.gas || input.nitro, brake: input.brake,
-          bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7)
+          bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7),
+          longitudinalAcceleration
         });
         bikePitchGroup.position.y = suspension.heave;
         bikePitchGroup.rotation.x = pitch + suspension.pitch;
