@@ -211,8 +211,13 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     client?.disconnect(); client = null;
     await riderAccount.recover(id, code);
     const cloud = await riderAccount.loadSave();
-    if (cloud?.saveData) localStorage.setItem("apex_save", JSON.stringify(cloud.saveData));
-    localStorage.setItem("apex_save_updated_at", String(Date.now()));
+    if (cloud?.saveData) {
+      localStorage.setItem("apex_save", JSON.stringify(cloud.saveData));
+      localStorage.setItem("apex_save_updated_at", String(Date.now()));
+    } else {
+      localStorage.removeItem("apex_save");
+      localStorage.removeItem("apex_save_updated_at");
+    }
     location.reload();
   }
   $("onlineRecover").onclick = () => runAction(async () => { await restoreRider($("onlineRecoverId").value, $("onlineRecoverCode").value); });
