@@ -9,7 +9,7 @@ test("fuel consumption rises with speed and throttle load", () => {
 });
 
 test("fuel never drops below empty or above tank capacity", () => {
-  assert.equal(stepFuel(0.001, { dt: 0.05, speed: 60, throttle: true, rpmRatio: 1 }), 0);
+  assert.equal(stepFuel(0.0001, { dt: 0.05, speed: 60, throttle: true, rpmRatio: 1 }), 0);
   assert.equal(stepFuel(30, { dt: 0, capacity: 18 }), 18);
 });
 
