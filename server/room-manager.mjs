@@ -20,17 +20,15 @@ export class RoomManager {
     this.codeFactory = codeFactory;
     this.rooms = new Map();
     this.users = new Map();
+    this.worldShards = new Map();
   }
 
   createRoom(user, { privateRoom = true, now = Date.now() } = {}) {
     if (!user?.id) throw new Error("Authenticated user is required");
     if (this.users.has(user.id)) this.leave(user.id);
     const room = {
-      id: randomUUID(),
-      code: privateRoom ? this.#uniqueCode() : null,
-      privateRoom,
-      createdAt: now,
-      players: new Map()
+      id: randomUUID(), code: privateRoom ? this.#uniqueCode() : null,
+      privateRoom, world: false, createdAt: now, players: new Map()
     };
     this.rooms.set(room.id, room);
     this.#addPlayer(room, user, now);
@@ -45,15 +43,41 @@ export class RoomManager {
     return this.#join(room, user, now);
   }
 
+  joinWorld(user, { worldId = "global", now = Date.now() } = {}) {
+    if (!user?.id) throw new Error("Authenticated user is required");
+    const safeWorldId = String(worldId || "global").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24) || "global";
+    let shards = this.worldShards.get(safeWorldId);
+    if (!shards) { shards = []; this.worldShards.set(safeWorldId, shards); }
+    const currentRoomId = this.users.get(user.id);
+    const currentRoom = this.rooms.get(currentRoomId);
+    if (currentRoom?.world && currentRoom.worldId === safeWorldId) {
+      return this.summary(currentRoom);
+    }
+    if (currentRoomId) this.leave(user.id);
+    let room = shards.map((id) => this.rooms.get(id)).find((candidate) =>
+      candidate && candidate.players.size < this.maxPlayers
+    );
+    if (!room) {
+      room = {
+        id: randomUUID(), code: null, privateRoom: false, world: true,
+        worldId: safeWorldId, shard: shards.length + 1, createdAt: now, players: new Map()
+      };
+      this.rooms.set(room.id, room);
+      shards.push(room.id);
+    }
+    this.#addPlayer(room, user, now);
+    return this.summary(room);
+  }
+
   quickMatch(user, now = Date.now()) {
     if (!user?.id) throw new Error("Authenticated user is required");
     const room = [...this.rooms.values()].find((candidate) =>
-      !candidate.privateRoom && candidate.players.size < this.maxPlayers
+      !candidate.privateRoom && !candidate.world && candidate.players.size < this.maxPlayers
     );
     if (room) return this.#join(room, user, now);
     if (this.users.has(user.id)) this.leave(user.id);
     const created = {
-      id: randomUUID(), code: null, privateRoom: false, createdAt: now, players: new Map()
+      id: randomUUID(), code: null, privateRoom: false, world: false, createdAt: now, players: new Map()
     };
     this.rooms.set(created.id, created);
     this.#addPlayer(created, user, now);
@@ -70,13 +94,9 @@ export class RoomManager {
 
   #addPlayer(room, user, now) {
     const player = {
-      id: user.id,
-      name: cleanName(user.name),
-      connected: true,
-      disconnectedAt: null,
+      id: user.id, name: cleanName(user.name), connected: true, disconnectedAt: null,
       input: { throttle: false, brake: false, steer: 0, boost: false },
-      state: { x: 0, z: 0, yaw: 0, speed: 0, bike: "race-sport-bike" },
-      lastInputAt: now
+      state: { x: 0, z: 0, yaw: 0, speed: 0, bike: "race-sport-bike" }, lastInputAt: now
     };
     room.players.set(user.id, player);
     this.users.set(user.id, room.id);
@@ -98,14 +118,11 @@ export class RoomManager {
   }
 
   setInput(userId, input, now = Date.now()) {
-    const roomId = this.users.get(userId);
-    const player = this.rooms.get(roomId)?.players.get(userId);
+    const player = this.rooms.get(this.users.get(userId))?.players.get(userId);
     if (!player || !player.connected) return false;
     player.input = {
-      throttle: input?.throttle === true,
-      brake: input?.brake === true,
-      boost: input?.boost === true,
-      steer: clamp(Number(input?.steer) || 0, -1, 1)
+      throttle: input?.throttle === true, brake: input?.brake === true,
+      boost: input?.boost === true, steer: clamp(Number(input?.steer) || 0, -1, 1)
     };
     player.lastInputAt = now;
     return true;
@@ -116,8 +133,7 @@ export class RoomManager {
     for (const room of this.rooms.values()) {
       for (const player of room.players.values()) {
         if (!player.connected) continue;
-        const input = player.input;
-        const state = player.state;
+        const input = player.input, state = player.state;
         const acceleration = input.throttle ? (input.boost ? 26 : 18) : 0;
         const braking = input.brake ? 34 : 0;
         const drag = input.throttle || input.brake ? 0 : 1.7;
@@ -131,8 +147,7 @@ export class RoomManager {
   }
 
   setSpawn(userId, spawn) {
-    const roomId = this.users.get(userId);
-    const player = this.rooms.get(roomId)?.players.get(userId);
+    const player = this.rooms.get(this.users.get(userId))?.players.get(userId);
     if (!player || !player.connected) return false;
     const x = Number(spawn?.x), z = Number(spawn?.z), yaw = Number(spawn?.yaw);
     if (![x, z, yaw].every(Number.isFinite)) return false;
@@ -143,11 +158,9 @@ export class RoomManager {
   }
 
   disconnect(userId, now = Date.now()) {
-    const room = this.rooms.get(this.users.get(userId));
-    const player = room?.players.get(userId);
+    const player = this.rooms.get(this.users.get(userId))?.players.get(userId);
     if (!player) return false;
-    player.connected = false;
-    player.disconnectedAt = now;
+    player.connected = false; player.disconnectedAt = now;
     player.input = { throttle: false, brake: false, steer: 0, boost: false };
     return true;
   }
@@ -156,18 +169,16 @@ export class RoomManager {
     const room = this.rooms.get(this.users.get(userId));
     const player = room?.players.get(userId);
     if (!player || player.connected || now - player.disconnectedAt > this.reconnectGraceMs) return null;
-    player.connected = true;
-    player.disconnectedAt = null;
+    player.connected = true; player.disconnectedAt = null;
     return this.summary(room);
   }
 
   leave(userId) {
-    const roomId = this.users.get(userId);
-    const room = this.rooms.get(roomId);
+    const roomId = this.users.get(userId), room = this.rooms.get(roomId);
     if (!room) { this.users.delete(userId); return false; }
     room.players.delete(userId);
     this.users.delete(userId);
-    if (room.players.size === 0) this.rooms.delete(room.id);
+    if (room.players.size === 0 && !room.world) this.rooms.delete(room.id);
     return true;
   }
 
@@ -179,15 +190,12 @@ export class RoomManager {
     }
   }
 
-  roomForUser(userId) {
-    return this.rooms.get(this.users.get(userId)) || null;
-  }
+  roomForUser(userId) { return this.rooms.get(this.users.get(userId)) || null; }
 
   summary(room) {
     return {
-      roomId: room.id,
-      code: room.code,
-      privateRoom: room.privateRoom,
+      roomId: room.id, code: room.code, privateRoom: room.privateRoom,
+      world: room.world === true, worldId: room.worldId || null, shard: room.shard || null,
       maxPlayers: this.maxPlayers,
       players: [...room.players.values()].map((player) => ({
         id: player.id, name: player.name, connected: player.connected
@@ -197,7 +205,7 @@ export class RoomManager {
 
   snapshot(room) {
     return {
-      roomId: room.id,
+      roomId: room.id, world: room.world === true, worldId: room.worldId || null,
       serverTime: Date.now(),
       players: [...room.players.values()].map((player) => ({
         id: player.id, name: player.name, connected: player.connected,
