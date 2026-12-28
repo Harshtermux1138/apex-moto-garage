@@ -39,3 +39,12 @@ test("brake input overrides simultaneous throttle input", () => {
   const result = stepBikeSpeed({ speed: 20, throttle: true, brake: true, acceleration: 25, brakePower: 10, traction: 1, dt: 0.1 });
   assert.equal(result, 19);
 });
+
+
+test("ABS can be disabled without changing brake pressure distribution", () => {
+  const assisted = stepBrakeSystem({ brakeInput: 1, grip: 0.5, brakePower: 38, absEnabled: true });
+  const unassisted = stepBrakeSystem({ brakeInput: 1, grip: 0.5, brakePower: 38, absEnabled: false });
+  assert.equal(assisted.absActive, true);
+  assert.equal(unassisted.absActive, false);
+  assert.ok(unassisted.brakePower > assisted.brakePower);
+});
