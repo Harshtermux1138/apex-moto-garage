@@ -128,11 +128,12 @@ export async function createRiderAccount({ url, publishableKey }) {
     return data?.save_data && typeof data.save_data === "object" ? { saveData: data.save_data, updatedAt: data.updated_at } : null;
   }
 
-  let saveTimer = null, pendingSave = null, saving = false;
+  let saveTimer = null, pendingSave = null, saving = false, retryDelay = 1000;
   async function flushSave() {
     if (saving || !pendingSave) return;
     saving = true;
     const snapshot = pendingSave; pendingSave = null;
+    let failed = false;
     try {
       const { error } = await supabase.from("garage_saves").upsert({
         user_id: user.id,
@@ -145,15 +146,31 @@ export async function createRiderAccount({ url, publishableKey }) {
         updated_at: new Date().toISOString()
       }, { onConflict: "user_id" });
       if (error) throw error;
+      retryDelay = 1000;
+    } catch (error) {
+      failed = true;
+      // Never discard the last good snapshot on a transient network or RLS error.
+      // Keep a newer snapshot if one arrived while this request was in flight.
+      if (!pendingSave) pendingSave = snapshot;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        flushSave().catch((retryError) => console.warn("Cloud save retry failed:", retryError.message));
+      }, retryDelay);
+      retryDelay = Math.min(30000, retryDelay * 2);
+      throw error;
     } finally {
       saving = false;
-      if (pendingSave) queueMicrotask(flushSave);
+      if (pendingSave && !failed) queueMicrotask(() => flushSave().catch((nextError) => console.warn("Cloud save failed:", nextError.message)));
     }
   }
   function save(state) {
     pendingSave = JSON.parse(JSON.stringify(state));
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => flushSave().catch((error) => console.warn("Cloud save failed:", error.message)), 1800);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      flushSave().catch((error) => console.warn("Cloud save failed:", error.message));
+    }, 1800);
   }
   async function recover(riderIdInput, recoveryCodeInput) {
     const id = String(riderIdInput || "").trim().toUpperCase();
