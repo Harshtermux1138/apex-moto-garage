@@ -258,6 +258,7 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   const world = await read("../world.js");
   assert.ok(!html.includes("SPAWNS[0]"));
   assert.ok(html.includes('{ id: "frostbay", name: "Frostbay Megalopolis"'));
+  assert.ok(html.includes('if (!saved.frostbayDefaultApplied) { state.map = "city"; state.cityMap = "frostbay"; state.frostbayDefaultApplied = true; }'));
   assert.ok(html.includes("bikeRoot.visible = false"));
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
