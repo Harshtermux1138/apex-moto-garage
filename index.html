@@ -189,6 +189,8 @@
     import { createWeatherSystem } from "./game/weather.js";
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
+    import { stepSuspension } from "./game/suspension.mjs";
+    import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
@@ -337,6 +339,8 @@
 
     const SPAWNS = [state.map === "city" ? { x: 0, z: 45, label: "DOWNTOWN" } : { x: 6, z: -175, label: "SNOW PASS" }, { x: 0, z: -270, label: "HIGHWAY" }, { x: 185 + 95, z: -340, label: "APEX CIRCUIT" }, { x: 900, z: -260, label: "MOUNTAIN ROAD" }, { x: 1750, z: -140, label: "WINTER VILLAGE" }, { x: 2070, z: -140, label: "SNOW TOWN" }];
     let spawnIdx = 0, yaw = 0, speed = 0, pitch = 0, groundY = 0, liftOffset = 0;
+    const suspensionState = { heave: 0, heaveVelocity: 0, pitch: 0, pitchVelocity: 0 };
+    let previousGroundY = 0;
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
@@ -369,6 +373,7 @@
         }
         const g = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
         groundY = g ?? 0;
+        previousGroundY = groundY;
         liftOffset = 0;
         bikeRoot.position.y = groundY + 0.08;
         showToast("MAP.GLB GROUNDED", "#38bdf8");
@@ -747,6 +752,14 @@
           liftOffset = THREE.MathUtils.lerp(liftOffset, 2.2, 1 - Math.exp(-6 * dt));
         }
         bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.max(0, pitch) * 0.28;
+        const groundDelta = rayGround !== null ? rayGround - previousGroundY : 0;
+        if (rayGround !== null) previousGroundY = rayGround;
+        const suspension = stepSuspension(suspensionState, {
+          dt, speed, throttle: input.gas || input.nitro, brake: input.brake,
+          bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7)
+        });
+        bikePitchGroup.position.y = suspension.heave;
+        bikePitchGroup.rotation.x = pitch + suspension.pitch;
 
         // Only run legacy grid colliders when using the fallback city (never on custom map.glb)
         if (!world.isCustomMapLoaded()) {
@@ -769,8 +782,8 @@
         const gpsState = phoneGps.update(bikeRoot.position, yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
 
         if (!world.isCustomMapLoaded()) {
+          stepTraffic(traffic, dt);
           for (const car of traffic) {
-            car.position.z -= car.userData.spd * dt; if (car.position.z < -690) { car.position.z = -210; car.userData.passed = false; }
             const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
             if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) {
               if (safeTime > 0 || crash.active) continue;
