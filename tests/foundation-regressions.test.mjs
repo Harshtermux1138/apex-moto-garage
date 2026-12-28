@@ -51,7 +51,8 @@ test("mobile renderer starts at medium resolution and disables city shadow maps"
 
 test("city ground cache never reuses a height across distinct wheel or bike samples", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes("now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.75"));
+  assert.ok(world.includes("frostbay ? 110 : 45"));
+  assert.ok(world.includes("frostbay ? 2.2 : 0.75"));
   assert.ok(!world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 8"));
 });
 
@@ -65,8 +66,10 @@ test("city ground raycasts use a local spatial cell instead of every loaded mesh
 
 test("city GLB material preparation helper is defined before use", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes("function prepareCityMaterials(root)"));
-  assert.ok(world.includes("prepareCityMaterials(root);"));
+  assert.ok(world.includes('function prepareCityMaterials(root, mapId = "")'));
+  assert.ok(world.includes("prepareCityMaterials(root, selectedMapId)"));
+  assert.ok(world.includes("FM_Seawall_Concrete: 0x737f8b"));
+  assert.ok(world.includes("FM_Struct_DarkSteel: 0x273443"));
 });
 
 test("selected city district invokes the map-loaded callback with its map id", async () => {
@@ -263,13 +266,25 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
   assert.ok(html.includes("world.findGroundPosition(box, c.x, c.z)"));
-  assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z)"));
+  assert.ok(html.includes("world.getGroundHeight(0, -88.7, 12)"));
+  assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z)"));
+  assert.ok(world.includes("/Map_Interconnected_Grand_Expressways/i.test(meshNames)"));
+  assert.ok(world.includes("if (selectedMapId === \"frostbay\") return { x, z, collided: false };"));
   assert.ok(world.includes("function findGroundPosition(bounds, preferredX = 0, preferredZ = 0)"));
   assert.ok(world.includes("const originY = Math.max(currentY + 100, maxY + 50, 180)"));
   assert.ok(world.includes("return validFallbackHits.length ? validFallbackHits[0].point.y : null"));
   assert.ok(!world.includes("Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null"));
 });
 
+
+test("Frostbay avoids merged-mesh collision raycasts and only samples its expressway deck", async () => {
+  const world = await read("../world.js");
+  const html = await read("../index.html");
+  assert.ok(world.includes('selectedMapId !== "frostbay" && object.geometry?.boundingBox && isCityBuildingObstacle'));
+  assert.ok(world.includes('if (selectedMapId === "frostbay") return { x, z, collided: false };'));
+  assert.ok(world.includes('FM_Urban_SnowyGround: 0xb9c5cf'));
+  assert.ok(html.includes('world.getGroundHeight(0, -88.7, 12)'));
+});
 
 test("custom city maps build spatial building obstacles and resolve swept bike movement", async () => {
   const world = await read("../world.js");
