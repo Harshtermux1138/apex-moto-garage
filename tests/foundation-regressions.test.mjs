@@ -226,3 +226,11 @@ test("held steering pointer can slide between left and right controls", async ()
   assert.ok(html.includes("controlState.pressPointer(e.pointerId, next)"));
 });
 
+
+test("saved winter world theme is preserved after save sanitization", async () => {
+  const html = await read("../index.html");
+  const sanitizer = await read("../game/save-sanitizer.mjs");
+  assert.ok(sanitizer.includes('state.map = ["winter", "city"].includes(source.map)'));
+  assert.ok(!html.includes('if (state.map === "winter") state.map = "city"'));
+  assert.ok(html.includes('isWinter: state.map !== "city"'));
+});
