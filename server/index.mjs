@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { RoomManager } from "./room-manager.mjs";
 import { guestUserFromToken } from "./guest-auth.mjs";
+import { isAllowedOrigin } from "./origin-policy.mjs";
 
 const PORT = Number(process.env.PORT || 8080);
 const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean));
@@ -100,7 +101,7 @@ async function handleMessage(peer, raw) {
 
 http.on("upgrade", (req, socket, head) => {
   const origin = req.headers.origin;
-  if (origin && (!ALLOWED_ORIGINS.size || !ALLOWED_ORIGINS.has(origin))) {
+  if (!isAllowedOrigin(origin, [...ALLOWED_ORIGINS])) {
     socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
     socket.destroy();
     return;
