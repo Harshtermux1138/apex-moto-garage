@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateLeanAngle } from "../game/motorcycle-dynamics.mjs";
+import { calculateLeanAngle, limitCorneringYawRate } from "../game/motorcycle-dynamics.mjs";
 
 test("straight-line riding produces no cornering lean", () => {
   assert.equal(calculateLeanAngle({ speed: 30, yawRate: 0 }), 0);
@@ -24,4 +24,17 @@ test("lean increases with cornering load and remains bounded", () => {
 
 test("invalid inputs remain finite", () => {
   assert.equal(calculateLeanAngle({ speed: NaN, yawRate: Infinity }), 0);
+});
+
+test("hard braking consumes lateral tyre grip and reduces safe cornering rate", () => {
+  const free = limitCorneringYawRate({ speed: 25, yawRate: 2, grip: 1, maxLean: 0.82 });
+  const braking = limitCorneringYawRate({ speed: 25, yawRate: 2, grip: 1, maxLean: 0.82, longitudinalAcceleration: 7 });
+  assert.ok(Math.abs(braking) < Math.abs(free));
+});
+
+test("combined tyre grip never exceeds the friction-circle budget", () => {
+  const nearLimit = limitCorneringYawRate({ speed: 20, yawRate: 2, grip: 1, longitudinalAcceleration: 9.7 });
+  const fullBrake = limitCorneringYawRate({ speed: 20, yawRate: 2, grip: 1, longitudinalAcceleration: 20 });
+  assert.ok(Math.abs(nearLimit) < 0.1);
+  assert.equal(fullBrake, 0);
 });

@@ -1069,6 +1069,7 @@
           aeroDrag: 0.00035,
           dt
         });
+        const longitudinalAcceleration = dt > 0 ? (speed - speedBeforePhysicsStep) / dt : 0;
 
         flameMat.opacity = nitro ? 0.85 : 0;
         const riding = lobby.classList.contains("hidden");
@@ -1081,7 +1082,9 @@
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
         const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
-        const yawRate = limitCorneringYawRate({ speed, yawRate: requestedYawRate, grip: tyreGrip, maxLean: 0.82 });
+        const yawRate = limitCorneringYawRate({
+          speed, yawRate: requestedYawRate, grip: tyreGrip, maxLean: 0.82, longitudinalAcceleration
+        });
         yaw += yawRate * dt;
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
@@ -1156,7 +1159,6 @@
           fallVelocity = 0;
           bikeRoot.position.y = groundY + 0.08 + Math.max(0, pitch) * 0.28;
         }
-        const longitudinalAcceleration = dt > 0 ? (speed - speedBeforePhysicsStep) / dt : 0;
         const groundDelta = groundedOnRoad ? rayGround - previousGroundY : 0;
         if (groundedOnRoad) previousGroundY = rayGround;
         const suspension = stepSuspension(suspensionState, {
