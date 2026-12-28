@@ -29,6 +29,7 @@ export class RoomManager {
       id: randomUUID(),
       code: privateRoom ? this.#uniqueCode() : null,
       privateRoom,
+      worldId: null,
       createdAt: now,
       players: new Map()
     };
@@ -45,6 +46,23 @@ export class RoomManager {
     return this.#join(room, user, now);
   }
 
+  joinWorld(user, { worldId = "global", now = Date.now() } = {}) {
+    if (!user?.id) throw new Error("Authenticated user is required");
+    const safeWorldId = String(worldId || "global").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "global";
+    const room = [...this.rooms.values()].find((candidate) =>
+      !candidate.privateRoom && candidate.worldId === safeWorldId && candidate.players.size < this.maxPlayers
+    );
+    if (room) return this.#join(room, user, now);
+    if (this.users.has(user.id)) this.leave(user.id);
+    const created = {
+      id: randomUUID(), code: null, privateRoom: false, worldId: safeWorldId,
+      createdAt: now, players: new Map()
+    };
+    this.rooms.set(created.id, created);
+    this.#addPlayer(created, user, now);
+    return this.summary(created);
+  }
+
   quickMatch(user, now = Date.now()) {
     if (!user?.id) throw new Error("Authenticated user is required");
     const room = [...this.rooms.values()].find((candidate) =>
@@ -53,7 +71,7 @@ export class RoomManager {
     if (room) return this.#join(room, user, now);
     if (this.users.has(user.id)) this.leave(user.id);
     const created = {
-      id: randomUUID(), code: null, privateRoom: false, createdAt: now, players: new Map()
+      id: randomUUID(), code: null, privateRoom: false, worldId: null, createdAt: now, players: new Map()
     };
     this.rooms.set(created.id, created);
     this.#addPlayer(created, user, now);
@@ -188,6 +206,7 @@ export class RoomManager {
       roomId: room.id,
       code: room.code,
       privateRoom: room.privateRoom,
+      worldId: room.worldId || null,
       maxPlayers: this.maxPlayers,
       players: [...room.players.values()].map((player) => ({
         id: player.id, name: player.name, connected: player.connected
