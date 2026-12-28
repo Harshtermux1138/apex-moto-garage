@@ -700,7 +700,7 @@ test("race loop is rounded, closed, and joined to the outer boulevard branches",
   const city = await read("../game/procedural-city.mjs");
   assert.ok(city.includes("const loopEdge = 2050, loopWidth = 44, loopRadius = 200"));
   assert.ok(city.includes("addPathRoad(loopPath, loopWidth"));
-  assert.ok(city.includes("const loopTangent = loopEdge - loopRadius"));
+  assert.ok(city.includes("loopRadius = 200, loopTangent = loopEdge - loopRadius"));
   assert.ok(city.includes("const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400"));
 });
 
