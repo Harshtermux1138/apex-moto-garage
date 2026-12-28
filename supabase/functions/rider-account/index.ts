@@ -4,7 +4,31 @@ import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 const url = Deno.env.get("SUPABASE_URL")!;
 const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
-const allowedOrigins = new Set(["https://apex-moto-garage.onrender.com"]);
+const configuredOrigins = (Deno.env.get("ALLOWED_ORIGINS") || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set(
+  configuredOrigins.length
+    ? configuredOrigins
+    : [
+        "https://apex-moto-garage.onrender.com",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000"
+      ]
+);
+function isAllowedOrigin(origin: string | null) {
+  if (!origin) return false;
+  if (allowedOrigins.has(origin)) return true;
+  if (configuredOrigins.length) return false;
+  try {
+    const url = new URL(origin);
+    return (url.protocol === "http:" || url.protocol === "https:")
+      && (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]");
+  } catch {
+    return false;
+  }
+}
 const headers = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -12,7 +36,7 @@ const headers = {
 };
 const send = (body: unknown, status: number, origin: string | null) => {
   const h = new Headers({ ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" });
-  if (origin && allowedOrigins.has(origin)) h.set("Access-Control-Allow-Origin", origin);
+  if (origin && isAllowedOrigin(origin)) h.set("Access-Control-Allow-Origin", origin);
   return new Response(JSON.stringify(body), { status, headers: h });
 };
 const idPattern = /^APX-[A-Z2-7]{8}$/;
@@ -21,10 +45,13 @@ const requestWindows = new Map<string, { count: number; resetAt: number }>();
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
+  const now = Date.now();
+  for (const [key, window] of requestWindows) {
+    if (window.resetAt <= now) requestWindows.delete(key);
+  }
   if (req.method === "OPTIONS") return send({}, 200, origin);
   if (req.method !== "POST") return send({ error: "Method not allowed" }, 405, origin);
-  if (!origin || !allowedOrigins.has(origin)) return send({ error: "Origin not allowed" }, 403, origin);
-  const now = Date.now();
+  if (!isAllowedOrigin(origin)) return send({ error: "Origin not allowed" }, 403, origin);
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const window = requestWindows.get(ip);
   if (window && window.resetAt > now && window.count >= 5) return send({ error: "Too many Rider ID requests. Wait a minute and retry." }, 429, origin);

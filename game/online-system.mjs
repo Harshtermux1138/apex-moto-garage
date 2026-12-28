@@ -200,12 +200,13 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     }
   }
   function getGuestToken() {
-    let token = localStorage.getItem("apex_guest_token") || "";
+    let token = "";
+    try { token = localStorage.getItem("apex_guest_token") || ""; } catch {}
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
       const bytes = new Uint8Array(32);
       crypto.getRandomValues(bytes);
       token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-      localStorage.setItem("apex_guest_token", token);
+      try { localStorage.setItem("apex_guest_token", token); } catch {}
     }
     return token;
   }
@@ -213,8 +214,11 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     if (!canConnect) throw new Error("Render multiplayer server URL is not configured.");
     if (!client) {
       const guestToken = getGuestToken();
-      const guestName = localStorage.getItem("apex_guest_name") || `Rider-${guestToken.slice(0, 5).toUpperCase()}`;
-      localStorage.setItem("apex_guest_name", guestName);
+      let guestName = `Rider-${guestToken.slice(0, 5).toUpperCase()}`;
+      try {
+        guestName = localStorage.getItem("apex_guest_name") || guestName;
+        localStorage.setItem("apex_guest_name", guestName);
+      } catch {}
       client = new MultiplayerClient({
         url: serverUrl,
         guestToken,

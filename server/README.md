@@ -13,7 +13,7 @@ A small authoritative WebSocket server for anonymous guest multiplayer, shared p
 
 ## Run locally
 1. Use Node.js 22 or newer.
-2. Set `ALLOWED_ORIGINS` to the exact web origin serving the game. Do not use a wildcard in production.
+2. Set `ALLOWED_ORIGINS` to the exact web origin serving the game. Loopback origins such as `http://localhost:8000` are allowed automatically when no allowlist is configured. Do not use a wildcard in production.
 3. Run `npm ci` then `npm start`.
 4. Connect to `ws://localhost:8080`; production must use TLS via `wss://`.
 

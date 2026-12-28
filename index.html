@@ -306,13 +306,19 @@
     }
 
     const defState = { cash: 1000, xp: 0, eng: 1, dmp: 1, brk: 1, ecu: 1, exhaust: 1, weight: 1, bestKmh: 0, bike: 0, owned: [0], color: 0x0ea5e9, paint: null, dna: "apex", steerMode: "buttons", muted: false, engineMode: "recorded", map: "city", cityMap: "frostbay", tyreCompound: "street", fuel: 18, records: {}, quests: {}, usedCodes: [], giftDay: "", streak: 0 };
+    const safeLocalStorageGet = (key) => {
+      try { return localStorage.getItem(key); } catch (error) { console.warn("Local storage could not be read:", error?.message); return null; }
+    };
+    const safeLocalStorageSet = (key, value) => {
+      try { localStorage.setItem(key, value); return true; } catch (error) { console.warn("Local storage could not be written:", error?.message); return false; }
+    };
     let saved = {};
-    try { saved = JSON.parse(localStorage.getItem("apex_save") || "{}") || {}; } catch {}
+    try { saved = JSON.parse(safeLocalStorageGet("apex_save") || "{}") || {}; } catch {}
     let riderAccount = null, riderAccountError = null, cloudSave = null;
     try {
       riderAccount = await createRiderAccount({ url: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY });
       cloudSave = await riderAccount.loadSave();
-      const localSavedAt = Number(localStorage.getItem("apex_save_updated_at") || 0);
+      const localSavedAt = Number(safeLocalStorageGet("apex_save_updated_at") || 0);
       if (cloudSave?.saveData && Date.parse(cloudSave.updatedAt || "") > localSavedAt) saved = { ...saved, ...cloudSave.saveData };
     } catch (error) {
       riderAccountError = error;
@@ -333,8 +339,8 @@
     const buzz = (ms) => navigator.vibrate?.(ms);
     const STEER_MODES = ["buttons", "joystick", "gyro"];
     const saveLocal = () => {
-      localStorage.setItem("apex_save", JSON.stringify(state));
-      localStorage.setItem("apex_save_updated_at", String(Date.now()));
+      const savedNow = safeLocalStorageSet("apex_save", JSON.stringify(state));
+      if (savedNow) safeLocalStorageSet("apex_save_updated_at", String(Date.now()));
       riderAccount?.save(state);
     };
 
@@ -455,7 +461,7 @@
     const rescue = createRescue();
     let rescueClock = 0;
     let mapSpawnBounds = null, mapSpawnRetryAt = 0, mapSpawnReady = state.map !== "city";
-    const overcast = localStorage.getItem("apex_sky") !== "live";
+    const overcast = safeLocalStorageGet("apex_sky") !== "live";
     const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, onCondition: (condition) => world?.setWeather(condition) });
 
     world = createApexWorld(scene, dirLight, {
@@ -894,9 +900,9 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>World Theme</b><small>Switch between city and winter lighting/weather style</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${localStorage.getItem("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">SELECT YOUR MAP · ONE MAP ACTIVE</div><div class="dna-grid city-map-grid">${CITY_MAPS.map((m) => `<button class="dna-card ${state.cityMap === m.id ? "active" : ""}" data-city-map="${m.id}" type="button"><b>${m.name}</b><small>${m.file}<br>${state.cityMap === m.id ? "CURRENT MAP" : "Tap to load this city"}</small></button>`).join("")}</div><p class="online-note">Only the selected map is loaded, reducing memory and GPU load. Frostbay is the new large highway-and-harbour world. Switching maps restarts the game.</p>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>World Theme</b><small>Switch between city and winter lighting/weather style</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">SELECT YOUR MAP · ONE MAP ACTIVE</div><div class="dna-grid city-map-grid">${CITY_MAPS.map((m) => `<button class="dna-card ${state.cityMap === m.id ? "active" : ""}" data-city-map="${m.id}" type="button"><b>${m.name}</b><small>${m.file}<br>${state.cityMap === m.id ? "CURRENT MAP" : "Tap to load this city"}</small></button>`).join("")}</div><p class="online-note">Only the selected map is loaded, reducing memory and GPU load. Frostbay is the new large highway-and-harbour world. Switching maps restarts the game.</p>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
-        document.getElementById("bSky").onclick = () => { localStorage.setItem("apex_sky", localStorage.getItem("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
+        document.getElementById("bSky").onclick = () => { safeLocalStorageSet("apex_sky", safeLocalStorageGet("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
         document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
         tabBody.querySelectorAll("[data-city-map]").forEach((button) => { button.onclick = () => { const next = button.dataset.cityMap; if (!CITY_MAPS.some((m) => m.id === next) || next === state.cityMap) return; state.cityMap = next; saveLocal(); location.reload(); }; });
         document.getElementById("bSound").onclick = () => { state.engineMode = state.engineMode === "synth" ? "recorded" : "synth"; saveLocal(); renderTab(); };
