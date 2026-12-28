@@ -983,6 +983,7 @@
       reseat: () => seatRider((BIKES[state.bike] || BIKES[0]).model)
     });
     let last = performance.now(), bonusCD = 0, hitCD = 0, safeTime = 0, hitCar = null;
+    let terrainSampleAt = 0, terrainPitch = 0, terrainRoll = 0;
 
     function startCrash(car) {
       hitCar = car;
@@ -1000,6 +1001,7 @@
       yaw = Number.isFinite(spot.yaw) ? spot.yaw : yaw;
       speed = 0; pitch = 0; liftOffset = 0; fallVelocity = 0;
       bikeRoot.rotation.set(0, yaw, 0);
+      terrainPitch = 0; terrainRoll = 0; terrainSampleAt = 0;
       bikePitchGroup.rotation.set(0, 0, 0);
       bikePitchGroup.position.y = 0;
       serverSnapshot = null;
@@ -1117,8 +1119,30 @@
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
         bikeRoot.rotation.y = yaw;
+        // Sample four wheel contact points at a modest fixed cadence. A single
+        // centre ray kept the chassis level over ramps and triangle-shaped slopes,
+        // making one wheel appear airborne even while the centre was grounded.
+        if (now - terrainSampleAt >= 55) {
+          terrainSampleAt = now;
+          const wheelHeights = world.getWheelGroundHeights(
+            bikeRoot.position.x, bikeRoot.position.z, yaw, groundY
+          );
+          if (wheelHeights.front !== null && wheelHeights.rear !== null) {
+            const targetPitch = THREE.MathUtils.clamp(
+              Math.atan2(wheelHeights.front - wheelHeights.rear, 1.35), -0.48, 0.48
+            );
+            terrainPitch = THREE.MathUtils.lerp(terrainPitch, targetPitch, 0.42);
+          }
+          if (wheelHeights.left !== null && wheelHeights.right !== null) {
+            const targetRoll = THREE.MathUtils.clamp(
+              Math.atan2(wheelHeights.right - wheelHeights.left, 0.56), -0.38, 0.38
+            );
+            terrainRoll = THREE.MathUtils.lerp(terrainRoll, targetRoll, 0.42);
+          }
+        }
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
-        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean, 1 - Math.exp(-leanRate(state.handling) * dt));
+        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean + terrainRoll, 1 - Math.exp(-leanRate(state.handling) * dt));
+        bikeRoot.rotation.x = THREE.MathUtils.lerp(bikeRoot.rotation.x, terrainPitch, 1 - Math.exp(-12 * dt));
         glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, steer, braking: input.brake, wheelie: pitch, longitudinalAcceleration, dt });
         const previousBikeX = bikeRoot.position.x, previousBikeZ = bikeRoot.position.z;
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
