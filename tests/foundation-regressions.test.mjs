@@ -33,6 +33,7 @@ test("Downtown Los Angeles and Northport are selectable authored city maps", asy
 });
 
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
+  const html = await read("../index.html");
   const world = await read("../world.js");
   assert.ok(world.includes('"los-angeles": { url: "./glbs/downtown-los-angeles.glb"'));
   assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
@@ -43,6 +44,9 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
   assert.ok(world.includes('groundCandidates(x, z, "ground")'));
   assert.ok(world.includes("object.userData.apexDrivable = true"));
+  assert.ok(world.includes("const isDriveableSurface = roadLike || isGround || isBroadFlatSurface"));
+  assert.ok(world.includes("isInsideMapBounds(x, z)"));
+  assert.ok(html.includes("!world.isInsideMapBounds(bikeRoot.position.x, bikeRoot.position.z)"));
 });
 
 test("city fallback ground detection uses relative GLB elevation, not world Y=0", async () => {

@@ -1107,6 +1107,12 @@
           speed = THREE.MathUtils.lerp(speed, Number(serverSnapshot.speed) || 0, correction * 0.55);
         }
 
+        // Leaving the authored map boundary is an immediate recovery, not a fall
+        // into the unbounded world. Rescue uses the most recent validated surface checkpoint.
+        if (riding && mapSpawnReady && !world.isInsideMapBounds(bikeRoot.position.x, bikeRoot.position.z)) {
+          resetBike();
+        }
+
         if (world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
           const cityHit = world.resolveCityCollision(bikeRoot.position.x, bikeRoot.position.z, previousBikeX, previousBikeZ, 0.48, bikeRoot.position.y);
           if (cityHit.collided) {

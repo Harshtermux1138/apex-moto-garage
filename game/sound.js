@@ -69,15 +69,21 @@ export function createEngineSound(ctx) {
   function update(bikeId, rpm, throttle, shifting) {
     if (!ready) return false;
     const v = VOICES[bikeId] || VOICES[0];
-    const mix = Math.min(1, Math.max(0, (rpm - 0.15) / 0.5));
+    const normalizedRpm = Math.min(1, Math.max(0, rpm));
+    const mix = Math.min(1, Math.max(0, (normalizedRpm - 0.12) / 0.58));
+    // Equal-power crossfade keeps the engine continuous while moving from idle
+    // to the loaded exhaust loop. Non-linear playback-rate mapping gives a
+    // stronger rise through the midrange without an artificial high-pitch jump.
     const revShare = Math.sin((mix * Math.PI) / 2);
     const twinShare = Math.max(Math.cos((mix * Math.PI) / 2), v.twin);
-    set(voices.idle.gain.gain, 0.32 * twinShare);
-    set(voices.rev.gain.gain, 1.5 * revShare);
-    set(voices.idle.src.playbackRate, v.idle * (0.85 + rpm * 1.1));
-    set(voices.rev.src.playbackRate, v.rev * (0.55 + rpm * 0.8));
-    set(tone.frequency, v.tone * (throttle ? 1 : 0.55));
-    set(engine.gain, shifting ? 0.35 : throttle ? 1 : 0.7, shifting ? 0.02 : 0.08);
+    const load = throttle ? 1 : 0.68;
+    const rpmCurve = Math.pow(normalizedRpm, 1.18);
+    set(voices.idle.gain.gain, 0.3 * twinShare);
+    set(voices.rev.gain.gain, 1.38 * revShare * load);
+    set(voices.idle.src.playbackRate, v.idle * (0.82 + rpmCurve * 1.12));
+    set(voices.rev.src.playbackRate, v.rev * (0.62 + rpmCurve * 0.88) * (shifting ? 0.94 : 1));
+    set(tone.frequency, v.tone * (0.48 + rpmCurve * (throttle ? 0.72 : 0.48)));
+    set(engine.gain, shifting ? 0.32 : throttle ? 0.96 : 0.62, shifting ? 0.025 : 0.07);
     // Play the licensed starter transient once when the engine first comes alive.
     if (!started && buffers.start && rpm > 0.18) {
       play("start", 0.48, 0);
