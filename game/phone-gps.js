@@ -53,12 +53,15 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     if (!mapVisible || now - lastDrawAt < 90) return;
     lastDrawAt = now; lastPosition = pos; lastYaw = yaw;
     const size = mapCanvas.width, cx = size / 2, cy = size / 2;
-    const scale = mapId === "procedural-mega-city" ? (mapExpanded ? 640 / 4400 : 0.052) : (mapExpanded ? 640 / 4400 : 0.075);
+    const scale = mapId === "procedural-mega-city" ? (mapExpanded ? 600 / 4400 : 0.052) : (mapExpanded ? 600 / 4400 : 0.075);
     ctx.clearRect(0, 0, size, size);
     ctx.fillStyle = "#101b27"; ctx.fillRect(0, 0, size, size);
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, size * 0.485, 0, Math.PI * 2); ctx.clip();
-    ctx.translate(cx, cy); ctx.rotate(yaw);
-    const point = (x, z) => [(x - pos.x) * scale, (z - pos.z) * scale];
+    ctx.translate(cx, cy);
+    // The expanded view is a fixed north-up overview of the entire 4.4 km
+    // city, while the compact HUD map remains rider-centred and rotates.
+    if (!mapExpanded) ctx.rotate(yaw);
+    const point = (x, z) => mapExpanded ? [x * scale, z * scale] : [(x - pos.x) * scale, (z - pos.z) * scale];
     const stroke = (points, width, color, dash = []) => {
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash(dash);
       ctx.beginPath(); points.forEach(([x,z], i) => { const [px,pz] = point(x,z); if(i===0)ctx.moveTo(px,pz);else ctx.lineTo(px,pz); }); ctx.stroke(); ctx.setLineDash([]);
@@ -76,6 +79,9 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
         stroke([[road,-2200],[road,2200]], .8, "rgba(231,238,245,.55)", [4,5]);
         stroke([[-2200,road],[2200,road]], .8, "rgba(231,238,245,.55)", [4,5]);
       }
+      // Ground-level cross corridors remain open beneath the two flyover decks.
+      stroke([[0,-2200],[0,2200]], 4.4, "#536779");
+      stroke([[-2200,0],[2200,0]], 4.4, "#536779");
       const edge = 2050, radius = 200, tangent = edge - radius, loop = [];
       const arc = (x, z, from, to) => {
         for (let i = 0; i <= 12; i++) {
@@ -108,11 +114,13 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       ctx.strokeStyle="#dcfce7";ctx.lineWidth=2;ctx.stroke();
     }
     ctx.restore();
+    const riderX = mapExpanded ? cx + pos.x * scale : cx;
+    const riderY = mapExpanded ? cy + pos.z * scale : cy;
     ctx.fillStyle="#f97316";ctx.strokeStyle="#fff";ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(cx,cy-13);ctx.lineTo(cx-9,cy+10);ctx.lineTo(cx,cy+5);ctx.lineTo(cx+9,cy+10);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(riderX,riderY-13);ctx.lineTo(riderX-9,riderY+10);ctx.lineTo(riderX,riderY+5);ctx.lineTo(riderX+9,riderY+10);ctx.closePath();ctx.fill();ctx.stroke();
     ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,Math.max(18,size*0.08));
-    ctx.fillStyle="rgba(5,12,22,.82)";ctx.beginPath();ctx.roundRect(size*0.035,size*0.84,size*0.40,size*0.105,7);ctx.fill();
-    ctx.fillStyle="#e2e8f0";ctx.font="bold 10px system-ui";ctx.fillText(mapId==="procedural-mega-city"?"MEGA CITY":"NORTHPORT",size*0.065,size*0.91);
+    ctx.fillStyle="rgba(5,12,22,.88)";ctx.beginPath();ctx.roundRect(size*0.035,size*0.84,size*0.50,size*0.105,7);ctx.fill();
+    ctx.fillStyle="#e2e8f0";ctx.font="bold 10px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"FULL CITY • 2 LEVELS":"MEGA CITY"):"NORTHPORT",size*0.065,size*0.91);
   }
   function cycleWaypoint() {
     activeIdx = (activeIdx + 1) % (waypoints.length + 1);
