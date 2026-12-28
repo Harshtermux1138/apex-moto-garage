@@ -587,6 +587,34 @@ export function buildProceduralCity(THREE, roadMaterial) {
   grassBlades.frustumCulled = true;
   root.add(grassBlades);
 
+  // Low shrub and ornamental planting clusters add scale and colour variation
+  // around parks while staying in one GPU instancing batch.
+  const shrubCount = 1250;
+  const shrubs = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 8, 6),
+    new THREE.MeshStandardMaterial({ color: 0x4d8050, roughness: 1, vertexColors: true }),
+    shrubCount
+  );
+  shrubs.name = "Procedural_Instanced_Park_Shrubs";
+  let shrubIndex = 0;
+  for (let attempt = 0; attempt < shrubCount * 4 && shrubIndex < shrubCount; attempt++) {
+    const x = (random() - 0.5) * extent * 2.55, z = (random() - 0.5) * extent * 2.55;
+    if (roadLines.some((line) => Math.abs(x - line) < 48 || Math.abs(z - line) < 48)) continue;
+    if (Math.abs(Math.hypot(x, z) - loopEdge) < loopWidth + 34) continue;
+    if (Math.abs(x) < 55 || Math.abs(z) < 55) continue;
+    const scale = 1.1 + random() * 1.7;
+    dummy.position.set(x, 0.65 * scale, z);
+    dummy.scale.set(1.5 * scale, 0.8 * scale, 1.35 * scale);
+    dummy.rotation.set(0, random() * Math.PI, 0);
+    dummy.updateMatrix(); shrubs.setMatrixAt(shrubIndex, dummy.matrix);
+    color.setHex([0x4d8050, 0x648b4f, 0x78965a, 0x3f7049][Math.floor(random() * 4)]);
+    shrubs.setColorAt(shrubIndex++, color);
+  }
+  shrubs.count = shrubIndex;
+  shrubs.instanceMatrix.needsUpdate = true;
+  shrubs.computeBoundingSphere();
+  root.add(shrubs);
+
   // Flyover piers and restrained side rails add readable depth without shadows.
   const pierCount = 32;
   const piers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
