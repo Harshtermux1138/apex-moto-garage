@@ -1,11 +1,13 @@
-// Lightweight spring/damper response for the bike chassis.
-// This adds visible suspension compliance without pretending to be a full rigid-body solver.
+// Lightweight spring/damper response for the chassis and independent axles.
+// This remains a visual/handling approximation; no full rigid-body constraint solver.
 export function stepSuspension(state, {
   dt = 0,
   speed = 0,
   throttle = false,
   brake = false,
   bump = 0,
+  frontBump = null,
+  rearBump = null,
   longitudinalAcceleration = null
 } = {}) {
   const step = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
@@ -14,11 +16,15 @@ export function stepSuspension(state, {
   state.heaveVelocity ??= 0;
   state.pitch ??= 0;
   state.pitchVelocity ??= 0;
+  state.frontTravel ??= 0;
+  state.frontVelocity ??= 0;
+  state.rearTravel ??= 0;
+  state.rearVelocity ??= 0;
 
   const pace = Math.min(1, Math.max(0, Math.abs(Number(speed) || 0) / 55));
   const impact = Math.max(-0.7, Math.min(0.7, Number.isFinite(bump) ? bump : 0));
-  // Dynamic load transfer: deceleration compresses the fork, acceleration
-  // loads the rear suspension. The boolean fallback preserves older callers.
+  const frontImpact = Math.max(-0.7, Math.min(0.7, Number.isFinite(frontBump) ? frontBump : impact * 0.82));
+  const rearImpact = Math.max(-0.7, Math.min(0.7, Number.isFinite(rearBump) ? rearBump : impact * 0.58));
   const measuredAccel = Number.isFinite(longitudinalAcceleration)
     ? longitudinalAcceleration
     : (brake ? -7.5 : throttle ? 3 : 0);
@@ -36,10 +42,27 @@ export function stepSuspension(state, {
   state.pitch += state.pitchVelocity * step;
   state.pitch = Math.max(-0.075, Math.min(0.075, state.pitch));
 
+  // Front fork and rear shock have separate spring rates, damping and travel.
+  // Load transfer shifts their resting positions in opposite directions.
+  const frontTarget = -loadPitch * 1.4;
+  const rearTarget = loadPitch * 1.4;
+  const frontSpring = 62 + pace * 8;
+  const rearSpring = 54 + pace * 7;
+  const frontDamping = 15 + pace * 2;
+  const rearDamping = 13 + pace * 2;
+  state.frontVelocity += frontImpact * 2.1;
+  state.rearVelocity += rearImpact * 2.1;
+  state.frontVelocity += ((frontTarget - state.frontTravel) * frontSpring - state.frontVelocity * frontDamping) * step;
+  state.rearVelocity += ((rearTarget - state.rearTravel) * rearSpring - state.rearVelocity * rearDamping) * step;
+  state.frontTravel += state.frontVelocity * step;
+  state.rearTravel += state.rearVelocity * step;
+  state.frontTravel = Math.max(-0.16, Math.min(0.16, state.frontTravel));
+  state.rearTravel = Math.max(-0.16, Math.min(0.16, state.rearTravel));
+
   return {
     heave: state.heave,
     pitch: state.pitch,
-    frontTravel: Math.max(-0.16, Math.min(0.16, state.heave - state.pitch * 0.9)),
-    rearTravel: Math.max(-0.16, Math.min(0.16, state.heave + state.pitch * 0.9))
+    frontTravel: Math.max(-0.16, Math.min(0.16, state.frontTravel)),
+    rearTravel: Math.max(-0.16, Math.min(0.16, state.rearTravel))
   };
 }

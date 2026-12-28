@@ -43,3 +43,21 @@ test("measured suspension load transfer is clamped under extreme acceleration", 
   assert.ok(result.pitch >= -0.075);
   assert.ok(Number.isFinite(result.frontTravel));
 });
+
+
+test("front fork compresses and rear shock extends under braking load", () => {
+  const braking = {};
+  const accelerating = {};
+  for (let i = 0; i < 30; i++) {
+    stepSuspension(braking, { dt: 1 / 60, longitudinalAcceleration: -8, speed: 24 });
+    stepSuspension(accelerating, { dt: 1 / 60, longitudinalAcceleration: 5, speed: 24 });
+  }
+  assert.ok(braking.frontTravel < accelerating.frontTravel);
+  assert.ok(braking.rearTravel > accelerating.rearTravel);
+});
+
+test("front and rear suspension respond independently to separate bumps", () => {
+  const state = {};
+  const result = stepSuspension(state, { dt: 1 / 30, frontBump: 0.7, rearBump: 0, speed: 12 });
+  assert.ok(result.frontTravel > result.rearTravel);
+});
