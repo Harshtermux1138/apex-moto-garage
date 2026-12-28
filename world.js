@@ -298,7 +298,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     });
   }
 
-  const traffic = [];
   const trafficColors = [0xe5e7eb, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
   for (let i = 0; i < 10; i++) {
     const car = buildCar(trafficColors[i % trafficColors.length]);
@@ -308,8 +307,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     scene.add(car);
     traffic.push(car);
   }
-  const streetLamps = [];
-  const streetLampLights = [];
   let weatherKind = "clear";
   let winterSky = winter ? makeWinterSky(0.025) : null;
 
