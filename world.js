@@ -200,7 +200,14 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const groundMeshes = [];
   let isRaining = false;
   let lastClockCheck = 0;
-  let customMapLoaded = false;
+  const loadedDistrictBounds = new Map();
+  function isCustomMapLoaded(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    for (const bounds of loadedDistrictBounds.values()) {
+      if (x >= bounds.min.x && x <= bounds.max.x && z >= bounds.min.z && z <= bounds.max.z) return true;
+    }
+    return false;
+  }
 
   const fallbackGroup = new THREE.Group();
   scene.add(fallbackGroup);
@@ -349,7 +356,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         ? /SNOWY_ROAD|SNOW_FLOOR|ROAD_MARKING|SNOW_EDGE|DIRTY_SNOW_DECAL|ROAD_SNOW_OVERLAY/i.test(n)
         : district === "village"
           ? /Ground_White/i.test(n)
-          : false;
+          : /BackSide_0/i.test(n);
       if (isGround) {
         mesh.receiveShadow = true;
         groundMeshes.push(mesh);
@@ -394,8 +401,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
     });
     registerGround(root, district);
     mapAssetGroup.add(root);
+    const districtBounds = new THREE.Box3().setFromObject(root);
+    loadedDistrictBounds.set(district, districtBounds);
     loadedMapAssets += 1;
-    options.onDistrictLoaded?.(district, new THREE.Box3().setFromObject(root));
+    options.onDistrictLoaded?.(district, districtBounds);
   }
 
   for (const district of ["road", "village", "town"]) {
@@ -539,9 +548,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
   return {
     track,
     traffic,
-    isCustomMapLoaded: () => customMapLoaded,
+    isCustomMapLoaded,
     getGroundHeight,
-    update(pos) {
+    update(pos, frameDt = 1 / 60) {
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
         lastClockCheck = nowMs;
@@ -555,8 +564,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
       if (isRaining || winter) {
         rainPoints.position.set(pos.x, 0, pos.z);
         const attr = rainGeo.getAttribute("position");
+        const dt = THREE.MathUtils.clamp(Number.isFinite(frameDt) ? frameDt : 0, 0, 0.05);
         for (let i = 0; i < rainCount; i++) {
-          let y = attr.getY(i) - (winter ? 0.07 : 0.95);
+          let y = attr.getY(i) - (winter ? 4.2 : 57) * dt;
           if (y < 0) y = 34;
           attr.setY(i, y);
         }
