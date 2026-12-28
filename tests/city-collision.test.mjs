@@ -26,7 +26,9 @@ test("city collision uses swept footprint bounds instead of per-frame triangle r
   assert.match(source, /sweptCircleAabbFirstHit\(previousX, previousZ, dx, dz, radius, obstacle\)/);
   assert.match(source, /minCellX = Math\.floor\(sweepMinX \/ cityObstacleCellSize\)/);
   assert.doesNotMatch(source, /Math\.ceil\(distance \/ 0\.45\)/);
-  assert.doesNotMatch(source, /raycaster\.intersectObjects\(meshes, false\)/);
+  assert.match(source, /sweptCircleAabbFirstHit\(previousX, previousZ, dx, dz, radius, obstacle\)/);
+  assert.match(source, /raycaster\.intersectObjects\(meshes, false\)/);
+  assert.match(source, /if \(!meshes\.length\) return \{ x, z, collided: false \}/);
 });
 
 

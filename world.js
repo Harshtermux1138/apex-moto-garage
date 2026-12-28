@@ -712,8 +712,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
   }
 
   function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
-    const dx = x - previousX, dz = z - previousZ;
-    if (dx * dx + dz * dz < 0.055 * 0.055) return { x, z, collided: false };
+    const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
+    if (distance < 0.055) return { x, z, collided: false };
     const sweepMinX = Math.min(previousX, x) - radius - 0.2;
     const sweepMaxX = Math.max(previousX, x) + radius + 0.2;
     const sweepMinZ = Math.min(previousZ, z) - radius - 0.2;
@@ -721,8 +721,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const candidates = new Set();
 
     // Query each spatial-index cell touched by the swept bike footprint once.
-    // The previous implementation sampled up to 25 positions and re-read 9
-    // neighbouring buckets at each position on every movement frame.
     const minCellX = Math.floor(sweepMinX / cityObstacleCellSize);
     const maxCellX = Math.floor(sweepMaxX / cityObstacleCellSize);
     const minCellZ = Math.floor(sweepMinZ / cityObstacleCellSize);
@@ -743,16 +741,40 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
     if (!candidates.size) return { x, z, collided: false };
 
-    // Swept segment against each candidate's radius-expanded AABB. This is a
-    // constant-cost slab test per candidate, rather than repeated path samples.
-    let firstContact = Infinity;
+    // AABB is only broad phase. Keep exact GLB-triangle contact so irregular
+    // buildings do not create invisible rectangular walls between their gaps.
+    const meshes = [];
     for (const obstacle of candidates) {
-      const hitT = sweptCircleAabbFirstHit(previousX, previousZ, dx, dz, radius, obstacle);
-      if (hitT !== null && hitT < firstContact) firstContact = hitT;
+      if (sweptCircleAabbFirstHit(previousX, previousZ, dx, dz, radius, obstacle) !== null) {
+        meshes.push(obstacle.mesh);
+      }
     }
-    if (!Number.isFinite(firstContact)) return { x, z, collided: false };
-    const safeT = Math.max(0, firstContact - Math.min(0.04, 0.12 / Math.max(Math.hypot(dx, dz), 0.12)));
-    return { x: previousX + dx * safeT, z: previousZ + dz * safeT, collided: true };
+    if (!meshes.length) return { x, z, collided: false };
+
+    const dirX = dx / distance, dirZ = dz / distance;
+    const sideX = -dirZ, sideZ = dirX;
+    const samples = [[0.92, 0], [0.42, -radius * 0.72], [0.42, radius * 0.72]];
+    const direction = new THREE.Vector3(dirX, 0, dirZ);
+    let nearest = Infinity;
+    for (const [height, lateral] of samples) {
+      rayOrigin.set(
+        previousX - dirX * radius + sideX * lateral,
+        bikeY + height,
+        previousZ - dirZ * radius + sideZ * lateral
+      );
+      raycaster.set(rayOrigin, direction);
+      raycaster.near = 0;
+      raycaster.far = distance + radius * 2;
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length && hits[0].distance < nearest) nearest = hits[0].distance;
+    }
+    if (!Number.isFinite(nearest)) return { x, z, collided: false };
+    const safeDistance = Math.max(0, Math.min(distance, nearest - radius));
+    return {
+      x: previousX + dirX * safeDistance,
+      z: previousZ + dirZ * safeDistance,
+      collided: true
+    };
   }
 
   let lastGroundReferenceY = NaN;
