@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
 import { addEnvironmentRealism } from "./game/environment-realism.js";
+import { makeMicroSurfaceMaps } from "./game/surface-materials.js";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
 
 const DEFAULT_LAT = 23.0225; // Ahmedabad fallback
@@ -214,8 +215,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
   fallbackGroup.add(cityFloor);
   groundMeshes.push(cityFloor);
 
+  const roadMaps = makeMicroSurfaceMaps(256, 9137);
   const roadMat = new THREE.MeshStandardMaterial({
     map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
+    normalMap: roadMaps.normalMap,
+    roughnessMap: roadMaps.roughnessMap,
+    normalScale: new THREE.Vector2(0.42, 0.42),
     roughness: 0.72,
     metalness: 0.14
   });
@@ -477,6 +482,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     }
     streetLamps.forEach((b) => { b.visible = p.isNight || isRaining; });
     roadMat.roughness = isRaining ? 0.24 : 0.72;
+    roadMat.normalScale.setScalar(isRaining ? 0.16 : 0.42);
     ringMat.roughness = isRaining ? 0.26 : 0.7;
   }
 
