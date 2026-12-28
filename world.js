@@ -502,19 +502,22 @@ export function createApexWorld(scene, dirLight, options = {}) {
       streetLampLights.forEach((light) => { light.visible = isNight; });
       return;
     }
+    const weatherDim = weatherKind === "storm" ? 0.48 : weatherKind === "rain" ? 0.68 : weatherKind === "cloud" ? 0.82 : weatherKind === "snow" ? 0.84 : 1;
+    const weatherFog = weatherKind === "storm" ? 0x465665 : weatherKind === "rain" ? 0x586b7a : weatherKind === "cloud" ? 0x8296a8 : p.fog;
     scene.backgroundIntensity = 1;
-    if (scene.background?.userData?.key !== p.sky) {
+    const skyKey = p.sky + "-" + weatherKind;
+    if (scene.background?.userData?.key !== skyKey) {
       scene.background?.dispose?.();
-      scene.background = makeSky(new THREE.Color(p.sky).multiplyScalar(0.55).getHex(), p.fog);
-      scene.background.userData.key = p.sky;
+      scene.background = makeSky(new THREE.Color(p.sky).multiplyScalar(0.55 * weatherDim).getHex(), weatherFog);
+      scene.background.userData.key = skyKey;
     }
     if (scene.fog) {
-      scene.fog.color.setHex(p.fog);
-      scene.fog.density = isRaining ? 0.0028 : p.isNight ? 0.0014 : 0.001;
+      scene.fog.color.setHex(weatherFog);
+      scene.fog.density = isRaining ? 0.0028 : weatherKind === "cloud" ? 0.0015 : p.isNight ? 0.0014 : 0.001;
     }
     if (dirLight) {
-      dirLight.color.setHex(p.sun);
-      dirLight.intensity = isRaining ? p.sunInt * 0.65 : p.sunInt;
+      dirLight.color.setHex(weatherKind === "clear" ? p.sun : 0xcbd7e4);
+      dirLight.intensity = p.sunInt * weatherDim;
     }
     const lampsOn = isNight || isRaining;
     streetLamps.forEach((b) => { b.visible = lampsOn; });
