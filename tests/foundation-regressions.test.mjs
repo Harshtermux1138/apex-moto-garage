@@ -64,18 +64,18 @@ test("city GLB keeps its authored street elevation instead of shifting to lowest
   assert.ok(!world.includes("root.position.y -= sourceBounds.min.y"));
 });
 
-test("mobile renderer starts at medium resolution and disables city shadow maps", async () => {
+test("mobile renderer starts at low resolution and disables city shadow maps", async () => {
   const realism = await read("../game/realism.js");
-  assert.ok(realism.includes('medium: { scale: 1, maxDpr: 1.6, shadows: false }'));
+  assert.ok(realism.includes('medium: { scale: 1, maxDpr: 1.1, shadows: false }'));
   assert.ok(realism.includes("average < 17.0"));
   assert.ok(realism.includes("average > 18.5"));
-  assert.ok(realism.includes('const baseline = isMobile\n    ? "medium"'));
+  assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
 });
 
-test("city ground cache never reuses a height across distinct wheel or bike samples", async () => {
+test("city ground cache avoids redundant high-speed raycasts without crossing large gaps", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes("if (now - lastGroundSampleAt < 45"));
-  assert.ok(world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.35"));
+  assert.ok(world.includes("if (now - lastGroundSampleAt < 55"));
+  assert.ok(world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.9"));
   assert.ok(world.includes("Math.abs(currentY - lastGroundReferenceY) < 0.55"));
   assert.ok(!world.includes("Math.hypot(x - lastGroundX, z - lastGroundZ) < 8"));
 });

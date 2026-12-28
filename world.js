@@ -786,7 +786,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const sameReference = Number.isFinite(currentY) && Number.isFinite(lastGroundReferenceY)
       ? Math.abs(currentY - lastGroundReferenceY) < 0.55
       : currentY === lastGroundReferenceY;
-    if (now - lastGroundSampleAt < 45 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.35 && sameReference) return cachedGroundHeight;
+    if (now - lastGroundSampleAt < 55 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 0.9 && sameReference) return cachedGroundHeight;
     lastGroundSampleAt = now;
     lastGroundX = x; lastGroundZ = z; lastGroundReferenceY = currentY;
     cachedGroundHeight = castGroundAt(x, z, currentY);
