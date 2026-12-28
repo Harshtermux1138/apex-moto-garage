@@ -585,6 +585,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const trafficColors = [0xe5e7eb, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
   for (let i = 0; i < 10; i++) {
     const car = buildCar(trafficColors[i % trafficColors.length]);
+    // Authored city GLBs supply their own traffic/vehicles. Hide legacy fallback
+    // traffic on city maps so parked cars cannot sit in the camera foreground.
+    car.visible = options.theme !== "city";
     car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
     car.rotation.y = 0;
     car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
