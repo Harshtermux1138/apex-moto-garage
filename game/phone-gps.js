@@ -101,6 +101,25 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       // Second elevated expressway and its four approach ramps.
       stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 7, "#fb923c");
       stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 1.2, "#ffedd5", [6,5]);
+      // Four sweeping interchange connectors, matching the raised curved
+      // ramps that join the lower and upper expressway decks in the 3D world.
+      const rampCurve = (p0,p1,p2,p3) => {
+        const pts=[];
+        for(let i=0;i<=36;i++){
+          const t=i/36,u=1-t;
+          pts.push([
+            u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],
+            u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]
+          ]);
+        }
+        return pts;
+      };
+      for(const pts of [
+        rampCurve([0,-520],[290,-520],[520,-290],[520,0]),
+        rampCurve([0,520],[290,520],[520,290],[520,0]),
+        rampCurve([0,-520],[-290,-520],[-520,-290],[-520,0]),
+        rampCurve([0,520],[-290,520],[-520,290],[-520,0])
+      ]) stroke(pts, 4.2, "#a78bfa");
     } else {
       // Northport's exact GLB road graph is not yet extracted; avoid presenting
       // a fabricated square grid as if it were the real road layout.
