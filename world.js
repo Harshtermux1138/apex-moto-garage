@@ -384,12 +384,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations.push({ x, z, label, radius: 19 });
   }
   const cityMaps = {
-    frostbay: { url: "./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb", label: "Frostbay Megalopolis" },
-    "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Los Angeles" },
-    manhattan: { url: "./glbs/midtown-manhattan.glb", label: "Manhattan" },
-    seattle: { url: "./glbs/downtown-seattle.glb", label: "Seattle" }
+    "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Downtown Los Angeles" }
   };
-  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "frostbay";
+  const selectedMapId = "los-angeles";
   const selectedMap = cityMaps[selectedMapId];
   addFuelStation(40, -80, selectedMap.label + " Fuel");
   // Exactly one authored city is loaded for this session; switching maps reloads
@@ -500,16 +497,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const meshNames = [object.name, object.geometry?.name, parentNames].filter(Boolean).join(" ");
         // Driving surfaces are deliberately narrower than visual ground:
         // sidewalks, plazas, lawns, curbs and snow blankets must never support a bike.
-        const isFrostbayAsphalt = selectedMapId === "frostbay"
-          && materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || ""));
-        const isFrostbayTerrain = selectedMapId === "frostbay"
-          && materials.some((material) => /FM_Urban_SnowyGround|FM_Plaza_SnowStone/i.test(material?.name || ""));
         const roadLike = /Road|Street|Highway|Bridge|Asphalt|Carriageway|Expressway|DriveLane/i.test(`${meshNames} ${materialNames}`);
-        const isGround = selectedMapId === "frostbay"
-          ? isFrostbayAsphalt
-          : (roadLike || /Ground/i.test(meshNames)
-            || /Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames));
-        if (isFrostbayAsphalt || (selectedMapId !== "frostbay" && roadLike && !isFrostbayTerrain)) {
+        const isGround = roadLike || /Ground/i.test(meshNames)
+          || /Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
+        if (roadLike) {
           district.drivable.push(object);
           object.userData.apexDrivable = true;
         }
@@ -521,15 +512,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
           isBroadFlatSurface = meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)
             && horizontalArea >= 25
             && meshBounds.max.y <= sourceBounds.min.y + cityVerticalSpan * 0.42;
-          if ((isBroadFlatSurface && !isGround) || isFrostbayTerrain) district.fallbackGrounds.push(object);
+          if (isBroadFlatSurface && !isGround) district.fallbackGrounds.push(object);
         }
         object.receiveShadow = isGround;
         object.frustumCulled = true;
         if (isGround) district.grounds.push(object);
-        if (selectedMapId === "frostbay" && /Map_Metropolis_Skyscrapers|Map_Urban_District_Blocks/i.test(meshNames)) {
-          indexFrostbayCollisionMesh(object, district);
-        }
-        if (selectedMapId !== "frostbay" && object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
+        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface)) {
           // Broad phase only: index the real mesh, not its filled rectangular bounds.
           // The resolver raycasts triangles so gaps between buildings remain driveable.
           const obstacleBounds = meshBounds.clone();
@@ -699,9 +687,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       if (hit.point.y < minY - 2 || hit.point.y > maxY + 2 || !hit.face?.normal) return false;
       const normalY = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y;
       if (normalY < 0.55) return false;
-      if (district.id !== "frostbay") return true;
-      const mats = Array.isArray(hit.object.material) ? hit.object.material : [hit.object.material];
-      return /FM_Wet_Winter_Asphalt/i.test(mats[hit.face?.materialIndex || 0]?.name || "");
+      return true;
     });
     if (!valid.length) return null;
     // Spawn search passes null and takes the highest real road. During riding,
@@ -734,8 +720,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
       meshes.push(obstacle.mesh);
     }
     if (!meshes.length) return { x, z, collided: false };
-    const heights = selectedMapId === "frostbay" ? [0.62, 1.18] : [0.42, 0.92, 1.42];
-    const lateralOffsets = selectedMapId === "frostbay" ? [-radius * 0.55, radius * 0.55] : [-radius * 0.72, 0, radius * 0.72];
+    const heights = [0.42, 0.92, 1.42];
+    const lateralOffsets = [-radius * 0.72, 0, radius * 0.72];
     let nearest = Infinity;
     const direction = new THREE.Vector3(dirX, 0, dirZ);
     for (const height of heights) for (const lateral of lateralOffsets) {
