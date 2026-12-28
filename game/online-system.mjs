@@ -95,7 +95,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   function renderRoom() {
     roomBox.hidden = !room;
     if (!room) return;
-    $("onlineRoomCode").textContent = room.code || "QUICK MATCH";
+    $("onlineRoomCode").textContent = room.worldId ? "GLOBAL WORLD" : room.code || "QUICK MATCH";
     $("onlineRoomCount").textContent = `${room.players?.length || 1} / ${room.maxPlayers || 8} RIDERS`;
     $("onlinePlayers").replaceChildren(...(room.players || []).map((player) => {
       const li = document.createElement("li");
@@ -139,7 +139,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       const local = getLocalState();
       client?.setSpawn({ x: local.x, z: local.z, yaw: local.yaw });
       spawnSent = true;
-      setStatus("Room joined · waiting for riders", "good");
+      setStatus(room.worldId === "global" ? `Shared world connected · ${room.players?.length || 1} riders` : "Room joined · waiting for riders", "good");
     } else if (message.type === "snapshot") {
       updateSnapshot(message);
     } else if (message.type === "left_room") {
@@ -178,7 +178,10 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     }
     return connection;
   }
+  let enteringWorld = null;
   async function enterGame() {
+    if (enteringWorld) return enteringWorld;
+    enteringWorld = (async () => {
     const connection = await connect();
     if (room && !room.privateRoom && room.worldId === "global") return room;
     setStatus("Joining the shared world…");
@@ -195,6 +198,9 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       if (waiter) { clearTimeout(waiter.timer); waiter.reject(new Error("Could not send the shared-world join request")); }
     }
     return joined;
+    })();
+    try { return await enteringWorld; }
+    finally { enteringWorld = null; }
   }
 
   async function runAction(action) {
