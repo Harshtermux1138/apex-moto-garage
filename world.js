@@ -178,7 +178,7 @@ function loadProps(group, rails, winter) {
 export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme !== "city";
   const track = { cx: 185, cz: -340, r: 95 };
-  addTrackAssets(scene, track);
+  // The authored city districts replace the previous generated track/map.
   const environment = addEnvironmentRealism(scene, track, { winter });
   const traffic = [];
   const streetLamps = [];
@@ -195,19 +195,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return false;
   }
 
-  const fallbackGroup = new THREE.Group();
-  scene.add(fallbackGroup);
-
-  const cityFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(3000, 1800),
-    new THREE.MeshStandardMaterial({ map: winter ? makeSnowTexture(100) : makeGrassTexture(), roughness: 0.96, metalness: 0 })
-  );
-  cityFloor.rotation.x = -Math.PI / 2;
-  cityFloor.position.x = 900;
-  cityFloor.receiveShadow = true;
-  fallbackGroup.add(cityFloor);
-  groundMeshes.push(cityFloor);
-
   const roadMaps = makeMicroSurfaceMaps(256, 9137);
   const roadMat = new THREE.MeshStandardMaterial({
     map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
@@ -217,260 +204,112 @@ export function createApexWorld(scene, dirLight, options = {}) {
     roughness: 0.72,
     metalness: 0.14
   });
-  const highway = new THREE.Mesh(new THREE.PlaneGeometry(30, 880), roadMat);
-  highway.name = "apex-road-asphalt";
-  highway.rotation.x = -Math.PI / 2;
-  highway.position.set(0, 0.02, -260);
-  highway.receiveShadow = true;
-  fallbackGroup.add(highway);
-  groundMeshes.push(highway);
 
-  const curbMat = new THREE.MeshStandardMaterial({ color: winter ? 0xdbe4ee : 0x334155, roughness: 0.9, metalness: 0.05 });
-  for (const side of [-18.5, 18.5]) {
-    const sw = new THREE.Mesh(new THREE.BoxGeometry(7, 0.28, 880), curbMat);
-    sw.position.set(side, 0.14, -260);
-    sw.receiveShadow = true;
-    fallbackGroup.add(sw);
-    groundMeshes.push(sw);
-  }
-
-  const crossGeo = new THREE.PlaneGeometry(360, 22);
-  for (const cz of [40, -41, -200]) {
-    const cross = new THREE.Mesh(crossGeo, roadMat);
-    cross.rotation.x = -Math.PI / 2;
-    cross.position.set(0, 0.015, cz);
-    cross.receiveShadow = true;
-    fallbackGroup.add(cross);
-    groundMeshes.push(cross);
-  }
-
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: 0x1e2530,
-    roughness: 0.7,
-    metalness: 0.18,
-    side: THREE.DoubleSide
-  });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(track.r - 13, track.r + 13, 72), ringMat);
-  ring.name = "apex-road-circuit";
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(track.cx, 0.03, track.cz);
-  ring.receiveShadow = true;
-  fallbackGroup.add(ring);
-  groundMeshes.push(ring);
-
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.4 });
-  const railGeo = new THREE.BoxGeometry(0.5, 0.7, 33);
-  const rails = [];
-  for (let z = -220; z >= -690; z -= 36) {
-    for (const x of [-14.8, 14.8]) {
-      if (x > 0 && (z === -328 || z === -364)) continue; // exit to the circuit
-      const rail = new THREE.Mesh(railGeo, railMat);
-      rail.position.set(x, 0.55, z);
-      fallbackGroup.add(rail);
-      rails.push(rail);
-    }
-  }
-
-  const bldgTexA = makeBuildingTexture(0.5);
-  const bldgTexB = makeBuildingTexture(0.32);
-  const matA = new THREE.MeshStandardMaterial({ map: bldgTexA, roughness: 0.55, metalness: 0.25 });
-  const matB = new THREE.MeshStandardMaterial({ map: bldgTexB, roughness: 0.6, metalness: 0.2 });
-  const bldgGeo = new THREE.BoxGeometry(24, 1, 24);
-
-  for (let gx = -2; gx <= 2; gx++) {
-    for (let gz = -2; gz <= 2; gz++) {
-      if (gx === 0) continue; // the highway runs along x = 0
-      const h = 22 + ((Math.abs(gx * 17 + gz * 31) % 6) * 11);
-      const b = new THREE.Mesh(bldgGeo, (gx + gz) % 2 === 0 ? matA : matB);
-      b.scale.set(1, h, 1);
-      b.position.set(gx * 82, h / 2, gz * 82);
-      b.castShadow = true;
-      b.receiveShadow = true;
-      fallbackGroup.add(b);
-    }
-  }
-
-  const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 9, 6);
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
-  const bulbGeo = new THREE.SphereGeometry(0.38, 8, 8);
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-
-  let lampIndex = 0;
-  for (let z = 140; z >= -640; z -= 55) {
-    for (const side of [-16, 16]) {
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.set(side, 4.5, z);
-      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-      bulb.position.set(side > 0 ? -1.1 : 1.1, 4.2, 0);
-      pole.add(bulb);
-      fallbackGroup.add(pole);
-      streetLamps.push(bulb);
-      if (lampIndex++ % 4 === 0) {
-        const lampLight = new THREE.PointLight(0xffe8a6, 16, 30, 2);
-        bulb.add(lampLight);
-        streetLampLights.push(lampLight);
-      }
-    }
-  }
-
-  const colors = [0xe5e7eb, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
-  for (let i = 0; i < 10; i++) {
-    const car = buildCar(colors[i % colors.length]);
-    car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
-    // buildCar faces the highway's -Z direction; keep initial traffic aligned.
-    car.rotation.y = 0;
-    car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
-    fallbackGroup.add(car);
-    traffic.push(car);
-  }
-  if (winter) addWinterScenery(fallbackGroup);
-  else addScenery(fallbackGroup);
-  loadProps(fallbackGroup, rails, winter);
-
-  // Load the three authored districts into one continuous world.
-  // Their origins/scales differ, so normalize each asset around its playable ground.
+  // Three authored, real-scale city districts are arranged as one traversable map.
+  // Only nearby districts are resident to keep memory and GPU use manageable on phones.
   const mapAssetGroup = new THREE.Group();
-  mapAssetGroup.name = "combined-world-assets";
+  mapAssetGroup.name = "apex-real-city-world";
   scene.add(mapAssetGroup);
-  let loadedMapAssets = 0;
-  const mapAssetUrls = {
-    road: options.supabaseUrl ? `${options.supabaseUrl}/storage/v1/object/public/models/road.glb` : "",
-    village: "./glbs/village.glb",
-    town: "./glbs/town.glb"
-  };
-  const districtCenters = {
-    road: { x: 900, z: -260 },
-    village: { x: 1750, z: -140 },
-    town: { x: 2070, z: -140 }
-  };
+  const districts = [
+    { id: "los-angeles", url: "./glbs/downtown-los-angeles.glb", centerX: 0, state: "idle", root: null, bounds: null, grounds: [] },
+    { id: "manhattan", url: "./glbs/midtown-manhattan.glb", centerX: 1420, state: "idle", root: null, bounds: null, grounds: [] },
+    { id: "seattle", url: "./glbs/downtown-seattle.glb", centerX: 2840, state: "idle", root: null, bounds: null, grounds: [] }
+  ];
+  const districtLoader = new GLTFLoader();
 
-  function registerGround(root, district) {
-    root.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      const n = mesh.name || "";
-      const isGround = district === "road"
-        ? /SNOWY_ROAD|SNOW_FLOOR|ROAD_MARKING|SNOW_EDGE|DIRTY_SNOW_DECAL|ROAD_SNOW_OVERLAY/i.test(n)
-        : district === "village"
-          ? /Ground_White/i.test(n)
-          : /BackSide_0/i.test(n);
-      if (isGround) {
-        mesh.receiveShadow = true;
-        groundMeshes.push(mesh);
-      }
-    });
-  }
-
-  function placeDistrict(district, root) {
-    root.updateMatrixWorld(true);
-    if (district === "town") root.scale.setScalar(5.5);
-    root.updateMatrixWorld(true);
-
-    let anchor = root;
-    if (district === "road") {
-      root.traverse((o) => {
-        if (o.isMesh && /SNOWY_ROAD_SNOWY_ROAD/i.test(o.name)) anchor = o;
-      });
-    } else if (district === "village") {
-      root.traverse((o) => {
-        if (o.isMesh && /Ground_White/i.test(o.name)) anchor = o;
-      });
-    } else {
-      root.traverse((o) => {
-        if (o.isMesh && /BackSide_0/i.test(o.name)) anchor = o;
-      });
-    }
-
-    const bounds = new THREE.Box3().setFromObject(anchor);
-    if (bounds.isEmpty()) return;
-    const center = bounds.getCenter(new THREE.Vector3());
-    const target = districtCenters[district];
-    root.position.x += target.x - center.x;
-    root.position.z += target.z - center.z;
-    root.position.y -= bounds.min.y;
-    root.updateMatrixWorld(true);
-
-    root.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      if (mesh.material) mesh.material.side = THREE.DoubleSide;
-    });
-    registerGround(root, district);
-    mapAssetGroup.add(root);
-    const districtBounds = new THREE.Box3().setFromObject(root);
-    loadedDistrictBounds.set(district, districtBounds);
-    loadedMapAssets += 1;
-    options.onDistrictLoaded?.(district, districtBounds);
-    if (district === "road") options.onMapLoaded?.(root, districtBounds);
-  }
-
-  for (const district of ["road", "village", "town"]) {
-    const url = mapAssetUrls[district];
-    if (!url) continue;
-    const loader = new GLTFLoader();
-    loader.load(url, (gltf) => {
-      placeDistrict(district, gltf.scene);
-    }, undefined, (error) => {
-      console.warn(`Apex world: could not load ${district} district`, error);
-    });
-  }
-
-  // Connect the original city/highway/circuit to the new districts.
-  const connectorMat = new THREE.MeshStandardMaterial({
-    map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
-    roughness: 0.78,
-    metalness: 0.08
-  });
-  function addConnector(x1, z1, x2, z2, width = 18) {
-    const dx = x2 - x1, dz = z2 - z1;
-    const length = Math.hypot(dx, dz);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(length, width), connectorMat);
-    road.name = "apex-road-connector";
+  function addCityConnector(x, length) {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(length, 30), roadMat);
+    road.name = "apex-city-connector-highway";
     road.rotation.x = -Math.PI / 2;
-    road.rotation.y = -Math.atan2(dz, dx);
-    road.position.set((x1 + x2) / 2, 0.035, (z1 + z2) / 2);
+    road.position.set(x, 0.045, 0);
     road.receiveShadow = true;
-    fallbackGroup.add(road);
+    mapAssetGroup.add(road);
     groundMeshes.push(road);
   }
-  addConnector(0, -260, 868, -260, 22);
-  addConnector(932, -260, 1750, -260, 22);
-  addConnector(1750, -260, 1750, -140, 16);
-  addConnector(1750, -260, 2070, -260, 22);
-  addConnector(2070, -260, 2070, -140, 16);
-  const fuelStations = [];
-  function addFuelStation(x, z, label) {
-    const station = new THREE.Group();
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, metalness: 0.22 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.48 });
-    const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.34, metalness: 0.18 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.5, metalness: 0.32 });
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(12, 0.45, 8), canopyMat);
-    canopy.position.y = 4.4; canopy.castShadow = true; station.add(canopy);
-    for (const px of [-5.2, 5.2]) for (const pz of [-3.2, 3.2]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.2, 0.24), trimMat);
-      post.position.set(px, 2.1, pz); post.castShadow = true; station.add(post);
+  // Short highway links bridge the gaps between the three full-scale districts.
+  addCityConnector(700, 404);
+  addCityConnector(2120, 365);
+
+  function disposeDistrict(district) {
+    if (!district.root) return;
+    mapAssetGroup.remove(district.root);
+    for (const mesh of district.grounds) {
+      const index = groundMeshes.indexOf(mesh);
+      if (index !== -1) groundMeshes.splice(index, 1);
     }
-    for (const px of [-2.4, 2.4]) {
-      const pump = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.45, 0.7), pumpMat);
-      body.position.y = 0.95; body.castShadow = true; pump.add(body);
-      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, 0.035), darkMat);
-      screen.position.set(0, 1.27, -0.36); pump.add(screen);
-      const hose = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 6, 12, Math.PI), darkMat);
-      hose.position.set(0.46, 0.9, 0); hose.rotation.z = Math.PI / 2; pump.add(hose);
-      pump.position.set(px, 0, 0); station.add(pump);
-    }
-    station.position.set(x, 0, z);
-    fallbackGroup.add(station);
-    fuelStations.push({ x, z, label, radius: 19 });
+    district.root.traverse((object) => {
+      if (!object.isMesh) return;
+      object.geometry?.dispose?.();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!material) continue;
+        for (const value of Object.values(material)) {
+          if (value?.isTexture) value.dispose?.();
+        }
+        material.dispose?.();
+      }
+    });
+    district.root = null;
+    district.bounds = null;
+    district.grounds = [];
+    district.state = "idle";
   }
-  addFuelStation(25, -90, "Downtown Fuel");
-  addFuelStation(-25, -500, "Highway Fuel");
-  addFuelStation(945, -260, "Mountain Fuel");
-  addFuelStation(2040, -140, "Snow Town Fuel");
 
+  function loadDistrict(district) {
+    if (district.state !== "idle") return;
+    district.state = "loading";
+    districtLoader.load(district.url, (gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const sourceBounds = new THREE.Box3().setFromObject(root);
+      if (sourceBounds.isEmpty()) {
+        district.state = "idle";
+        console.warn("Apex world: empty city district", district.id);
+        return;
+      }
+      const center = sourceBounds.getCenter(new THREE.Vector3());
+      root.position.x += district.centerX - center.x;
+      root.position.z -= center.z;
+      root.position.y -= sourceBounds.min.y;
+      root.updateMatrixWorld(true);
 
+      root.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = false;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        const materialNames = materials.map((material) => material?.name || "").join(" ");
+        const isGround = /^(Ground|Street_|Road|Highway|Bridge)/i.test(object.name || "")
+          || /Asphalt|Paint|Curb|Walk|Lawn|Plaza|Edge/i.test(materialNames);
+        object.receiveShadow = isGround;
+        if (isGround) district.grounds.push(object);
+      });
+
+      district.root = root;
+      mapAssetGroup.add(root);
+      district.bounds = new THREE.Box3().setFromObject(root);
+      district.grounds.forEach((mesh) => groundMeshes.push(mesh));
+      district.state = "loaded";
+      loadedDistrictBounds.set(district.id, district.bounds);
+      options.onDistrictLoaded?.(district.id, district.bounds);
+      if (district.id === "los-angeles") options.onMapLoaded?.(root, district.bounds);
+    }, undefined, (error) => {
+      district.state = "idle";
+      console.warn("Apex world: could not load city district " + district.id, error);
+    });
+  }
+
+  const traffic = [];
+  const trafficColors = [0xe5e7eb, 0x991b1b, 0x1d4ed8, 0x475569, 0x0f766e];
+  for (let i = 0; i < 10; i++) {
+    const car = buildCar(trafficColors[i % trafficColors.length]);
+    car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
+    car.rotation.y = 0;
+    car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
+    scene.add(car);
+    traffic.push(car);
+  }
+  const streetLamps = [];
+  const streetLampLights = [];
   let weatherKind = "clear";
   let winterSky = winter ? makeWinterSky(0.025) : null;
 
@@ -572,6 +411,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
     isRaining: () => isRaining,
     setWeather,
     update(pos) {
+      for (const district of districts) {
+        const distance = Math.hypot(pos.x - district.centerX, pos.z);
+        if (distance < 1550) loadDistrict(district);
+        else if (distance > 1950 && district.state === "loaded") disposeDistrict(district);
+      }
       const nowMs = performance.now();
       if (nowMs - lastClockCheck > 15000) {
         lastClockCheck = nowMs;
