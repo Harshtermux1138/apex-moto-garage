@@ -109,5 +109,17 @@ export function createGlbRider(model) {
     parent?.add(group);
   }
 
-  return { group, head: bones[4], setPose };
+  // loose arms and legs while thrown off the bike
+  function flail(t) {
+    const settle = Math.exp(-1.3 * t);
+    bones.forEach((b, i) => {
+      b.quaternion.copy(rest[i]);
+      if (!/Arm|Leg|Neck/.test(b.name)) return;
+      const phase = i * 1.7, amp = (/Upper/.test(b.name) ? 0.9 : 0.5) * (0.25 + settle);
+      b.rotateX(Math.sin(t * 9 + phase) * amp * 0.7);
+      b.rotateZ(Math.cos(t * 7 + phase) * amp * 0.5);
+    });
+  }
+
+  return { group, head: bones[4], setPose, flail };
 }

@@ -165,3 +165,6 @@ body.hud-hidden.stealth-drive .steer-stack,body.hud-hidden.stealth-drive .pedal-
 .shift-pads{right:70px;bottom:96px;flex-direction:row}
 #riderTag{position:fixed;left:0;top:0;transform:translate(-50%,-100%);padding:1px 8px;border-radius:5px;background:linear-gradient(180deg,#0ea5e9,#1d4ed8);color:#fff;font:italic 900 10px system-ui,sans-serif;letter-spacing:.6px;pointer-events:none;z-index:4;display:none;white-space:nowrap}
 body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
+
+#crashFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:4}
+#crashFade.show{opacity:1}

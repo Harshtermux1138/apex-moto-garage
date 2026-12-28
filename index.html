@@ -20,6 +20,7 @@
   <canvas id="c"></canvas>
   <div id="vignette"></div>
   <div id="lines"></div>
+  <div id="crashFade"></div>
   <div id="lookZone"></div>
 
   <div id="toast">NEAR MISS +$150</div>
@@ -183,6 +184,7 @@
     import { createQuestSystem } from "./game/quests.js";
     import { buildBike, buildRider } from "./game/models.js";
     import { createEngineSound } from "./game/sound.js";
+    import { createCrash } from "./game/crash.js";
     import { createGlbRider, POSES } from "./game/rider-glb.js";
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
@@ -344,6 +346,7 @@
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
     bikePitchGroup.add(bikeHolder);
+    let crash = null;
     const riderGroup = new THREE.Group(), simpleRider = buildRider();
     riderGroup.add(simpleRider.rider);
     bikePitchGroup.add(riderGroup);
@@ -406,6 +409,7 @@
       glbRider.group.scale.setScalar(BIKE_SCALE);
     }
     function equipBike(id) {
+      crash?.end();
       const spec = BIKES[id] || BIKES[0];
       const mount = (tpl, isGlb) => {
         bikeHolder.clear(); const c = tpl.clone(true);
@@ -541,6 +545,7 @@
     bikeRoot.position.set(SPAWNS[0].x, 0.08, SPAWNS[0].z);
     document.getElementById("tpBtn").onclick = () => {
       raceSystem.cancelRoute("TP CANCELLED RACE");
+      crash.end();
       spawnIdx = (spawnIdx + 1) % SPAWNS.length;
       const s = SPAWNS[spawnIdx];
       const g = world.getGroundHeight(s.x, s.z, 0);
@@ -647,17 +652,54 @@
         xpClock = 0;
       }
       tagPos.set(bikeRoot.position.x, bikeRoot.position.y + 2.05, bikeRoot.position.z).project(cam);
-      const visible = camMode === "chase" && lobby.classList.contains("hidden") && !paused && tagPos.z < 1;
+      const visible = !crash.active && camMode === "chase" && lobby.classList.contains("hidden") && !paused && tagPos.z < 1;
       riderTag.style.display = visible ? "block" : "none";
       riderTag.style.left = `${(tagPos.x + 1) * innerWidth / 2}px`;
       riderTag.style.top = `${(1 - tagPos.y) * innerHeight / 2}px`;
       riderTag.textContent = RANKS[Math.min(RANKS.length - 1, Math.floor(state.xp / 2500))];
     }
 
-    let last = performance.now(), bonusCD = 0, hitCD = 0;
+    crash = createCrash({
+      scene, bikeRoot, bikePitchGroup, riderGroup, cam,
+      ground: (p) => world.getGroundHeight(p.x, p.z, p.y) ?? groundY,
+      getRider: () => glbRider,
+      reseat: () => seatRider((BIKES[state.bike] || BIKES[0]).model)
+    });
+    let last = performance.now(), bonusCD = 0, hitCD = 0, safeTime = 0, hitCar = null;
+
+    function startCrash(car) {
+      hitCar = car;
+      crash.start(speed, yaw);
+      speed = 0; pitch = 0; flameMat.opacity = 0;
+      document.getElementById("lines").style.opacity = "0";
+      showToast("CRASH!", "#f87171"); buzz(350);
+      engineSound?.play("decel", 0.7, 1);
+    }
+    function respawn() {
+      crash.end();
+      if (hitCar) { hitCar.position.z -= 90; if (hitCar.position.z < -690) hitCar.position.z += 480; hitCar = null; }
+      yaw = bikeRoot.rotation.y; liftOffset = 0;
+      bikeRoot.position.y = groundY + 0.08;
+      cam.position.set(bikeRoot.position.x + Math.sin(yaw) * 4.2, bikeRoot.position.y + 2.4, bikeRoot.position.z + Math.cos(yaw) * 4.2);
+      safeTime = 2.5;
+      showToast("BACK ON THE BIKE", "#4ade80");
+    }
+    function stepCrash(dt, now) {
+      const done = crash.update(dt);
+      const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText;
+      world.update(bikeRoot.position);
+      const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
+      smoothedRpm = THREE.MathUtils.lerp(smoothedRpm, 0.14, 1 - Math.exp(-8 * dt));
+      updateEngineSynth(spec, dna, 0, smoothedRpm, 1, false, false, false, dt);
+      drawTach(smoothedRpm, 0);
+      updateExtras(dt);
+      autoQuality(now);
+      if (done || !lobby.classList.contains("hidden")) respawn();
+    }
     function tick(now) {
       const dt = Math.min((now - last) / 1000, 0.05); last = now;
-      if (!paused && !appBackgrounded) {
+      if (!paused && !appBackgrounded && crash.active) stepCrash(dt, now);
+      else if (!paused && !appBackgrounded) {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const nitro = input.nitro && speed > 2, boost = nitro ? 1.24 : 1;
         const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2) * dna.spdMult * boost;
@@ -707,6 +749,8 @@
           }
         }
         hitCD = Math.max(0, hitCD - dt);
+        safeTime = Math.max(0, safeTime - dt);
+        bikePitchGroup.visible = safeTime <= 0 || Math.floor(safeTime * 8) % 2 === 0;
 
         world.update(bikeRoot.position);
         const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
@@ -717,7 +761,15 @@
           for (const car of traffic) {
             car.position.z -= car.userData.spd * dt; if (car.position.z < -690) { car.position.z = -210; car.userData.passed = false; }
             const dx = car.position.x - bikeRoot.position.x, dz = car.position.z - bikeRoot.position.z;
-            if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) { speed *= -0.3; buzz(150); bikeRoot.position.z += dz >= 0 ? 1.8 : -1.8; }
+            if (Math.abs(dx) < 1.8 && Math.abs(dz) < 3.1) {
+              if (safeTime > 0 || crash.active) continue;
+              if (Math.abs(speed) > 6) { startCrash(car); continue; }
+              // slow bump: slide out along the shallowest side so nothing jitters
+              if (1.8 - Math.abs(dx) < 3.1 - Math.abs(dz)) bikeRoot.position.x = car.position.x + (dx > 0 ? -1.85 : 1.85);
+              else bikeRoot.position.z = car.position.z + (dz > 0 ? -3.15 : 3.15);
+              speed = 0;
+              if (hitCD <= 0) { hitCD = 1; buzz(80); }
+            }
             else if (!car.userData.passed && dz > 3.5 && speed > 16) { car.userData.passed = true; if (Math.abs(dx) < 4.8) stuntSystem.registerNearMiss(150); }
           }
         }
