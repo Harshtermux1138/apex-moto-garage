@@ -226,13 +226,18 @@ export function createApexWorld(scene, dirLight, options = {}) {
     mapAssetGroup.add(station);
     fuelStations.push({ x, z, label, radius: 19 });
   }
-  addFuelStation(40, -80, "Los Angeles Fuel");
-  addFuelStation(1460, -80, "Manhattan Fuel");
-  addFuelStation(2880, -80, "Seattle Fuel");
+  const cityMaps = {
+    "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Los Angeles" },
+    manhattan: { url: "./glbs/midtown-manhattan.glb", label: "Manhattan" },
+    seattle: { url: "./glbs/downtown-seattle.glb", label: "Seattle" }
+  };
+  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles";
+  const selectedMap = cityMaps[selectedMapId];
+  addFuelStation(40, -80, selectedMap.label + " Fuel");
+  // Exactly one authored city is loaded for this session; switching maps reloads
+  // the game so the previous GLB and its GPU resources are released.
   const districts = [
-    { id: "los-angeles", url: "./glbs/downtown-los-angeles.glb", centerX: 0, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 },
-    { id: "manhattan", url: "./glbs/midtown-manhattan.glb", centerX: 1420, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 },
-    { id: "seattle", url: "./glbs/downtown-seattle.glb", centerX: 2840, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 }
+    { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], failures: 0, retryAt: 0 }
   ];
   const districtLoader = new GLTFLoader();
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
@@ -247,9 +252,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     mapAssetGroup.add(road);
     groundMeshes.push(road);
   }
-  // Short highway links bridge the gaps between the three full-scale districts.
-  addCityConnector(700, 404);
-  addCityConnector(2120, 365);
+  // The selected city is a self-contained map; no inter-city connector is needed.
 
   function disposeDistrict(district) {
     if (!district.root) return;
@@ -329,7 +332,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       loadedDistrictBounds.set(district.id, district.bounds);
       options.onDistrictState?.(district.id, "loaded", { meshes: district.grounds.length });
       options.onDistrictLoaded?.(district.id, district.bounds);
-      if (district.id === "los-angeles") options.onMapLoaded?.(root, district.bounds);
+      options.onMapLoaded?.(root, district.bounds, district.id);
     }, (event) => {
       if (event.lengthComputable) {
         options.onDistrictState?.(district.id, "loading", {
