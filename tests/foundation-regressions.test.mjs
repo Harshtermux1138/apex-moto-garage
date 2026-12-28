@@ -43,6 +43,7 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
   assert.ok(!world.includes("./glbs/midtown-manhattan.glb"));
   assert.ok(!world.includes("./glbs/downtown-seattle.glb"));
+  assert.ok(!world.includes("./glbs/downtown-los-angeles.glb"));
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
