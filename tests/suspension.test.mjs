@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { stepSuspension } from "../game/suspension.mjs";
+
+test("a road impact creates bounded spring travel", () => {
+  const state = {};
+  const result = stepSuspension(state, { dt: 1 / 60, bump: 0.7, speed: 30 });
+  assert.ok(result.heave > 0);
+  assert.ok(Math.abs(result.heave) <= 0.13);
+  assert.ok(Math.abs(result.frontTravel) <= 0.16);
+  assert.ok(Math.abs(result.rearTravel) <= 0.16);
+});
+
+test("braking compresses the front relative to acceleration", () => {
+  const braking = {};
+  const accelerating = {};
+  for (let i = 0; i < 20; i++) {
+    stepSuspension(braking, { dt: 1 / 60, brake: true, speed: 25 });
+    stepSuspension(accelerating, { dt: 1 / 60, throttle: true, speed: 25 });
+  }
+  assert.ok(braking.pitch > accelerating.pitch);
+});
+
+test("suspension remains finite with invalid frame input", () => {
+  const result = stepSuspension({}, { dt: Infinity, bump: NaN, speed: NaN });
+  assert.ok(Number.isFinite(result.heave));
+  assert.ok(Number.isFinite(result.pitch));
+});
