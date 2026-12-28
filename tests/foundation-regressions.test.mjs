@@ -338,7 +338,7 @@ test("snow pine placement limits weighted terrain faces to its local radius", as
 
 
 test("garage save policy is restrictive for anonymous auth sessions", async () => {
-  const migration = await read("../supabase/migrations/20261228140000_enforce_permanent_rider_saves.sql");
+  const migration = await read("../supabase/migrations/20261228134352_enforce_permanent_rider_saves.sql");
   assert.ok(migration.includes("as restrictive for all to authenticated"));
   assert.ok(migration.includes("coalesce((select (auth.jwt() ->> 'is_anonymous')::boolean), false) = false"));
 });
@@ -358,4 +358,13 @@ test("repository includes the live Supabase migration history", async () => {
   assert.ok(secure.includes("player_id text primary key"));
   assert.ok(secure.includes("user_id uuid not null unique"));
   assert.ok(restrict.includes("Only permanent Rider IDs can access saves"));
+});
+
+
+test("live cloud-save owner policies explicitly reject anonymous sessions", async () => {
+  const migration = await read("../supabase/migrations/20261228134405_harden_rider_save_owner_policies.sql");
+  assert.equal((migration.match(/is_anonymous/g) || []).length, 4);
+  assert.ok(migration.includes("for select to authenticated"));
+  assert.ok(migration.includes("for insert to authenticated"));
+  assert.ok(migration.includes("for update to authenticated"));
 });
