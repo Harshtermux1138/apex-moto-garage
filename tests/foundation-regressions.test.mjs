@@ -463,3 +463,12 @@ test("ABS brake output remains bounded on wet and snow grip", async () => {
   assert.ok(braking.includes("absActive: input > 0 && absActive"));
   assert.ok(braking.includes("clamp(finite(grip, 1), 0.1, 1.5)"));
 });
+
+
+test("traction control is wired into the riding speed step, not multiplayer snapshots", async () => {
+  const html = await read("../index.html");
+  const speedStep = html.indexOf("speed = stepBikeSpeed({");
+  const tractionAcceleration = html.indexOf("acceleration: tyreResponse.driveAcceleration", speedStep);
+  assert.ok(speedStep >= 0 && tractionAcceleration > speedStep);
+  assert.ok(html.includes("acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm) * clutchEngagement"));
+});
