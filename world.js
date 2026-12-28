@@ -483,14 +483,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
     isNight: () => isNight,
     isRaining: () => isRaining,
     setWeather,
-    update(pos, _dt, quality = currentQuality) {
+    setQuality(quality) {
+      if (["low", "medium", "high", "ultra"].includes(quality)) currentQuality = quality;
+    },
+    update(pos, _dt) {
       for (const district of districts) {
         const distance = Math.hypot(pos.x - district.centerX, pos.z);
         if (distance < 1050) loadDistrict(district);
         else if (distance > 1450 && district.state === "loaded") disposeDistrict(district);
       }
       const nowMs = performance.now();
-      updateCityShadowBudget(pos, quality, nowMs);
+      updateCityShadowBudget(pos, currentQuality, nowMs);
       if (nowMs - lastClockCheck > 15000) {
         lastClockCheck = nowMs;
         applyTimeOfDay();
