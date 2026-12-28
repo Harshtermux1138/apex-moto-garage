@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v35";
+const CACHE = "apex-moto-v36";
 const ASSETS = [
   "./",
   "./index.html",
@@ -15,6 +15,8 @@ const ASSETS = [
   "./game/weather.js",
   "./game/realism.js",
   "./game/bike-physics.mjs",
+  "./game/drivetrain.mjs",
+  "./game/fuel-system.mjs",
   "./game/input-state.mjs",
   "./game/suspension.mjs",
   "./game/motorcycle-dynamics.mjs",
@@ -30,9 +32,11 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS).catch(() => {}))
-  );
+  e.waitUntil(caches.open(CACHE).then(async (cache) => {
+    const results = await Promise.allSettled(ASSETS.map((asset) => cache.add(asset)));
+    const failed = results.map((result, index) => result.status === "rejected" ? ASSETS[index] : null).filter(Boolean);
+    if (failed.length) console.warn("Apex Moto: some offline assets could not be cached", failed);
+  }));
   self.skipWaiting();
 });
 
