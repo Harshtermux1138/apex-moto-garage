@@ -459,15 +459,23 @@
         if (box && !box.isEmpty()) {
           const c = new THREE.Vector3();
           box.getCenter(c);
-          // Place the rider inside the selected city bounds, not at the old winter-world spawn.
-          bikeRoot.position.x = c.x;
-          bikeRoot.position.z = c.z;
+          // Spawn only after finding an actual authored road/ground surface.
+          const spawn = world.findGroundPosition(box, c.x, c.z);
+          if (spawn) {
+            bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z);
+            groundY = spawn.y;
+            previousGroundY = spawn.y;
+          } else {
+            // Keep the rider above the city bounds and expose a clear diagnostic;
+            // never silently place the bike at world Y=0 under an elevated GLB.
+            groundY = box.max.y + 1.5;
+            previousGroundY = groundY;
+            bikeRoot.position.set(c.x, groundY + 0.08, c.z);
+            mapHud.textContent = "CITY LOADED · SEARCHING FOR ROAD SURFACE";
+            mapHud.style.display = "block";
+          }
         }
-        const g = world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
-        groundY = g ?? 0;
-        previousGroundY = groundY;
         liftOffset = 0;
-        bikeRoot.position.y = groundY + 0.08;
         showToast((mapId || "CITY").toUpperCase() + " MAP LOADED", "#38bdf8");
       }
     });

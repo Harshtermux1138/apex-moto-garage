@@ -500,34 +500,74 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const raycaster = new THREE.Raycaster();
   const downDir = new THREE.Vector3(0, -1, 0);
   const rayOrigin = new THREE.Vector3();
-  let lastGroundSampleAt = 0, lastGroundX = NaN, lastGroundZ = NaN, cachedGroundHeight = 0;
+  let lastGroundSampleAt = 0, lastGroundX = NaN, lastGroundZ = NaN, cachedGroundHeight = null;
+
+  function castGroundAt(x, z, currentY = 0) {
+    const district = districts.find((entry) => entry.state === "loaded" && entry.bounds);
+    const minY = district?.bounds?.min.y ?? -500;
+    const maxY = district?.bounds?.max.y ?? 500;
+    // GLB exports do not all share the same vertical origin. Cast through the
+    // complete authored bounds rather than assuming roads are near world Y=0.
+    const originY = Math.max(currentY + 100, maxY + 50, 180);
+    rayOrigin.set(x, originY, z);
+    raycaster.set(rayOrigin, downDir);
+    raycaster.far = Math.max(500, originY - minY + 100);
+
+    const nearbyGrounds = groundCandidates(x, z, "ground");
+    const roadHits = nearbyGrounds.length ? raycaster.intersectObjects(nearbyGrounds, false) : [];
+    const validRoadHits = roadHits.filter((hit) => hit.point.y >= minY - 2 && hit.point.y <= maxY + 2);
+    if (validRoadHits.length) return validRoadHits[0].point.y;
+
+    // Only use preclassified low city surfaces as a fallback. Never return a
+    // stale zero-height sample when the ray misses: that pins the bike below
+    // cities whose GLB vertical origin is not zero.
+    const nearbyFallbacks = groundCandidates(x, z, "fallback");
+    const fallbackHits = nearbyFallbacks.length ? raycaster.intersectObjects(nearbyFallbacks, false) : [];
+    const validFallbackHits = fallbackHits.filter((hit) => hit.point.y >= minY - 2 && hit.point.y <= maxY + 2);
+    return validFallbackHits.length ? validFallbackHits[0].point.y : null;
+  }
 
   function getGroundHeight(x, z, currentY = 0) {
-    if (!groundMeshes.length && !fallbackGroundMeshes.length) return 0;
+    if (!groundMeshes.length && !fallbackGroundMeshes.length) return null;
     const now = performance.now();
     if (now - lastGroundSampleAt < 90 && Math.hypot(x - lastGroundX, z - lastGroundZ) < 8) return cachedGroundHeight;
     lastGroundSampleAt = now;
     lastGroundX = x; lastGroundZ = z;
-    const originY = Math.max(currentY + 12, 180);
-    rayOrigin.set(x, originY, z);
-    raycaster.set(rayOrigin, downDir);
-    raycaster.far = originY + 250;
+    cachedGroundHeight = castGroundAt(x, z, currentY);
+    return cachedGroundHeight;
+  }
 
-    // Prefer authored road/ground meshes. If their names were not recognized or
-    // the rider is over an unclassified road tile, fall back to nearby low city
-    // surfaces instead of treating a roof as the road.
-    const nearbyGrounds = groundCandidates(x, z, "ground");
-    let hits = nearbyGrounds.length ? raycaster.intersectObjects(nearbyGrounds, false) : [];
-    let valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
-    const nearbyFallbacks = groundCandidates(x, z, "fallback");
-    if (!valid.length && nearbyFallbacks.length) {
-      hits = raycaster.intersectObjects(nearbyFallbacks, false);
-      valid = hits.filter((hit) => hit.point.y <= currentY + 3.2 && hit.point.y >= currentY - 12);
+  function findGroundPosition(bounds, preferredX = 0, preferredZ = 0) {
+    if (!bounds || bounds.isEmpty()) return null;
+    const size = bounds.getSize(new THREE.Vector3());
+    const marginX = Math.min(20, size.x * 0.12);
+    const marginZ = Math.min(20, size.z * 0.12);
+    const candidates = [];
+    // Search the centre first, then a deterministic grid for a real road hit.
+    candidates.push([preferredX, preferredZ]);
+    for (let ring = 1; ring <= 8; ring++) {
+      for (let ix = -ring; ix <= ring; ix++) for (let iz = -ring; iz <= ring; iz++) {
+        if (Math.max(Math.abs(ix), Math.abs(iz)) !== ring) continue;
+        candidates.push([
+          preferredX + ix * Math.max(12, (size.x - marginX * 2) / 16),
+          preferredZ + iz * Math.max(12, (size.z - marginZ * 2) / 16)
+        ]);
+      }
     }
-    if (!valid.length) return Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null;
-    const best = valid.reduce((height, hit) => Math.max(height, hit.point.y), -Infinity);
-    cachedGroundHeight = best;
-    return best;
+    let best = null;
+    for (const [x, z] of candidates) {
+      if (x < bounds.min.x + marginX || x > bounds.max.x - marginX || z < bounds.min.z + marginZ || z > bounds.max.z - marginZ) continue;
+      const y = castGroundAt(x, z, bounds.max.y);
+      if (y === null) continue;
+      const distance = Math.hypot(x - preferredX, z - preferredZ);
+      if (!best || distance < best.distance) best = { x, y, z, distance };
+    }
+    if (best) {
+      lastGroundSampleAt = 0;
+      cachedGroundHeight = best.y;
+      return { x: best.x, y: best.y, z: best.z };
+    }
+    return null;
   }
 
   return {
@@ -536,6 +576,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations,
     isCustomMapLoaded,
     getGroundHeight,
+    findGroundPosition,
     isNight: () => isNight,
     isRaining: () => isRaining,
     setWeather,

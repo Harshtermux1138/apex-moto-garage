@@ -237,9 +237,14 @@ test("saved winter world theme is preserved after save sanitization", async () =
   assert.ok(html.includes('isWinter: state.map !== "city"'));
 });
 
-test("city map load does not reference an undefined SPAWNS global", async () => {
+test("city map spawn uses a verified ground hit and never falls back to stale world Y=0", async () => {
   const html = await read("../index.html");
+  const world = await read("../world.js");
   assert.ok(!html.includes("SPAWNS[0]"));
-  assert.ok(html.includes("bikeRoot.position.x = c.x"));
-  assert.ok(html.includes("bikeRoot.position.z = c.z"));
+  assert.ok(html.includes("world.findGroundPosition(box, c.x, c.z)"));
+  assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.08, spawn.z)"));
+  assert.ok(world.includes("function findGroundPosition(bounds, preferredX = 0, preferredZ = 0)"));
+  assert.ok(world.includes("const originY = Math.max(currentY + 100, maxY + 50, 180)"));
+  assert.ok(world.includes("return validFallbackHits.length ? validFallbackHits[0].point.y : null"));
+  assert.ok(!world.includes("Number.isFinite(cachedGroundHeight) ? cachedGroundHeight : null"));
 });
