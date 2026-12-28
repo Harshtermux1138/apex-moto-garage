@@ -493,3 +493,14 @@ test("rider pose adds countersteering and lower-body peg posture", async () => {
   assert.ok(rider.includes('bone(side + "Foot")'));
   assert.ok(html.includes("speed, steer, braking: input.brake"));
 });
+
+
+test("crash motion uses impact direction and bounded angular dynamics", async () => {
+  const crash = await read("../game/crash.js");
+  const html = await read("../index.html");
+  const dynamics = await read("../game/crash-dynamics.mjs");
+  assert.ok(crash.includes("stepCrashBikeMotion(bikeMotion"));
+  assert.ok(crash.includes("impactNormal"));
+  assert.ok(html.includes("crash.start(speed, yaw, impactNormal)"));
+  assert.ok(dynamics.includes("const rollTarget = direction * 1.42"));
+});
