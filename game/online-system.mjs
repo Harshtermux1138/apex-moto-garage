@@ -62,6 +62,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   const status = $("onlineStatus");
   const roomView = $("roomView"), roomBox = $("onlineRoom");
   let client = null, room = null, lastInputAt = 0, spawnSent = false;
+  let reconnectTimer = null, reconnectAttempt = 0, reconnectEnabled = true;
   const remotes = new Map();
   const roomWaiters = [];
   const canConnect = /^wss:\/\//i.test(serverUrl || "");
@@ -74,7 +75,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     roomBox.hidden = !room;
     if (!room) return;
     $("onlineRoomCode").textContent = room.worldId ? "GLOBAL WORLD" : room.code || "QUICK MATCH";
-    $("onlineRoomCount").textContent = `${room.players?.length || 1} / ${room.maxPlayers || 8} RIDERS`;
+    $("onlineRoomCount").textContent = `${room.players?.length || 1} / ${room.maxPlayers || 20} RIDERS`;
     $("onlinePlayers").replaceChildren(...(room.players || []).map((player) => {
       const li = document.createElement("li");
       li.textContent = `${player.name || "Rider"}${player.connected ? "" : " · reconnecting"}`;
@@ -145,17 +146,40 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
         url: serverUrl,
         guestToken,
         displayName: guestName,
-        onAuthenticated: (message) => showAccount({ id: message.userId, name: message.displayName || guestName }),
+        onAuthenticated: (message) => {
+          reconnectAttempt = 0;
+          showAccount({ id: message.userId, name: message.displayName || guestName });
+        },
         onMessage: handleMessage,
         onStatus: (value) => {
           if (value === "disconnected") {
-            room = null; renderRoom(); clearRemotes(); setStatus("Disconnected from multiplayer", "error");
+            room = null; renderRoom(); clearRemotes(); setStatus("Disconnected · reconnecting…", "warning");
+            scheduleReconnect();
             for (const waiter of roomWaiters.splice(0)) { clearTimeout(waiter.timer); waiter.reject(new Error("Multiplayer connection closed")); }
           }
         }
       });
     }
     return client;
+  }
+  function scheduleReconnect() {
+    if (!reconnectEnabled || !canConnect || reconnectTimer !== null) return;
+    const delay = Math.min(5000, 1000 * (2 ** Math.min(reconnectAttempt, 3)));
+    reconnectAttempt += 1;
+    setStatus(`Connection lost · retrying in ${Math.ceil(delay / 1000)}s`, "warning");
+    reconnectTimer = setTimeout(async () => {
+      reconnectTimer = null;
+      if (!reconnectEnabled) return;
+      try {
+        const connection = ensureClient();
+        await connection.connect();
+        // Allow the server's automatic seat-restoration message to arrive.
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        if (!room && reconnectEnabled) await enterGame();
+      } catch {
+        scheduleReconnect();
+      }
+    }, delay);
   }
   async function connect() {
     const connection = ensureClient();
@@ -235,6 +259,13 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       const local = getLocalState();
       client.sendInput({ throttle: local.throttle, brake: local.brake, boost: local.boost, steer: local.steer });
     },
-    destroy() { client?.disconnect(); clearRemotes(); root.remove(); }
+    destroy() {
+      reconnectEnabled = false;
+      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      client?.disconnect();
+      clearRemotes();
+      root.remove();
+    }
   };
 }
