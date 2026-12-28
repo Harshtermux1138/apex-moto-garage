@@ -3,17 +3,19 @@
 // changes do not oscillate while the rider moves between heavy city scenes.
 export function createRealismController(renderer) {
   const presets = {
-    low: { scale: 0.68, maxDpr: 0.9, shadows: false },
-    medium: { scale: 0.82, maxDpr: 1.05, shadows: true },
-    high: { scale: 0.94, maxDpr: 1.35, shadows: true },
-    ultra: { scale: 1, maxDpr: 1.6, shadows: true }
+    low: { scale: 0.78, maxDpr: 1.0, shadows: false },
+    medium: { scale: 0.88, maxDpr: 1.2, shadows: false },
+    high: { scale: 0.96, maxDpr: 1.5, shadows: true },
+    ultra: { scale: 1, maxDpr: 1.75, shadows: true }
   };
-  const memory = Number(navigator.deviceMemory) || 4;
-  const cores = Number(navigator.hardwareConcurrency) || 4;
+  // Browsers often hide deviceMemory; treating an unknown phone as a
+  // low-end 4 GB device made the game unnecessarily soft on modern phones.
+  const memory = Number(navigator.deviceMemory) || 6;
+  const cores = Number(navigator.hardwareConcurrency) || 6;
   const isMobile = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
   // Start strong on capable devices, but leave thermal/GPU headroom on unknown phones.
   const baseline = isMobile
-    ? (memory >= 12 && cores >= 8 ? "ultra" : memory >= 8 && cores >= 8 ? "high" : memory >= 6 && cores >= 6 ? "medium" : "low")
+    ? (memory >= 12 && cores >= 8 ? "ultra" : memory >= 8 && cores >= 8 ? "high" : memory >= 4 && cores >= 4 ? "medium" : "low")
     : (memory >= 12 && cores >= 8 ? "ultra" : memory >= 8 && cores >= 8 ? "high" : "medium");
   const order = ["low", "medium", "high", "ultra"];
   let current = baseline, sampleTotal = 0, sampleCount = 0, windowStart = 0;
