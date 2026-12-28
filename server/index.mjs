@@ -3,16 +3,10 @@ import { WebSocketServer, WebSocket } from "ws";
 import { RoomManager } from "./room-manager.mjs";
 
 const PORT = Number(process.env.PORT || 8080);
-const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
-const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean));
 const MAX_PAYLOAD = 16 * 1024;
-const AUTH_TIMEOUT_MS = 15000;
+const GUEST_JOIN_TIMEOUT_MS = 15000;
 const MAX_MESSAGES_PER_SECOND = 35;
-
-if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-  throw new Error("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are required");
-}
 
 const manager = new RoomManager({ maxPlayers: Number(process.env.ROOM_MAX_PLAYERS || 8) });
 const peers = new Map();
@@ -39,18 +33,6 @@ function broadcastRoom(room) {
   }
 }
 
-async function verifyAccessToken(token) {
-  if (typeof token !== "string" || token.length < 20 || token.length > 4096) throw new Error("Invalid access token");
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(5000)
-  });
-  if (!response.ok) throw new Error("Sign in to Supabase before joining multiplayer");
-  const user = await response.json();
-  if (!user?.id) throw new Error("Authentication failed");
-  return user;
-}
-
 function safeName(user, preferred) {
   const value = String(preferred || user.user_metadata?.display_name || user.email?.split("@")[0] || "Rider");
   return value.replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Rider";
@@ -68,28 +50,25 @@ async function handleMessage(peer, raw) {
   try { message = JSON.parse(raw.toString()); } catch { send(peer.ws, "error", { message: "Invalid JSON" }); return; }
 
   if (!peer.user) {
-    if (message.type !== "auth") { send(peer.ws, "error", { message: "Authenticate first" }); return; }
-    try {
-      peer.authenticating = true;
-      const user = await verifyAccessToken(message.accessToken);
-      if (peer.ws.readyState !== WebSocket.OPEN) return;
-      const previousPeer = peers.get(user.id);
-      if (previousPeer && previousPeer !== peer) {
-        manager.disconnect(user.id);
-        previousPeer.ws.close(4001, "Session moved to another connection");
-      }
-      peer.user = { id: user.id, name: safeName(user, message.displayName) };
-      const restored = manager.reconnect(user.id);
-      peers.set(user.id, peer);
-      clearTimeout(peer.authTimer);
-      send(peer.ws, "authenticated", { userId: user.id });
-      if (restored) joinPeerRoom(peer, restored);
-    } catch (error) {
-      send(peer.ws, "error", { message: error.message || "Authentication failed" });
-      peer.ws.close(4401, "Authentication failed");
-    } finally {
-      peer.authenticating = false;
+    if (message.type !== "guest_join") { send(peer.ws, "error", { message: "Join as a guest first" }); return; }
+    const guestId = String(message.guestId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(guestId)) {
+      send(peer.ws, "error", { message: "Invalid guest identity. Reload the game to retry." });
+      peer.ws.close(4401, "Invalid guest identity");
+      return;
     }
+    const guestUserId = `guest:${guestId.toLowerCase()}`;
+    const previousPeer = peers.get(guestUserId);
+    if (previousPeer && previousPeer !== peer) {
+      manager.disconnect(guestUserId);
+      previousPeer.ws.close(4001, "Guest session moved to another connection");
+    }
+    peer.user = { id: guestUserId, name: safeName({}, message.displayName) };
+    const restored = manager.reconnect(guestUserId);
+    peers.set(guestUserId, peer);
+    clearTimeout(peer.guestTimer);
+    send(peer.ws, "authenticated", { userId: guestUserId, guest: true });
+    if (restored) joinPeerRoom(peer, restored);
     return;
   }
 
@@ -131,7 +110,7 @@ http.on("upgrade", (req, socket, head) => {
 
 wss.on("connection", (ws) => {
   const peer = { ws, user: null, roomId: null, messageWindow: Date.now(), messageCount: 0, alive: true };
-  peer.authTimer = setTimeout(() => { if (!peer.user) ws.close(4401, "Authentication timeout"); }, AUTH_TIMEOUT_MS);
+  peer.guestTimer = setTimeout(() => { if (!peer.user) ws.close(4401, "Guest join timeout"); }, GUEST_JOIN_TIMEOUT_MS);
   peersBySocket.set(ws, peer);
   ws.on("pong", () => { peer.alive = true; });
   ws.on("message", (raw) => {
@@ -141,7 +120,7 @@ wss.on("connection", (ws) => {
     handleMessage(peer, raw).catch(() => send(ws, "error", { message: "Server error" }));
   });
   ws.on("close", () => {
-    clearTimeout(peer.authTimer);
+    clearTimeout(peer.guestTimer);
     if (peer.user && peers.get(peer.user.id) === peer) {
       peers.delete(peer.user.id);
       manager.disconnect(peer.user.id);
