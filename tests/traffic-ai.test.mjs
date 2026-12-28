@@ -27,3 +27,16 @@ test("traffic wraps around and resets near-miss state", () => {
   assert.equal(cars[0].position.z, -210);
   assert.equal(cars[0].userData.passed, false);
 });
+
+
+test("traffic brakes for a player ahead in the same lane", () => {
+  const cars = [car(-6.5, -300, 20)];
+  for (let i = 0; i < 80; i++) stepTraffic(cars, 1 / 60, { player: { x: -6.5, z: -320, speed: 0 } });
+  assert.ok(cars[0].userData.aiSpeed < cars[0].userData.baseSpeed * 0.4);
+});
+
+test("traffic does not change into a lane occupied by the player", () => {
+  const cars = [car(-6.5, -300, 20), car(-6.5, -310, 14)];
+  stepTraffic(cars, 1 / 60, { player: { x: 6.5, z: -300, speed: 18 } });
+  assert.equal(cars[1].userData.targetLane, 0);
+});
