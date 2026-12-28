@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { stepTraffic } from "../game/traffic-ai.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -129,4 +130,15 @@ test("map visibility can be toggled without disabling waypoint rendering", async
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("function toggleMap()"));
   assert.ok(gps.includes("return { update, cycleWaypoint, toggleMap }"));
+});
+
+
+test("traffic heading stays straight on the highway and steers with lane changes", () => {
+  const car = { position: { x: -6.5, z: -100 }, rotation: { y: 0 }, userData: { spd: 18 } };
+  const blocker = { position: { x: -6.5, z: -110 }, rotation: { y: 0 }, userData: { spd: 14 } };
+  stepTraffic([car], 0.05);
+  assert.equal(car.rotation.y, 0, "straight traffic must face along the -Z highway");
+  stepTraffic([car, blocker], 0.05);
+  assert.ok(car.position.x > -6.5, "car should begin moving toward the open lane");
+  assert.ok(car.rotation.y < 0, "car nose should steer into the rightward lane change");
 });
