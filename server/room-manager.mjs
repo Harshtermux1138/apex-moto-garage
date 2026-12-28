@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const BIKE_MODELS = new Set(["race-sport-bike", "street-motorcycle", "grand-touring-bike", "cafe-racer", "classic-cafe-racer"]);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function makeCode() {
@@ -125,6 +126,7 @@ export class RoomManager {
       boost: input?.boost === true,
       steer: clamp(Number(input?.steer) || 0, -1, 1)
     };
+    if (BIKE_MODELS.has(input?.bike)) player.state.bike = input.bike;
     player.lastInputAt = now;
     return true;
   }
