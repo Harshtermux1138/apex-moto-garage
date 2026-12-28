@@ -259,6 +259,17 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 12000);
   windows.name = "Procedural_Instanced_Facade_Details";
   windows.castShadow = false;
+  // Layered podiums and vertical facade fins break up the old plain box
+  // silhouettes and give each block a more intentional contemporary-city form.
+  const podiums = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x8e9da5, roughness: 0.82, metalness: 0.08, vertexColors: true }), maxBuildings);
+  podiums.name = "Procedural_Instanced_Architectural_Podiums";
+  const facadeFins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xc4d0d3, roughness: 0.58, metalness: 0.12 }), maxBuildings * 8);
+  facadeFins.name = "Procedural_Instanced_Architectural_Fins";
+  const balconyBands = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xd4d8d4, roughness: 0.72, metalness: 0.08 }), maxBuildings * 3);
+  balconyBands.name = "Procedural_Instanced_Balcony_Bands";
   const roofGeometry = new THREE.BoxGeometry(1, 1, 1);
   const colliderGeometry = new THREE.BoxGeometry(1, 1, 1);
   const colliderMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -305,6 +316,32 @@ export function buildProceduralCity(THREE, roadMaterial) {
         buildings.setMatrixAt(buildingCount, dummy.matrix);
         color.setHex(palette[Math.floor(random() * palette.length)]);
         buildings.setColorAt(buildingCount, color);
+        // Wider ground-floor podium, repeated vertical fins and a few balcony
+        // ledges create layered facades instead of featureless rectangular slabs.
+        dummy.position.set(x, 3.0, z);
+        dummy.scale.set(width * 1.12, 6, depth * 1.12);
+        dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        podiums.setMatrixAt(buildingCount, dummy.matrix);
+        color.setHex(0x89979b + Math.floor(random() * 0x171717));
+        podiums.setColorAt(buildingCount, color);
+        for (let fin = 0; fin < 4; fin++) {
+          const fx = x - width * 0.38 + fin * (width * 0.76 / 3);
+          for (const side of [-1, 1]) {
+            const fi = buildingCount * 8 + fin * 2 + (side > 0 ? 1 : 0);
+            dummy.position.set(fx, height * 0.52, z + side * (depth / 2 + 0.24));
+            dummy.scale.set(0.72, Math.max(8, height * 0.92), 0.38);
+            dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+            facadeFins.setMatrixAt(fi, dummy.matrix);
+          }
+        }
+        for (let band = 0; band < 3; band++) {
+          const bi = buildingCount * 3 + band;
+          const by = height * (0.28 + band * 0.24);
+          dummy.position.set(x, by, z);
+          dummy.scale.set(width * 1.045, 0.38, depth * 1.045);
+          dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+          balconyBands.setMatrixAt(bi, dummy.matrix);
+        }
         // Compact roof plant/utility block.
         dummy.position.set(x + width * 0.12, height + 1.2, z);
         dummy.scale.set(Math.min(12, width * 0.28), 2.4, Math.min(10, depth * 0.24));
@@ -361,13 +398,14 @@ export function buildProceduralCity(THREE, roadMaterial) {
   buildings.count = buildingCount;
   roofUnits.count = roofCount;
   windows.count = windowCount;
-  buildings.instanceMatrix.needsUpdate = true;
-  roofUnits.instanceMatrix.needsUpdate = true;
-  windows.instanceMatrix.needsUpdate = true;
-  buildings.computeBoundingSphere();
-  roofUnits.computeBoundingSphere();
-  windows.computeBoundingSphere();
-  root.add(buildings, roofUnits, windows, landmarkTowers);
+  podiums.count = buildingCount;
+  facadeFins.count = buildingCount * 8;
+  balconyBands.count = buildingCount * 3;
+  for (const mesh of [buildings, roofUnits, windows, podiums, facadeFins, balconyBands]) {
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }
+  root.add(buildings, podiums, facadeFins, balconyBands, roofUnits, windows, landmarkTowers);
 
   // Simple low-poly street trees, instanced into two draw calls.
   const treeSites = [];
