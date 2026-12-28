@@ -389,7 +389,14 @@ export function createApexWorld(scene, dirLight, options = {}) {
   };
   const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles";
   const selectedMap = cityMaps[selectedMapId];
-  addFuelStation(40, -80, selectedMap.label + " Fuel");
+  if (selectedMapId === "northport") {
+    // The authored GLB gas-plaza nodes are at (238, 60) and (34, 196).
+    // The city loader recentres the source Z bounds by +15 metres.
+    addFuelStation(238, 75, "Northport East Fuel");
+    addFuelStation(34, 211, "Northport South Fuel");
+  } else {
+    addFuelStation(40, -80, selectedMap.label + " Fuel");
+  }
   // Exactly one authored city is loaded for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
