@@ -321,6 +321,13 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
 
   return {
     open() { root.classList.add("open"); },
+    // Tell the server where the bike is after a jump or a hit it cannot simulate.
+    resync() {
+      if (!room || !spawnSent) return;
+      const local = getLocalState();
+      client?.setSpawn({ x: local.x, z: local.z, yaw: local.yaw });
+      onLocalSnapshot(null);
+    },
     enterGame,
     update(now, dt) {
       for (const item of remotes.values()) {

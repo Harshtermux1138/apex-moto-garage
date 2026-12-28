@@ -13,7 +13,7 @@ function describe(code) {
   return { kind: "cloud", label: "Changing skies", icon: "☁", fog: 0x8296a8, exposure: 0.95 };
 }
 
-export function createWeatherSystem({ scene, dirLight, renderer, isWinter = false, onCondition = () => {} }) {
+export function createWeatherSystem({ scene, dirLight, renderer, isWinter = false, fixed = false, onCondition = () => {} }) {
   const count = Math.min(1100, Math.max(320, Math.floor((innerWidth * innerHeight) / 1800)));
   const positions = new Float32Array(count * 3);
   const speeds = new Float32Array(count);
@@ -83,6 +83,12 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     material.opacity = ["rain", "storm"].includes(next.kind) ? 0.72 : next.kind === "snow" ? 0.85 : 0;
     material.size = next.kind === "snow" ? 0.2 : 0.105;
     material.color.set(next.kind === "snow" ? 0xffffff : 0xb9d9ef);
+    if (fixed) {
+      // the winter world sets its own sky and light; only add light flurries
+      material.opacity = 0.8; material.size = 0.13; material.color.set(0xffffff);
+      chip.textContent = "WINTER PASS · ❄ LIGHT SNOW · -3°";
+      return;
+    }
     if (scene.fog) {
       scene.fog.color.copy(baseFog).lerp(new THREE.Color(next.fog), 0.48);
       // Winter maps use a texture background; only mutate a Color background.
@@ -96,6 +102,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
   }
 
   async function refresh() {
+    if (fixed) return;
     const now = Date.now();
     if (now - lastFetch < REFRESH_MS) return;
     lastFetch = now;
@@ -127,15 +134,16 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     }
   }
 
+  if (fixed) setCondition({ kind: "cloud", flakes: true, label: "Light snow" });
   refresh();
   const interval = setInterval(refresh, REFRESH_MS);
 
   function update(dt, playerPosition) {
     elapsed += dt;
     particles.position.set(playerPosition.x, playerPosition.y + 5, playerPosition.z);
-    if (condition.kind === "rain" || condition.kind === "storm" || condition.kind === "snow") {
+    if (condition.flakes || condition.kind === "rain" || condition.kind === "storm" || condition.kind === "snow") {
       const attr = geometry.attributes.position;
-      const rain = condition.kind !== "snow";
+      const rain = condition.kind !== "snow" && !condition.flakes;
       for (let i = 0; i < count; i++) {
         let y = attr.getY(i) - speeds[i] * dt * (rain ? 2.8 : 0.35);
         let x = attr.getX(i) - (rain ? wind * 0.018 * dt : Math.sin(elapsed + i) * 0.012);

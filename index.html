@@ -170,8 +170,9 @@
         <div class="tab" data-tab="settings">Settings</div>
       </div>
       <div class="tabs garage-subtabs" aria-label="Garage sections">
-        <div class="tab" data-tab="bikes">Motorcycles</div>
+        <div class="tab" data-tab="bikes">Bikes</div>
         <div class="tab" data-tab="tune">Performance</div>
+        <div class="tab" data-tab="setup">Handling</div>
         <div class="tab" data-tab="dna">Riding DNA</div>
         <div class="tab" data-tab="paint">Paint</div>
       </div>
@@ -197,6 +198,7 @@
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
     import { stepSuspension } from "./game/suspension.mjs";
     import { calculateLeanAngle } from "./game/motorcycle-dynamics.mjs";
+    import { HANDLING_PRESETS, cleanHandling, cleanGearing, steerScale, leanRate, gearingScale } from "./game/handling.mjs";
     import { engineTorqueMultiplier } from "./game/drivetrain.mjs";
     import { getTyreGrip, TYRE_COMPOUNDS } from "./game/tyres.mjs";
     import { sanitizeSaveData } from "./game/save-sanitizer.mjs";
@@ -318,6 +320,8 @@
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
+    state.handling = cleanHandling(state.handling);
+    state.gearing = cleanGearing(state.gearing);
     let muted = !!state.muted;
     const buzz = (ms) => navigator.vibrate?.(ms);
     const STEER_MODES = ["buttons", "joystick", "gyro"];
@@ -443,7 +447,8 @@
     if (state.map === "city") bikeRoot.visible = false;
     let world = null;
     let mapSpawnBounds = null, mapSpawnRetryAt = 0, mapSpawnReady = state.map !== "city";
-    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", onCondition: (condition) => world?.setWeather(condition) });
+    const overcast = localStorage.getItem("apex_sky") !== "live";
+    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, onCondition: (condition) => world?.setWeather(condition) });
 
     world = createApexWorld(scene, dirLight, {
       supabaseUrl: SUPABASE_URL,
@@ -451,6 +456,7 @@
       isMobile: isMobileRenderer,
       theme: state.map,
       cityMap: state.cityMap,
+      overcast,
       onDistrictState: (id, status, detail = {}) => {
         const label = ({ frostbay: "FROSTBAY MEGALOPOLIS", "los-angeles": "LOS ANGELES", manhattan: "MANHATTAN", seattle: "SEATTLE" })[id] || id.toUpperCase();
         if (status === "loading") {
@@ -485,7 +491,7 @@
             ? (frostbayGroundY === null ? null : { x: 3.4624, z: -94.1754, y: frostbayGroundY })
             : world.findGroundPosition(box, c.x, c.z);
           if (spawn) {
-            bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
+            bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z); online?.resync();
             groundY = spawn.y;
             previousGroundY = spawn.y;
             bikeRoot.visible = true;
@@ -621,13 +627,13 @@
       getLocalState: () => {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const nitroBoost = input.nitro && speed > 2 && state.fuel > 0 ? 1.24 : 1;
-        const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * dna.spdMult * nitroBoost;
-        const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * nitroBoost;
+        const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * dna.spdMult * nitroBoost * gearingScale(state.gearing).speed;
+        const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * nitroBoost * gearingScale(state.gearing).accel;
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const weatherKind = liveWeather.state.kind;
         const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind });
         const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
-        const turnRate = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25);
+        const turnRate = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         return {
           x: bikeRoot.position.x, z: bikeRoot.position.z, yaw,
           throttle: (input.gas || input.nitro) && state.fuel > 0, brake: input.brake, boost: input.nitro,
@@ -780,7 +786,7 @@
 
     const modal = document.getElementById("modal"), tabBody = document.getElementById("tabBody");
     let activeTab = "dna", paused = false;
-    function openModal(tab = "bikes") { activeTab = tab; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "dna", "paint"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "dna", "paint"].includes(tab)); renderTab(); }
+    function openModal(tab = "bikes") { activeTab = tab; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint"].includes(tab)); renderTab(); }
     const cityQuickBtn = document.getElementById("cityQuickBtn");
     if (cityQuickBtn) {
       cityQuickBtn.textContent = "CITY · " + selectedCity.name.toUpperCase();
@@ -800,12 +806,20 @@
         document.getElementById("bTyre").onclick = () => { const compounds = Object.keys(TYRE_COMPOUNDS); const current = Math.max(0, compounds.indexOf(state.tyreCompound || "street")); state.tyreCompound = compounds[(current + 1) % compounds.length]; saveLocal(); renderTab(); showToast(`${TYRE_COMPOUNDS[state.tyreCompound].label.toUpperCase()} TYRES`); };
         upgrade("eng", ec, "bEng"); upgrade("dmp", dc, "bDmp"); upgrade("brk", bc, "bBrk");
         upgrade("ecu", xc, "bEcu"); upgrade("exhaust", ex, "bExhaust"); upgrade("weight", wc, "bWeight");
+      } else if (activeTab === "setup") {
+        const sliders = [["lean", "Lean speed", "How quickly the bike rolls into a turn."], ["tap", "Steering bite", "How hard a short tap turns."], ["stability", "Stability", "How calm it stays at high speed."]];
+        const slider = (id, title, hint, min, max, value) => `<label class="setup-row"><span><b>${title}</b><em id="v_${id}">${value}</em></span><input type="range" id="r_${id}" min="${min}" max="${max}" value="${value}"><small>${hint}</small></label>`;
+        tabBody.innerHTML = `<div class="dna-grid">${Object.entries(HANDLING_PRESETS).map(([k, p]) => `<button class="dna-card ${["lean", "tap", "stability"].every((n) => state.handling[n] === p[n]) ? "active" : ""}" data-preset="${k}" type="button"><b>${p.name}</b><small>${p.desc}</small></button>`).join("")}</div>${sliders.map(([id, t, h]) => slider(id, t, h, 0, 100, state.handling[id])).join("")}<div class="garage-section-label">FINAL DRIVE</div>${slider("gearing", "Gearing", "Left pulls harder. Right goes faster.", -10, 10, state.gearing)}`;
+        tabBody.querySelectorAll("[data-preset]").forEach((b) => (b.onclick = () => { state.handling = cleanHandling(HANDLING_PRESETS[b.dataset.preset]); saveLocal(); renderTab(); }));
+        for (const [id] of sliders) document.getElementById("r_" + id).oninput = (e) => { state.handling[id] = Number(e.target.value); document.getElementById("v_" + id).textContent = e.target.value; };
+        document.getElementById("r_gearing").oninput = (e) => { state.gearing = cleanGearing(e.target.value); document.getElementById("v_gearing").textContent = state.gearing; };
+        tabBody.querySelectorAll("input[type=range]").forEach((r) => (r.onchange = () => { saveLocal(); renderTab(); }));
       } else if (activeTab === "bikes") {
         const currentBike = BIKES[state.bike] || BIKES[0];
         const currentDna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const selectedTopSpeed = Math.round((currentBike.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * currentDna.spdMult * 3.6);
         const selectedAcceleration = Math.round((currentBike.accel + (state.eng - 1) * 2 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * currentDna.accMult);
-        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">CURRENT MOTORCYCLE</div><h3>${currentBike.name}</h3><div class="garage-stats"><div><strong>${selectedTopSpeed}</strong><span>TOP SPEED · KM/H</span></div><div><strong>${selectedAcceleration}</strong><span>ACCELERATION</span></div><div><strong>${currentBike.price ? "$" + currentBike.price.toLocaleString() : "STARTER"}</strong><span>BIKE VALUE</span></div></div><p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round(b.maxSpd * 3.6); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div><button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
+        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">CURRENT MOTORCYCLE</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round(b.maxSpd * 3.6); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div><button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
       } else if (activeTab === "paint") {
         tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div><button class="pill-btn" id="factoryPaint">FACTORY PAINT</button>`;
@@ -816,8 +830,9 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>World Theme</b><small>Switch between city and winter lighting/weather style</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div><div class="garage-section-label">SELECT YOUR MAP · ONE MAP ACTIVE</div><div class="dna-grid city-map-grid">${CITY_MAPS.map((m) => `<button class="dna-card ${state.cityMap === m.id ? "active" : ""}" data-city-map="${m.id}" type="button"><b>${m.name}</b><small>${m.file}<br>${state.cityMap === m.id ? "CURRENT MAP" : "Tap to load this city"}</small></button>`).join("")}</div><p class="online-note">Only the selected map is loaded, reducing memory and GPU load. Frostbay is the new large highway-and-harbour world. Switching maps restarts the game.</p>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>World Theme</b><small>Switch between city and winter lighting/weather style</small></div><button class="pill-btn" id="bMap">${state.map === "city" ? "City" : "Winter"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${localStorage.getItem("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">SELECT YOUR MAP · ONE MAP ACTIVE</div><div class="dna-grid city-map-grid">${CITY_MAPS.map((m) => `<button class="dna-card ${state.cityMap === m.id ? "active" : ""}" data-city-map="${m.id}" type="button"><b>${m.name}</b><small>${m.file}<br>${state.cityMap === m.id ? "CURRENT MAP" : "Tap to load this city"}</small></button>`).join("")}</div><p class="online-note">Only the selected map is loaded, reducing memory and GPU load. Frostbay is the new large highway-and-harbour world. Switching maps restarts the game.</p>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
+        document.getElementById("bSky").onclick = () => { localStorage.setItem("apex_sky", localStorage.getItem("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
         document.getElementById("bMap").onclick = () => { state.map = state.map === "city" ? "winter" : "city"; saveLocal(); location.reload(); };
         tabBody.querySelectorAll("[data-city-map]").forEach((button) => { button.onclick = () => { const next = button.dataset.cityMap; if (!CITY_MAPS.some((m) => m.id === next) || next === state.cityMap) return; state.cityMap = next; saveLocal(); location.reload(); }; });
         document.getElementById("bSound").onclick = () => { state.engineMode = state.engineMode === "synth" ? "recorded" : "synth"; saveLocal(); renderTab(); };
@@ -903,6 +918,7 @@
       if (hitCar) { hitCar.position.z -= 90; if (hitCar.position.z < -690) hitCar.position.z += 480; hitCar = null; }
       yaw = bikeRoot.rotation.y; liftOffset = 0;
       bikeRoot.position.y = groundY + 0.08;
+      online.resync();
       cam.position.set(bikeRoot.position.x + Math.sin(yaw) * 4.2, bikeRoot.position.y + 2.4, bikeRoot.position.z + Math.cos(yaw) * 4.2);
       safeTime = 2.5;
       showToast("BACK ON THE BIKE", "#4ade80");
@@ -932,7 +948,7 @@
             })()
           : world.findGroundPosition(mapSpawnBounds, 0, 0);
         if (spawn) {
-          bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
+          bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z); online?.resync();
           groundY = previousGroundY = spawn.y;
           bikeRoot.visible = true;
           mapSpawnReady = true;
@@ -947,8 +963,8 @@
       else if (!paused && !appBackgrounded) {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const nitro = input.nitro && speed > 2, boost = nitro ? 1.24 : 1;
-        const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * dna.spdMult * boost;
-        const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * boost;
+        const bikeMaxSpd = (spec.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * dna.spdMult * boost * gearingScale(state.gearing).speed;
+        const baseAccel = (spec.accel + (state.eng - 1) * 2.0 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * dna.accMult * boost * gearingScale(state.gearing).accel;
         const gSpec = GEAR_TABLE[THREE.MathUtils.clamp(gearIdx - 1, 0, 5)];
         const gearCapSpd = manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd;
         const weatherKind = liveWeather.state.kind;
@@ -979,7 +995,7 @@
         refuelBtn.hidden = !riding || !fuelStation || Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY - 0.01;
         refuelBtn.textContent = fuelStation ? `REFUEL · ${Math.ceil(litresNeeded(state.fuel, FUEL_CAPACITY) * FUEL_PRICE_PER_LITRE)}` : "REFUEL";
         const steer = state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
-        const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25);
+        const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         const yawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
         yaw += yawRate * dt;
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
@@ -987,7 +1003,7 @@
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
         bikeRoot.rotation.y = yaw;
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
-        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean, 1 - Math.exp(-7 * dt));
+        bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean, 1 - Math.exp(-leanRate(state.handling) * dt));
         glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, braking: input.brake, wheelie: pitch, dt });
         const previousBikeX = bikeRoot.position.x, previousBikeZ = bikeRoot.position.z;
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
@@ -1015,6 +1031,7 @@
             bikeRoot.position.z = cityHit.z;
             speed *= 0.42;
             if (hitCD <= 0) { hitCD = 0.7; showToast("BUILDING / WALL", "#f87171"); buzz(55); }
+            online.resync();
           }
         }
 

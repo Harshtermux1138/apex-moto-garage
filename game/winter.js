@@ -42,6 +42,31 @@ export function makeWinterSky(cloudOpacity = 0.13) {
   return tex;
 }
 
+export function makeOvercastSky() {
+  const tex = canvasTexture(2048, 1024, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h / 2);
+    grad.addColorStop(0, "#93abc3");
+    grad.addColorStop(0.6, "#bccbd8");
+    grad.addColorStop(1, "#d5dee6");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 170; i++) {
+      const cx = Math.random() * w, cy = 80 + Math.random() * 390, r = 35 + Math.random() * 95;
+      const shade = i % 3 ? "238,242,246" : "150,166,184";
+      for (let j = 0; j < 10; j++) {
+        const x = cx + (Math.random() - 0.5) * r * 3.4, y = cy + (Math.random() - 0.5) * r * 0.5;
+        const puff = g.createRadialGradient(x, y, 0, x, y, r);
+        puff.addColorStop(0, `rgba(${shade},0.11)`);
+        puff.addColorStop(1, `rgba(${shade},0)`);
+        g.fillStyle = puff;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
+  });
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
 export function makeSnowTexture(repeat) {
   const tex = canvasTexture(256, 256, (g, w, h) => {
     g.fillStyle = "#e6edf4";

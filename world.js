@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
 import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
-import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture } from "./game/winter.js";
+import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture, makeOvercastSky } from "./game/winter.js";
 
 function makeRoadTexture() {
   const c = document.createElement("canvas");
@@ -145,6 +145,7 @@ function loadProps(group, rails, winter) {
       for (let z = -204; z - length >= -708; z -= length) {
         const c = z - length / 2;
         if (x > 0 && c - length / 2 < -311 && c + length / 2 > -381) continue; // circuit exit
+        if (x > 0 && c - length / 2 < -248 && c + length / 2 > -272) continue; // east road junction
         spots.push([x, c]);
       }
     }
@@ -165,7 +166,7 @@ function loadProps(group, rails, winter) {
   });
   if (!winter) return;
   loader.load("./glbs/classic-snowman.glb", (gltf) => {
-    for (const [x, z] of [[-20.5, -238], [20.5, -262], [-20.5, -430], [20.5, -540]]) {
+    for (const [x, z] of [[-20.5, -238], [20.5, -232], [-20.5, -430], [20.5, -540]]) {
       const snowman = gltf.scene.clone(true);
       snowman.position.set(x, 0.93, z);
       snowman.rotation.y = x < 0 ? Math.PI / 4 : -Math.PI / 4;
@@ -591,12 +592,26 @@ export function createApexWorld(scene, dirLight, options = {}) {
     winterSky = nextSky;
   }
 
+  let overcastSky = null;
   function applyTimeOfDay() {
     const now = new Date();
     currentHour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     const p = getSkyPaletteByHour(currentHour);
-    isNight = p.isNight;
+    const overcast = options.overcast !== false;
+    isNight = overcast ? false : p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
+    if (overcast) {
+      overcastSky ||= makeOvercastSky();
+      scene.background = overcastSky;
+      scene.backgroundIntensity = 1;
+      scene.fog.color.setHex(0xcbd6e0);
+      scene.fog.density = 0.0021;
+      dirLight.color.setHex(0xeaf0f8);
+      dirLight.intensity = 1.3;
+      streetLamps.forEach((b) => { b.visible = false; });
+      streetLampLights.forEach((light) => { light.visible = false; });
+      return;
+    }
     if (winter) {
       scene.background = winterSky;
       const weatherDim = weatherKind === "storm" ? 0.52 : weatherKind === "rain" ? 0.7 : weatherKind === "cloud" ? 0.84 : weatherKind === "snow" ? 0.82 : 1;
