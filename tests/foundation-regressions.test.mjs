@@ -61,14 +61,15 @@ test("multiplayer uses shared motorcycle physics and reconciles local server sna
   assert.ok(html.includes("if (serverSnapshot && now - serverSnapshot.receivedAt < 500)"));
 });
 
-test("Render Docker context includes the shared physics module without uploading game assets", async () => {
+test("Render Docker context includes shared physics and excludes large model assets", async () => {
   const render = await read("../render.yaml");
   const docker = await read("../server/Dockerfile");
   const ignore = await read("../.dockerignore");
   assert.ok(render.includes("dockerContext: ."));
   assert.ok(docker.includes("COPY game/bike-physics.mjs /game/bike-physics.mjs"));
-  assert.ok(ignore.includes("!game/bike-physics.mjs"));
-  assert.ok(!ignore.includes("!glbs"));
+  assert.ok(ignore.includes("glbs/"));
+  assert.ok(ignore.includes("node_modules"));
+  assert.ok(!ignore.startsWith("**"));
 });
 
 test("one live weather system drives precipitation and world wetness", async () => {
