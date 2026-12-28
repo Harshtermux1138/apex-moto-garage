@@ -504,3 +504,13 @@ test("crash motion uses impact direction and bounded angular dynamics", async ()
   assert.ok(html.includes("crash.start(speed, yaw, impactNormal)"));
   assert.ok(dynamics.includes("const rollTarget = direction * 1.42"));
 });
+
+
+test("dashboard displays live ABS and traction-control intervention", async () => {
+  const html = await read("../index.html");
+  const css = await read("../style.css");
+  assert.ok(html.includes('id="assistHud"'));
+  assert.ok(html.includes('assistHud.dataset.abs = braking.absActive'));
+  assert.ok(html.includes('assistHud.dataset.tc = tyreResponse.intervention'));
+  assert.ok(css.includes(".assist-hud[data-abs=\"active\"]"));
+});
