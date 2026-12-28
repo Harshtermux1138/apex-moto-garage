@@ -440,6 +440,38 @@ export function createApexWorld(scene, dirLight, options = {}) {
   addConnector(1750, -260, 1750, -140, 16);
   addConnector(1750, -260, 2070, -260, 22);
   addConnector(2070, -260, 2070, -140, 16);
+  const fuelStations = [];
+  function addFuelStation(x, z, label) {
+    const station = new THREE.Group();
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, metalness: 0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.48 });
+    const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.34, metalness: 0.18 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.5, metalness: 0.32 });
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(12, 0.45, 8), canopyMat);
+    canopy.position.y = 4.4; canopy.castShadow = true; station.add(canopy);
+    for (const px of [-5.2, 5.2]) for (const pz of [-3.2, 3.2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.2, 0.24), trimMat);
+      post.position.set(px, 2.1, pz); post.castShadow = true; station.add(post);
+    }
+    for (const px of [-2.4, 2.4]) {
+      const pump = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.45, 0.7), pumpMat);
+      body.position.y = 0.95; body.castShadow = true; pump.add(body);
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, 0.035), darkMat);
+      screen.position.set(0, 1.27, -0.36); pump.add(screen);
+      const hose = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 6, 12, Math.PI), darkMat);
+      hose.position.set(0.46, 0.9, 0); hose.rotation.z = Math.PI / 2; pump.add(hose);
+      pump.position.set(px, 0, 0); station.add(pump);
+    }
+    station.position.set(x, 0, z);
+    fallbackGroup.add(station);
+    fuelStations.push({ x, z, label, radius: 19 });
+  }
+  addFuelStation(25, -90, "Downtown Fuel");
+  addFuelStation(-25, -500, "Highway Fuel");
+  addFuelStation(945, -260, "Mountain Fuel");
+  addFuelStation(2040, -140, "Snow Town Fuel");
+
 
   const winterSky = winter ? makeWinterSky() : null;
 
@@ -509,6 +541,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   return {
     track,
     traffic,
+    fuelStations,
     isCustomMapLoaded,
     getGroundHeight,
     setWeather,
