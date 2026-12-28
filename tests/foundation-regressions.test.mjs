@@ -777,3 +777,9 @@ test("expanded procedural minimap shows the full fixed north-up city and curved 
   assert.ok(gps.includes("FULL CITY • 2 LEVELS"));
   assert.ok(gps.includes("rampCurve([0,-520]"));
 });
+
+test("procedural city uses the two-lane central boulevard for moving fallback traffic", async () => {
+  const world = await read("../world.js");
+  assert.ok(world.includes('selectedMapId === "procedural-mega-city"'));
+  assert.ok(world.includes("car.visible = options.theme !== \"city\" || selectedMapId === \"procedural-mega-city\";"));
+});
