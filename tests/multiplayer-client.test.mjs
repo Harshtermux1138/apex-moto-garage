@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MultiplayerClient } from "../game/multiplayer-client.mjs";
 
-test("multiplayer adapter requires a configured server and authenticated token", async () => {
-  const missingUrl = new MultiplayerClient({ url: "", getAccessToken: async () => "token" });
+test("multiplayer adapter requires a configured server and a local guest identity", async () => {
+  const missingUrl = new MultiplayerClient({ url: "", guestToken: "A".repeat(43) });
   await assert.rejects(missingUrl.connect(), /URL is not configured/);
-  const missingToken = new MultiplayerClient({ url: "wss://example.test", getAccessToken: async () => null });
-  await assert.rejects(missingToken.connect(), /Sign in/);
+  const missingGuest = new MultiplayerClient({ url: "wss://example.test" });
+  await assert.rejects(missingGuest.connect(), /Guest identity is unavailable/);
 });
 
 test("multiplayer input payload is clamped and sanitized", () => {
