@@ -768,6 +768,8 @@ test("procedural mega city has detailed grass, layered trees, facade architectur
   assert.ok(city.includes("new THREE.SphereGeometry(3.5, 12, 9)"));
   assert.ok(city.includes("addCurvedRamp([0,-520]"));
   assert.ok(city.includes("addCurvedRamp([0,520]"));
+  assert.ok(city.includes("for (const path of curvedRampPaths)"));
+  assert.ok(city.includes("Edge lines and dashed centre markings follow the curved ramp elevation."));
   assert.ok(city.includes("Procedural_Instanced_Curved_Ramp_Piers"));
   assert.ok(city.includes('"curved-ramp-pier"'));
   assert.ok(city.includes("crossDeckHeight - deckHeight"));
