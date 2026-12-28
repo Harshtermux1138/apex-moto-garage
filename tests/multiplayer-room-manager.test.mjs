@@ -21,6 +21,16 @@ test("quick match reuses open public rooms but never private rooms", () => {
   assert.equal(second.privateRoom, false);
 });
 
+test("quick match never places riders into a shared open-world shard", () => {
+  const manager = new RoomManager({ maxPlayers: 4 });
+  const world = manager.joinWorld(user("world-rider"), { worldId: "global" });
+  const match = manager.quickMatch(user("match-rider"));
+  assert.notEqual(match.roomId, world.roomId);
+  assert.equal(match.worldId, null);
+  assert.equal(manager.roomForUser("world-rider").worldId, "global");
+  assert.equal(manager.roomForUser("match-rider").worldId, null);
+});
+
 test("server simulates player motion from bounded input, not client position", () => {
   const manager = new RoomManager();
   manager.createRoom(user("one"));
