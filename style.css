@@ -433,3 +433,7 @@ body:has(#modal.garage.open)>*:not(#modal):not(#c):not(script){visibility:hidden
 .left-rail{display:none!important}
 .wallet-row{position:fixed!important;top:calc(env(safe-area-inset-top,0px) + 8px)!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%) scale(.85)!important;transform-origin:top center}
 body.hud-hidden #menuBtn{opacity:.5}
+
+/* Live rider-assistance telemetry */
+.assist-hud{position:absolute;top:0;left:50%;transform:translateX(-50%);white-space:nowrap;padding:4px 8px;border:1px solid rgba(148,163,184,.28);border-radius:6px;background:rgba(5,10,18,.78);color:#94a3b8;font:800 8px/1.2 system-ui,sans-serif;letter-spacing:.7px;text-shadow:0 1px 2px #000}
+.assist-hud[data-abs="active"],.assist-hud[data-tc="active"]{border-color:rgba(250,204,21,.65);color:#fde68a}
