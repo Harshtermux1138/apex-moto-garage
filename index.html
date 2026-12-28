@@ -474,8 +474,15 @@
           // entry. The authored snow blanket sits several metres below the deck,
           // so a generic bounds-centre search would spawn under the highway.
           // Exact centroid of a verified triangle in the GLB asphalt index buffer.
+          const frostbayGroundY = mapId === "frostbay"
+            ? world.getGroundHeight(3.4624, -94.1754, 12)
+            : null;
+          // Do not mark the bike spawned from a guessed deck height. If the
+          // asphalt ray misses during initial GLB setup, let the retry loop
+          // wait for a real surface hit instead of placing the bike in mid-air
+          // or below the map.
           const spawn = mapId === "frostbay"
-            ? { x: 3.4624, z: -94.1754, y: world.getGroundHeight(3.4624, -94.1754, 12) ?? 11.4374 }
+            ? (frostbayGroundY === null ? null : { x: 3.4624, z: -94.1754, y: frostbayGroundY })
             : world.findGroundPosition(box, c.x, c.z);
           if (spawn) {
             bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z);
