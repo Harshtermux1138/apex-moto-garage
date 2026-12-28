@@ -317,7 +317,7 @@ test("remote multiplayer riders use active-map ground height instead of a fixed 
   assert.ok(online.includes("getGroundHeight = () => null"));
   assert.ok(online.includes("const sampledHeight = getGroundHeight(remoteX, remoteZ)"));
   assert.ok(online.includes("item.root.visible = player.connected !== false && item.groundY !== null"));
-  assert.ok(online.includes("groundY + 0.12"));
+  assert.ok(online.includes("groundY + THREE.MathUtils.clamp(Number(player.yOffset) || 0, -0.5, 8) + 0.12"));
   assert.ok(online.includes("now - item.lastGroundSampleAt > 250"));
   assert.ok(!online.includes("item.target.set(Number(player.x) || 0, 0.08"));
   assert.ok(html.includes("getGroundHeight: (x, z) => world.getGroundHeight(x, z, 18)"));
