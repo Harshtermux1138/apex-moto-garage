@@ -338,6 +338,18 @@
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileRenderer, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
+    // Optional on-device performance HUD: append ?perf=1 to the game URL.
+    const perfHud = new URLSearchParams(location.search).has("perf") ? (() => {
+      const el = document.createElement("div");
+      el.id = "apex-perf-hud";
+      el.style.cssText = "position:fixed;z-index:99999;top:8px;left:8px;padding:8px 10px;background:rgba(0,0,0,.82);color:#9ff;font:12px/1.45 monospace;border:1px solid rgba(120,220,255,.45);border-radius:7px;pointer-events:none;white-space:pre";
+      el.textContent = "APEX PERFORMANCE";
+      document.body.appendChild(el);
+      return el;
+    })() : null;
+    let perfHudLast = performance.now();
+    let perfHudFrames = 0;
+    let perfHudFps = 0;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1015,6 +1027,23 @@
       // Render on every display refresh. The adaptive quality controller
       // adjusts resolution/shadows instead of imposing a 30 FPS mobile cap.
       renderer.render(scene, cam);
+      if (perfHud) {
+        perfHudFrames++;
+        if (now - perfHudLast >= 500) {
+          perfHudFps = Math.round(perfHudFrames * 1000 / Math.max(1, now - perfHudLast));
+          perfHudFrames = 0;
+          perfHudLast = now;
+          const info = renderer.info;
+          perfHud.textContent = [
+            "APEX PERFORMANCE",
+            "FPS: " + perfHudFps + " | frame: " + frameMs.toFixed(1) + " ms",
+            "Quality: " + realismController.quality,
+            "Draw calls: " + info.render.calls,
+            "Triangles: " + info.render.triangles.toLocaleString(),
+            "Geometries: " + info.memory.geometries + " | textures: " + info.memory.textures
+          ].join("\\n");
+        }
+      }
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
