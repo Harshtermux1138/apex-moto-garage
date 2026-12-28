@@ -308,7 +308,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   ground.receiveShadow = true;
   root.add(ground);
 
-  const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const buildingGeometry = new THREE.CylinderGeometry(0.72, 0.84, 1, 8, 1);
   const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.04, vertexColors: true });
   const maxBuildings = 180;
   const buildings = new THREE.InstancedMesh(buildingGeometry, buildingMaterial, maxBuildings);
@@ -404,7 +404,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
           const fx = x - width * 0.38 + fin * (width * 0.76 / 3);
           for (const side of [-1, 1]) {
             const fi = buildingCount * 8 + fin * 2 + (side > 0 ? 1 : 0);
-            dummy.position.set(fx, height * 0.52, z + side * (depth / 2 + 0.24));
+            dummy.position.set(fx, height * 0.52, z + side * (depth * 0.36 + 0.24));
             dummy.scale.set(0.72, Math.max(8, height * 0.92), 0.38);
             dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
             facadeFins.setMatrixAt(fi, dummy.matrix);
@@ -434,7 +434,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
             const wy = floor * (height / floors) + 2.2;
             for (const side of [-1, 1]) {
               if (windowCount >= 12000) break;
-              dummy.position.set(wx, wy, z + side * (depth / 2 + 0.07));
+              dummy.position.set(wx, wy, z + side * (depth * 0.36 + 0.07));
               dummy.scale.set(2.2, 1.25, 0.12);
               dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
               windows.setMatrixAt(windowCount, dummy.matrix);
@@ -500,9 +500,9 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.62, 4.8, 8),
     new THREE.MeshStandardMaterial({ color: 0x80624b, roughness: 1 }), treeSites.length);
   const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x4f8757, roughness: 1 });
-  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(3.5, 12, 9), crownMaterial, treeSites.length);
-  const crownClusters = new THREE.InstancedMesh(new THREE.SphereGeometry(2.15, 10, 8),
-    new THREE.MeshStandardMaterial({ color: 0x659b5e, roughness: 1 }), treeSites.length * 2);
+  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(4.2, 16, 12), crownMaterial, treeSites.length);
+  const crownClusters = new THREE.InstancedMesh(new THREE.SphereGeometry(2.55, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0x659b5e, roughness: 1 }), treeSites.length * 3);
   const branchGeometry = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5);
   const branches = new THREE.InstancedMesh(branchGeometry,
     new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 2);
@@ -510,14 +510,14 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const [x, z] = treeSites[i], scale = 0.8 + random() * 0.7;
     dummy.position.set(x, 2.4, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
     dummy.position.set(x, 6.1 * scale, z); dummy.scale.set(1.12 * scale, 1.2 * scale, 1.08 * scale); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
-    for (let side = 0; side < 2; side++) {
-      const angle = side * Math.PI + 0.45;
-      dummy.position.set(x + Math.cos(angle) * 1.65 * scale, 6.2 * scale, z + Math.sin(angle) * 1.65 * scale);
-      dummy.scale.set(1.0 * scale, 0.88 * scale, 1.0 * scale); dummy.updateMatrix();
-      crownClusters.setMatrixAt(i * 2 + side, dummy.matrix);
-      dummy.position.set(x + Math.cos(angle) * 0.72 * scale, 4.2 * scale, z + Math.sin(angle) * 0.72 * scale);
-      dummy.scale.set(0.8 * scale, 1.35 * scale, 0.8 * scale); dummy.rotation.set(0, 0, Math.PI / 4);
-      dummy.updateMatrix(); branches.setMatrixAt(i * 2 + side, dummy.matrix);
+    for (let side = 0; side < 3; side++) {
+      const angle = side * (Math.PI * 2 / 3) + 0.45;
+      dummy.position.set(x + Math.cos(angle) * 1.85 * scale, (5.8 + (side % 2) * 1.05) * scale, z + Math.sin(angle) * 1.85 * scale);
+      dummy.scale.set(1.12 * scale, 0.92 * scale, 1.08 * scale); dummy.rotation.set(0, angle * 0.2, 0); dummy.updateMatrix();
+      crownClusters.setMatrixAt(i * 3 + side, dummy.matrix);
+      dummy.position.set(x + Math.cos(angle) * 0.9 * scale, 4.1 * scale, z + Math.sin(angle) * 0.9 * scale);
+      dummy.scale.set(0.78 * scale, 1.42 * scale, 0.78 * scale); dummy.rotation.set(Math.sin(angle) * 0.45, 0, Math.cos(angle) * 0.45);
+      dummy.updateMatrix(); branches.setMatrixAt(i * 3 + side, dummy.matrix);
     }
   }
   trunks.instanceMatrix.needsUpdate = true;
@@ -530,9 +530,9 @@ export function buildProceduralCity(THREE, roadMaterial) {
 
   // One instanced grass-blade batch adds actual 3D tufts to verges and park
   // parcels. Road corridors and the outer circuit stay clear for riding.
-  const grassBladeCount = 5200;
+  const grassBladeCount = 6800;
   const grassBlades = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.11, 0.72, 0.11),
+    new THREE.ConeGeometry(0.13, 0.82, 4),
     new THREE.MeshStandardMaterial({ color: 0x8bad61, roughness: 1 }), grassBladeCount
   );
   grassBlades.name = "Procedural_Instanced_Grass_Blades";
@@ -546,7 +546,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     if (Math.abs(x) < 30 || Math.abs(z) < 30) continue;
     dummy.position.set(x, -0.05, z);
     const height = 0.35 + random() * 0.65;
-    dummy.scale.set(0.7 + random() * 0.8, height, 0.7 + random() * 0.8);
+    dummy.scale.set(0.72 + random() * 0.62, height, 0.72 + random() * 0.62);
     dummy.rotation.set((random() - 0.5) * 0.2, random() * Math.PI, (random() - 0.5) * 0.2);
     dummy.updateMatrix(); grassBlades.setMatrixAt(placedGrass++, dummy.matrix);
   }
