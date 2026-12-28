@@ -38,52 +38,26 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
   const root = document.createElement("section");
   root.id = "onlinePanel";
   root.innerHTML = `
-    <div class="online-card">
-      <header class="online-header"><div><small>APEX MOTO GARAGE</small><h2>ONLINE RIDERS</h2></div><button type="button" data-close aria-label="Close">×</button></header>
-      <div class="online-status" id="onlineStatus">Checking services…</div>
-      <div id="authView">
-        <p class="online-note">Your Rider ID is created automatically. If you already have one, restore it below.</p>
-        <div id="accountError" class="online-note"></div>
-        <div class="online-room">
-          <label>Rider ID<input id="onlineRecoverId" maxlength="12" autocomplete="off" placeholder="APX-XXXXXXXX"></label>
-          <label>Recovery code<input id="onlineRecoverCode" maxlength="26" autocomplete="off" autocapitalize="characters" placeholder="26-character code"></label>
-          <button id="onlineRecover" type="button" class="secondary full">Restore my Rider account</button>
-        </div>
-      </div>
-      <div id="roomView" hidden>
-        <div class="online-account"><span id="onlineAccountName">Rider</span><button id="onlineSignOut" type="button" class="secondary small">Switch Rider</button></div>
-        <div id="newRiderRecovery" class="online-room" hidden>
-          <strong>Save your recovery code now</strong>
-          <p>This is the only time it will be shown. Keep it private. You need it to restore this Rider ID on another phone.</p>
-          <div class="online-room-title"><span>YOUR RIDER ID</span><strong id="onlineRiderId"></strong></div>
-          <code id="onlineRecoveryCode" class="online-recovery-code"></code>
-          <button id="onlineCopyRecovery" type="button" class="secondary full">Copy Rider ID and recovery code</button>
-          <button id="onlineDismissRecovery" type="button" class="full">I have saved my recovery code</button>
-        </div>
-        <div id="switchRiderPanel" class="online-room" hidden>
-          <p>Restore a different player account on this device.</p>
-          <label>Rider ID<input id="onlineSwitchId" maxlength="12" autocomplete="off" placeholder="APX-XXXXXXXX"></label>
-          <label>Recovery code<input id="onlineSwitchCode" maxlength="26" autocomplete="off" autocapitalize="characters" placeholder="26-character code"></label>
-          <button id="onlineSwitch" type="button" class="secondary full">Restore Rider</button>
-        </div>
+    <div class="online-card"><header class="online-header"><div><small>APEX MOTO GARAGE</small><h2>ONLINE RIDERS</h2></div><button type="button" data-close aria-label="Close">×</button></header>
+      <div class="online-status" id="onlineStatus">Joining as guest…</div><div id="roomView">
+        <div class="online-account"><span id="onlineAccountName">Guest Rider</span><span class="online-note">GUEST · NO LOGIN REQUIRED</span></div>
         <div class="online-actions"><button id="onlineCreate" type="button">Create private room</button><button id="onlineQuick" type="button" class="secondary">Quick match</button></div>
-        <label>Invite code<input id="onlineCode" maxlength="6" autocapitalize="characters" placeholder="6-character code"></label>
-        <button id="onlineJoin" type="button" class="secondary full">Join with code</button>
-        <div id="onlineRoom" class="online-room" hidden>
-          <div class="online-room-title"><span>YOUR ROOM</span><strong id="onlineRoomCode">------</strong></div>
-          <button id="onlineCopy" type="button" class="secondary full">Copy invite code</button>
-          <p id="onlineRoomCount">Waiting for riders…</p>
-          <ul id="onlinePlayers"></ul>
-          <button id="onlineLeave" type="button" class="danger full">Leave room</button>
-        </div>
-      </div>
-      <p class="online-foot">Private rooms and quick match use the same live server. Remote riders are shown in the 3D world.</p>
-    </div>`;
+        <label>Invite code<input id="onlineCode" maxlength="6" autocapitalize="characters" placeholder="6-character code"></label><button id="onlineJoin" type="button" class="secondary full">Join with code</button>
+        <div id="onlineRoom" class="online-room" hidden><div class="online-room-title"><span>YOUR ROOM</span><strong id="onlineRoomCode">------</strong></div><button id="onlineCopy" type="button" class="secondary full">Copy invite code</button><p id="onlineRoomCount">Waiting for riders…</p><ul id="onlinePlayers"></ul><button id="onlineLeave" type="button" class="danger full">Leave room</button></div>
+      </div><p class="online-foot">No email, password, or Supabase sign-in is needed to ride online. Guest identity is saved on this device. Private rooms and invite codes are optional.</p>
+    </div>`
   document.body.append(root);
   const $ = (id) => root.querySelector("#" + id);
   const status = $("onlineStatus");
-  const authView = $("authView"), roomView = $("roomView"), roomBox = $("onlineRoom");
-  let supabase = riderAccount?.supabase || null, client = null, session = null, room = null, lastInputAt = 0, spawnSent = false;
+  const roomBox = $("onlineRoom");
+  let client = null, room = null, lastInputAt = 0, spawnSent = false;
+  function guestIdentity() {
+    const key = "apex_guest_identity";
+    try { const saved = JSON.parse(localStorage.getItem(key) || "null"); if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved.id) && typeof saved.name === "string") return saved; } catch {}
+    const id = globalThis.crypto?.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c==="x"?r:(r&3|8)).toString(16); });
+    const identity = { id, name: `RIDER-${id.slice(0,6).toUpperCase()}` }; localStorage.setItem(key, JSON.stringify(identity)); return identity;
+  }
+  const guest = guestIdentity(); $("onlineAccountName").textContent = `${guest.name} · GUEST`;
   const remotes = new Map();
   const roomWaiters = [];
   const canConnect = /^wss:\/\//i.test(serverUrl || "");
@@ -102,13 +76,6 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
       li.textContent = `${player.name || "Rider"}${player.connected ? "" : " · reconnecting"}`;
       return li;
     }));
-  }
-  function showAccount(user) {
-    authView.hidden = !!user;
-    roomView.hidden = !user;
-    const riderId = user?.user_metadata?.rider_id || riderAccount?.riderId || "Rider ID unavailable";
-    $("onlineAccountName").textContent = `${user?.user_metadata?.display_name || "Rider"} · ${riderId}`;
-    $("onlineSignOut").textContent = "Switch Rider";
   }
   function clearRemotes() {
     for (const item of remotes.values()) scene.remove(item.root);
@@ -149,25 +116,10 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     }
   }
   async function ensureClient() {
-    if (!supabase) throw new Error("Supabase authentication is not configured");
-    // Re-read the persisted Supabase session at action time. The lobby can render
-    // an account from the auth callback while the local session variable is stale
-    // (notably when a PWABuilder/TWA app resumes from the background).
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw error;
-    session = data.session || null;
-    showAccount(session?.user);
-    if (!session) throw new Error("Your rider session has expired. Please sign in again.");
-    if (!canConnect) throw new Error("Render server URL is not configured yet. Deploy the server, then set MULTIPLAYER_SERVER_URL.");
-    if (!client) {
-      client = new MultiplayerClient({
-        url: serverUrl,
-        getAccessToken: async () => (await supabase.auth.getSession()).data.session?.access_token,
-        displayName: session.user?.user_metadata?.display_name || "Rider",
-        onMessage: handleMessage,
-        onStatus: (value) => { if (value === "disconnected") { room = null; renderRoom(); clearRemotes(); setStatus("Disconnected from multiplayer", "error"); for (const waiter of roomWaiters.splice(0)) { clearTimeout(waiter.timer); waiter.reject(new Error("Multiplayer connection closed")); } } }
-      });
-    }
+    if (!canConnect) throw new Error("Multiplayer server URL is not configured. Try again later.");
+    if (!client) client = new MultiplayerClient({ url: serverUrl, guestId: guest.id, displayName: guest.name, onMessage: handleMessage,
+      onStatus: (value) => { if (value === "disconnected") { room = null; renderRoom(); clearRemotes(); setStatus("Disconnected from multiplayer", "error"); for (const waiter of roomWaiters.splice(0)) { clearTimeout(waiter.timer); waiter.reject(new Error("Multiplayer connection closed")); } } }
+    });
     return client;
   }
   async function connect() {
@@ -208,59 +160,9 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     catch (error) { setStatus(error?.message || "Could not complete online action", "error"); }
   }
 
-  if (supabase) {
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) setStatus(error.message, "error");
-      session = data.session || null;
-      showAccount(session?.user);
-      if (!session) setStatus(riderAccountError?.message || "Restore your Rider ID to continue.", "error");
-      else {
-        setStatus(canConnect ? "Rider ID ready · joining shared world…" : "Rider ID ready · multiplayer server unavailable", canConnect ? "good" : "warning");
-        if (canConnect) enterGame().catch((joinError) => { setStatus(joinError?.message || "Multiplayer unavailable", "error"); root.classList.add("open"); });
-      }
-      const code = riderAccount?.newRecoveryCode;
-      if (code && session) {
-        $("onlineRiderId").textContent = riderAccount.riderId;
-        $("onlineRecoveryCode").textContent = code;
-        $("newRiderRecovery").hidden = false;
-      }
-    });
-    supabase.auth.onAuthStateChange((_event, nextSession) => {
-      session = nextSession;
-      showAccount(nextSession?.user);
-      if (!nextSession) { client?.disconnect(); client = null; room = null; clearRemotes(); renderRoom(); }
-      if (nextSession && !canConnect) setStatus("Rider ID ready · multiplayer server unavailable", "warning");
-    });
-  } else {
-    setStatus(riderAccountError?.message || "Rider identity service is unavailable", "error");
-    $("accountError").textContent = riderAccountError?.message || "Reload the game to retry automatic Rider ID creation.";
-  }
+  setStatus(canConnect ? "Guest ready · joining shared world…" : "Multiplayer server unavailable", canConnect ? "good" : "warning");
+  if (canConnect) enterGame().catch((error) => { setStatus(error?.message || "Multiplayer unavailable", "error"); root.classList.add("open"); });
 
-  async function restoreRider(id, code) {
-    if (!riderAccount) throw new Error("Rider identity service is unavailable. Reload and try again.");
-    client?.disconnect(); client = null;
-    await riderAccount.recover(id, code);
-    const cloud = await riderAccount.loadSave();
-    if (cloud?.saveData) {
-      localStorage.setItem("apex_save", JSON.stringify(cloud.saveData));
-      localStorage.setItem("apex_save_updated_at", String(Date.now()));
-    } else {
-      localStorage.removeItem("apex_save");
-      localStorage.removeItem("apex_save_updated_at");
-    }
-    location.reload();
-  }
-  $("onlineRecover").onclick = () => runAction(async () => { await restoreRider($("onlineRecoverId").value, $("onlineRecoverCode").value); });
-  $("onlineSignOut").onclick = () => { $("switchRiderPanel").hidden = !$("switchRiderPanel").hidden; };
-  $("onlineSwitch").onclick = () => runAction(async () => { await restoreRider($("onlineSwitchId").value, $("onlineSwitchCode").value); });
-  $("onlineCopyRecovery").onclick = async () => {
-    const code = riderAccount?.newRecoveryCode;
-    if (!code) return;
-    const bundle = riderAccount.riderId + "\n" + code;
-    try { await navigator.clipboard.writeText(bundle); setStatus("Rider ID and recovery code copied. Store them privately.", "good"); }
-    catch { setStatus("Copy your Rider ID and recovery code manually.", "warning"); }
-  };
-  $("onlineDismissRecovery").onclick = () => { $("newRiderRecovery").hidden = true; setStatus("Rider ID secured. Cloud saves are automatic.", "good"); };
   $("onlineCreate").onclick = () => runAction(async () => { const c = await connect(); c.createRoom(); setStatus("Creating private room…"); });
   $("onlineQuick").onclick = () => runAction(async () => { const c = await connect(); c.quickMatch(); setStatus("Finding riders…"); });
   $("onlineJoin").onclick = () => runAction(async () => {
@@ -274,17 +176,11 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     try { await navigator.clipboard.writeText(room.code); setStatus("Invite code copied", "good"); }
     catch { $("onlineCode").value = room.code; $("onlineCode").select(); setStatus("Select and copy the invite code"); }
   };
-  const closePanel = () => {
-    if (riderAccount?.newRecoveryCode && !$("newRiderRecovery").hidden) {
-      setStatus("Save your Rider ID and recovery code before closing this screen.", "warning");
-      return;
-    }
-    root.classList.remove("open");
-  };
+  const closePanel = () => { root.classList.remove("open"); };
   root.querySelector("[data-close]").onclick = closePanel;
   root.addEventListener("click", (event) => { if (event.target === root) closePanel(); });
   $("onlineCreate").disabled = $("onlineQuick").disabled = $("onlineJoin").disabled = !canConnect;
-  if (!canConnect) setStatus("Auth is ready, but set the Render WSS URL to enable rooms.", "warning");
+  if (!canConnect) setStatus("Multiplayer server is unavailable. Try again shortly.", "warning");
 
   return {
     open() { root.classList.add("open"); },
