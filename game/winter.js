@@ -19,7 +19,7 @@ function speckle(g, w, h, colors, n, size = 2) {
   }
 }
 
-export function makeWinterSky() {
+export function makeWinterSky(cloudOpacity = 0.13) {
   const tex = canvasTexture(2048, 1024, (g, w, h) => {
     const grad = g.createLinearGradient(0, 0, 0, h / 2);
     grad.addColorStop(0, "#25558f");
@@ -31,7 +31,7 @@ export function makeWinterSky() {
       for (let j = 0; j < 14; j++) {
         const x = cx + (Math.random() - 0.5) * r * 3, y = cy + (Math.random() - 0.5) * r * 0.5;
         const puff = g.createRadialGradient(x, y, 0, x, y, r);
-        puff.addColorStop(0, "rgba(255,255,255,0.13)");
+        puff.addColorStop(0, `rgba(255,255,255,${cloudOpacity})`);
         puff.addColorStop(1, "rgba(255,255,255,0)");
         g.fillStyle = puff;
         g.fillRect(x - r, y - r, r * 2, r * 2);

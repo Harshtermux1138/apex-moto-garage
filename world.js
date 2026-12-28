@@ -317,6 +317,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
   for (let i = 0; i < 10; i++) {
     const car = buildCar(colors[i % colors.length]);
     car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44);
+    // buildCar faces the highway's -Z direction; keep initial traffic aligned.
+    car.rotation.y = 0;
     car.userData = { spd: 14 + (i % 4) * 3.5, passed: false };
     fallbackGroup.add(car);
     traffic.push(car);
@@ -469,7 +471,17 @@ export function createApexWorld(scene, dirLight, options = {}) {
   addFuelStation(2040, -140, "Snow Town Fuel");
 
 
-  const winterSky = winter ? makeWinterSky() : null;
+  let weatherKind = "clear";
+  let winterSky = winter ? makeWinterSky(0.025) : null;
+
+  function updateWinterSky() {
+    if (!winter) return;
+    const cloudOpacity = ({ clear: 0.025, partly: 0.055, cloud: 0.13, rain: 0.2, storm: 0.24, snow: 0.18 })[weatherKind] ?? 0.1;
+    const nextSky = makeWinterSky(cloudOpacity);
+    if (scene.background === winterSky) scene.background = nextSky;
+    winterSky?.dispose?.();
+    winterSky = nextSky;
+  }
 
   function applyTimeOfDay() {
     const now = new Date();
@@ -479,28 +491,33 @@ export function createApexWorld(scene, dirLight, options = {}) {
     environment.setWetness(!winter && isRaining ? 1 : 0);
     if (winter) {
       scene.background = winterSky;
-      scene.backgroundIntensity = isNight ? 0.34 : 0.95;
-      scene.fog.color.setHex(isNight ? 0x17243a : 0xcfdcea);
-      scene.fog.density = isRaining ? 0.0028 : isNight ? 0.00155 : 0.0011;
-      dirLight.color.setHex(isNight ? 0x93c5fd : 0xfff4e0);
-      dirLight.intensity = (isNight ? 0.62 : 1.9) * (isRaining ? 0.65 : 1);
+      const weatherDim = weatherKind === "storm" ? 0.52 : weatherKind === "rain" ? 0.7 : weatherKind === "cloud" ? 0.84 : weatherKind === "snow" ? 0.82 : 1;
+      scene.backgroundIntensity = (isNight ? 0.34 : 1.05) * weatherDim;
+      const winterFog = weatherKind === "storm" ? 0x8293a5 : weatherKind === "cloud" ? 0xb8c6d4 : weatherKind === "snow" ? 0xc4d2df : 0xdce9f5;
+      scene.fog.color.setHex(isNight ? 0x17243a : winterFog);
+      scene.fog.density = weatherKind === "storm" ? 0.0025 : weatherKind === "rain" ? 0.0019 : isNight ? 0.00155 : 0.00085;
+      dirLight.color.setHex(isNight ? 0x93c5fd : weatherKind === "cloud" || weatherKind === "storm" ? 0xcbd7e4 : 0xfff4e0);
+      dirLight.intensity = (isNight ? 0.62 : 1.9) * weatherDim;
       streetLamps.forEach((b) => { b.visible = isNight; });
       streetLampLights.forEach((light) => { light.visible = isNight; });
       return;
     }
+    const weatherDim = weatherKind === "storm" ? 0.48 : weatherKind === "rain" ? 0.68 : weatherKind === "cloud" ? 0.82 : weatherKind === "snow" ? 0.84 : 1;
+    const weatherFog = weatherKind === "storm" ? 0x465665 : weatherKind === "rain" ? 0x586b7a : weatherKind === "cloud" ? 0x8296a8 : p.fog;
     scene.backgroundIntensity = 1;
-    if (scene.background?.userData?.key !== p.sky) {
+    const skyKey = p.sky + "-" + weatherKind;
+    if (scene.background?.userData?.key !== skyKey) {
       scene.background?.dispose?.();
-      scene.background = makeSky(new THREE.Color(p.sky).multiplyScalar(0.55).getHex(), p.fog);
-      scene.background.userData.key = p.sky;
+      scene.background = makeSky(new THREE.Color(p.sky).multiplyScalar(0.55 * weatherDim).getHex(), weatherFog);
+      scene.background.userData.key = skyKey;
     }
     if (scene.fog) {
-      scene.fog.color.setHex(p.fog);
-      scene.fog.density = isRaining ? 0.0028 : p.isNight ? 0.0014 : 0.001;
+      scene.fog.color.setHex(weatherFog);
+      scene.fog.density = isRaining ? 0.0028 : weatherKind === "cloud" ? 0.0015 : p.isNight ? 0.0014 : 0.001;
     }
     if (dirLight) {
-      dirLight.color.setHex(p.sun);
-      dirLight.intensity = isRaining ? p.sunInt * 0.65 : p.sunInt;
+      dirLight.color.setHex(weatherKind === "clear" ? p.sun : 0xcbd7e4);
+      dirLight.intensity = p.sunInt * weatherDim;
     }
     const lampsOn = isNight || isRaining;
     streetLamps.forEach((b) => { b.visible = lampsOn; });
@@ -513,7 +530,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
   applyTimeOfDay();
 
   function setWeather(condition = {}) {
-    isRaining = !winter && (condition.kind === "rain" || condition.kind === "storm");
+    const nextKind = ["clear", "partly", "cloud", "rain", "storm", "snow"].includes(condition.kind)
+      ? condition.kind : "clear";
+    const changed = nextKind !== weatherKind;
+    weatherKind = nextKind;
+    isRaining = !winter && (weatherKind === "rain" || weatherKind === "storm");
+    if (winter && changed) updateWinterSky();
     applyTimeOfDay();
   }
 

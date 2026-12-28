@@ -43,7 +43,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     font: "600 11px/1.25 system-ui,sans-serif", letterSpacing: ".02em",
     pointerEvents: "none", textShadow: "0 1px 3px #000"
   });
-  chip.textContent = "LIVE WEATHER · CONNECTING";
+  chip.textContent = "LOCAL WEATHER · CONNECTING";
   document.body.appendChild(chip);
 
   const baseFog = scene.fog?.color?.clone() || new THREE.Color(0x132238);
@@ -92,7 +92,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     dirLight.intensity = baseIntensity * dim;
     dirLight.color.copy(baseLight).lerp(new THREE.Color(next.kind === "snow" ? 0xd9eaff : 0xc7d9eb), 0.22);
     renderer.toneMappingExposure = Math.min(baseExposure, next.exposure);
-    chip.textContent = `LIVE WEATHER · ${next.icon} ${next.label.toUpperCase()} · ${temperature === null ? "--°" : Math.round(temperature) + "°"} · ${weatherLocation}`;
+    chip.textContent = `LOCAL · ${next.icon} ${next.label.toUpperCase()} · ${temperature === null ? "--°" : Math.round(temperature) + "°"} · ${weatherLocation}`;
   }
 
   async function refresh() {
@@ -123,7 +123,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
       setCondition(describe(current.weather_code));
       chip.title = `Humidity ${current.relative_humidity_2m}% · Wind ${Math.round(wind)} km/h · Precipitation ${current.precipitation} mm`;
     } catch {
-      chip.textContent = "LIVE WEATHER · OFFLINE";
+      chip.textContent = "LOCAL WEATHER · OFFLINE";
     }
   }
 

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { stepTraffic } from "../game/traffic-ai.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -129,4 +130,49 @@ test("map visibility can be toggled without disabling waypoint rendering", async
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("function toggleMap()"));
   assert.ok(gps.includes("return { update, cycleWaypoint, toggleMap }"));
+});
+
+
+test("traffic heading stays straight on the highway and steers with lane changes", () => {
+  const car = { position: { x: -6.5, z: -100 }, rotation: { y: 0 }, userData: { spd: 18 } };
+  const blocker = { position: { x: -6.5, z: -110 }, rotation: { y: 0 }, userData: { spd: 14 } };
+  stepTraffic([car], 0.05);
+  assert.equal(car.rotation.y, 0, "straight traffic must face along the -Z highway");
+  stepTraffic([car, blocker], 0.05);
+  assert.ok(car.position.x > -6.5, "car should begin moving toward the open lane");
+  assert.ok(car.rotation.y < 0, "car nose should steer into the rightward lane change");
+});
+
+
+test("winter sky cloud cover and lighting follow the active live weather condition", async () => {
+  const winter = await read("../game/winter.js");
+  const world = await read("../world.js");
+  const weather = await read("../game/weather.js");
+  assert.ok(winter.includes("export function makeWinterSky(cloudOpacity = 0.13)"));
+  assert.ok(world.includes("function updateWinterSky()"));
+  assert.ok(world.includes("const weatherDim = weatherKind"));
+  assert.ok(world.includes("const skyKey = p.sky + \"-\" + weatherKind"));
+  assert.ok(world.includes("if (winter && changed) updateWinterSky()"));
+  assert.ok(weather.includes("chip.textContent = `LOCAL ·"));
+});
+
+test("short landscape HUD groups shortcuts and status on one row and respects bottom safe area", async () => {
+  const css = await read("../style.css");
+  const landscape = css.slice(css.lastIndexOf("@media(max-height:520px) and (orientation:landscape)"));
+  assert.ok(landscape.includes(".left-rail{top:42px;left:6px;flex-direction:row"));
+  assert.ok(landscape.includes(".wallet-row{top:42px;"));
+  assert.ok(landscape.includes("env(safe-area-inset-bottom, 0px) + 24px"));
+  assert.ok(!landscape.includes("bottom:-3px"));
+});
+
+test("house shortcut is clearly labelled Lobby and remains separate from Garage", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes('id="lobbyOpenBtn" type="button" title="Lobby" aria-label="Lobby"'));
+  assert.ok(html.includes('id="bikesRailBtn" type="button" aria-label="Garage"'));
+});
+
+
+test("mobile viewport exposes safe-area insets for the riding HUD", async () => {
+  const html = await read("../index.html");
+  assert.ok(html.includes("viewport-fit=cover"));
 });
