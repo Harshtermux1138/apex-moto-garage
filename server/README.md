@@ -1,9 +1,10 @@
 # Apex Moto realtime server
 
-A small authoritative WebSocket server for private rooms and quick matchmaking.
+An authoritative WebSocket server for shared open-world sessions, private rooms and quick matchmaking.
 
 ## Features
 - Supabase Auth verification through the Auth `/user` endpoint using a publishable key and the player's access token.
+- Shared open-world sessions with automatic shard allocation (8 riders per shard by default).
 - Private six-character room codes and public quick-match rooms.
 - Server-owned player movement; clients send input only, never trusted positions.
 - 20 Hz simulation snapshots, 8-player room cap, bounded inputs and message rate limits.
@@ -26,6 +27,7 @@ Then send one of:
 - `{"type":"create_room"}`
 - `{"type":"join_room","code":"ABC234"}`
 - `{"type":"quick_match"}`
+- `{"type":"join_world","worldId":"global"}`
 - `{"type":"input","input":{"throttle":true,"brake":false,"steer":-0.4,"boost":false}}`
 - `{"type":"leave_room"}`
 
@@ -47,4 +49,4 @@ Use the repository-root `render.yaml` Blueprint in Render (**New → Blueprint**
 
 After deployment, set `MULTIPLAYER_SERVER_URL` in `supabase-config.js` to the deployed `wss://` URL. The game includes Supabase email/password sign-in, account creation, private invite rooms, quick match, room membership, and remote rider visuals.
 
-The realtime service is a single-instance prototype with in-memory rooms. Keep one Render instance until shared room coordination and regional routing are implemented.
+Open-world shards are currently held in memory on one server instance. Empty world shards remain available while the process is running, but a Render restart clears them. Keep one Render instance until Redis/shared room coordination and regional routing are implemented. Shards are separate instances of the same map; players are grouped into the same shard until its player cap is reached.
