@@ -7,3 +7,6 @@
 - Buttons, joystick or tilt steering
 
 Run locally: `python3 -m http.server`, then open http://localhost:8000
+
+
+- Garage UI groups motorcycles, performance upgrades, riding DNA and paint; the motorcycle catalogue shows bike price and performance statistics.
