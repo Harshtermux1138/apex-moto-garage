@@ -86,6 +86,9 @@ async function handleMessage(peer, raw) {
     joinPeerRoom(peer, manager.quickMatch(peer.user));
   } else if (message.type === "spawn") {
     if (!manager.setSpawn(peer.user.id, message.spawn)) send(peer.ws, "error", { message: "Invalid spawn position" });
+  } else if (message.type === "collision") {
+    if (!manager.resolveCollision(peer.user.id, message.position)) send(peer.ws, "error", { message: "Invalid collision correction" });
+    else { const room = manager.roomForUser(peer.user.id); if (room) broadcastRoom(room); }
   } else if (message.type === "input") {
     manager.setInput(peer.user.id, message.input);
   } else if (message.type === "leave_room") {

@@ -57,6 +57,14 @@ export function findOpenSpots(terrain, blockers, { center, radius = 260, count =
   return spots;
 }
 
+export function toLocalSpots(root, spots) {
+  root.updateMatrixWorld(true);
+  return spots.map((spot) => {
+    const local = root.worldToLocal(new THREE.Vector3(spot.x, spot.y, spot.z));
+    return { ...spot, x: local.x, y: local.y, z: local.z };
+  });
+}
+
 export function createSnowPines(spots) {
   const group = new THREE.Group();
   group.name = "apex-snow-pines";

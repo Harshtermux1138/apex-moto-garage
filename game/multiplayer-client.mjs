@@ -69,6 +69,10 @@ export class MultiplayerClient {
   joinWorld(worldId = "global") { return this.send("join_world", { worldId: String(worldId || "global") }); }
   quickMatch() { return this.send("quick_match"); }
   leaveRoom() { return this.send("leave_room"); }
+  reportCollision(position) {
+    return this.send("collision", { position: { x: Number(position?.x), z: Number(position?.z) } });
+  }
+
   setSpawn(spawn) {
     return this.send("spawn", { spawn: { x: Number(spawn?.x) || 0, z: Number(spawn?.z) || 0, yaw: Number(spawn?.yaw) || 0 } });
   }
@@ -88,7 +92,9 @@ export class MultiplayerClient {
         idleDrag: Math.max(0, Math.min(8, Number(input?.idleDrag) || 1.5)),
         engineBrake: Math.max(0, Math.min(2, Number(input?.engineBrake) || 0.35)),
         aeroDrag: Math.max(0, Math.min(0.01, Number(input?.aeroDrag) || 0.00035)),
-        turnRate: Math.max(0, Math.min(6, Number(input?.turnRate) || 1.25))
+        turnRate: Math.max(0, Math.min(6, Number(input?.turnRate) || 1.25)),
+        yOffset: Math.max(-0.5, Math.min(8, Number(input?.yOffset) || 0)),
+        pitch: Math.max(-1.1, Math.min(1.1, Number(input?.pitch) || 0))
       }
     });
   }

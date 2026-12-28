@@ -651,6 +651,7 @@
         const turnRate = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         return {
           x: bikeRoot.position.x, z: bikeRoot.position.z, yaw,
+          yOffset: bikeRoot.position.y - groundY, pitch,
           throttle: (input.gas || input.nitro) && state.fuel > 0, brake: input.brake, boost: input.nitro,
           steer: state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: spec.model,
           acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm),
@@ -1116,7 +1117,7 @@
             bikeRoot.position.z = cityHit.z;
             speed *= 0.42;
             if (hitCD <= 0) { rescue.hit(); hitCD = 0.7; showToast("BUILDING / WALL", "#f87171"); buzz(55); }
-            online.resync();
+            online.reportCollision({ x: cityHit.x, z: cityHit.z });
           }
         }
 

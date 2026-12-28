@@ -170,3 +170,32 @@ test("server braking opposes movement and cannot reverse the motorcycle", () => 
   manager.step(0.05);
   assert.ok(player.state.speed >= 0 && player.state.speed < 4);
 });
+
+
+test("server publishes bounded vertical offset and pitch for remote riders", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"));
+  manager.setInput("one", { yOffset: 3.5, pitch: 0.42 });
+  let rider = manager.snapshot(manager.roomForUser("one")).players[0];
+  assert.equal(rider.yOffset, 3.5);
+  assert.equal(rider.pitch, 0.42);
+  manager.setInput("one", { yOffset: 90, pitch: -9 });
+  rider = manager.snapshot(manager.roomForUser("one")).players[0];
+  assert.equal(rider.yOffset, 8);
+  assert.equal(rider.pitch, -1.1);
+});
+
+test("server accepts only nearby collision corrections and brakes authoritatively", () => {
+  const manager = new RoomManager();
+  manager.createRoom(user("one"));
+  const player = manager.roomForUser("one").players.get("one");
+  player.state.x = 10; player.state.z = 20; player.state.speed = 22;
+  manager.setInput("one", { throttle: true, steer: 1 });
+  assert.equal(manager.resolveCollision("one", { x: 11.5, z: 19 }), true);
+  assert.equal(player.state.x, 11.5);
+  assert.equal(player.state.z, 19);
+  assert.equal(player.state.speed, 0);
+  assert.equal(player.input.throttle, false);
+  assert.equal(manager.resolveCollision("one", { x: 500, z: 500 }), false);
+  assert.equal(manager.resolveCollision("one", { x: Infinity, z: 0 }), false);
+});

@@ -317,7 +317,7 @@ test("remote multiplayer riders use active-map ground height instead of a fixed 
   assert.ok(online.includes("getGroundHeight = () => null"));
   assert.ok(online.includes("const sampledHeight = getGroundHeight(remoteX, remoteZ)"));
   assert.ok(online.includes("item.root.visible = player.connected !== false && item.groundY !== null"));
-  assert.ok(online.includes("groundY + 0.12"));
+  assert.ok(online.includes("groundY + THREE.MathUtils.clamp(Number(player.yOffset) || 0, -0.5, 8) + 0.12"));
   assert.ok(online.includes("now - item.lastGroundSampleAt > 250"));
   assert.ok(!online.includes("item.target.set(Number(player.x) || 0, 0.08"));
   assert.ok(html.includes("getGroundHeight: (x, z) => world.getGroundHeight(x, z, 18)"));
@@ -367,4 +367,14 @@ test("live cloud-save owner policies explicitly reject anonymous sessions", asyn
   assert.ok(migration.includes("for select to authenticated"));
   assert.ok(migration.includes("for insert to authenticated"));
   assert.ok(migration.includes("for update to authenticated"));
+});
+
+
+
+test("Frostbay snow-pine placements are converted into the transformed city root's local space", async () => {
+  const world = await read("../world.js");
+  const trees = await read("../game/snow-trees.mjs");
+  assert.ok(world.includes("createSnowPines(toLocalSpots(root, spots))"));
+  assert.ok(world.includes("mapAssetGroup.add(root);\n      root.updateMatrixWorld(true);"));
+  assert.ok(trees.includes("root.worldToLocal(new THREE.Vector3(spot.x, spot.y, spot.z))"));
 });
