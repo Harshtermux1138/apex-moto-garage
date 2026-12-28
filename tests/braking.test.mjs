@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { stepBrakeSystem } from "../game/braking.mjs";
+import { stepBikeSpeed } from "../game/bike-physics.mjs";
 
 test("front brake receives greater pressure than rear brake", () => {
   const result = stepBrakeSystem({ brakeInput: 1, grip: 1, brakePower: 38 });
@@ -32,4 +33,9 @@ test("brake controller sanitizes invalid values and bounds pressure", () => {
   assert.equal(result.frontPressure, 0);
   assert.equal(result.rearPressure, 0);
   assert.ok(Number.isFinite(result.brakePower));
+});
+
+test("brake input overrides simultaneous throttle input", () => {
+  const result = stepBikeSpeed({ speed: 20, throttle: true, brake: true, acceleration: 25, brakePower: 10, traction: 1, dt: 0.1 });
+  assert.equal(result, 19);
 });
