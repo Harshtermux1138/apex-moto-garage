@@ -272,6 +272,7 @@ test("city map spawn uses a verified ground hit and never falls back to stale wo
   assert.ok(html.includes("bikeRoot.position.set(spawn.x, spawn.y + 0.12, spawn.z)"));
   assert.ok(world.includes("materials.some((material) => /FM_Wet_Winter_Asphalt/i.test(material?.name || \"\"))"));
   assert.ok(world.includes("district.drivable.push(object)"));
+  assert.ok(world.includes("collisionMeshes: [], fallbackGrounds: [], drivable: []"));
   assert.ok(world.includes("const asphaltHits = raycaster.intersectObjects(district.drivable, false)"));
   assert.ok(world.includes("FM_Wet_Winter_Asphalt: [0x303b47"));
   assert.ok(world.includes("FM_Harbor_Bay_Water: [0x17465c"));
