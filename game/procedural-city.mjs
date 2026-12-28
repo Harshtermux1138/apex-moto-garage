@@ -28,6 +28,11 @@ export function buildProceduralCity(THREE, roadMaterial) {
     const width = Math.abs(z) === 1800 ? 38 : 30;
     addQuad(-extent, z - width / 2, extent, z + width / 2);
   }
+  // Keep both central ground-level corridors continuous beneath the elevated decks.
+  // These are the missing left/right and forward/backward routes that let riders
+  // cross the city without being forced onto either flyover.
+  addQuad(-15, -extent, 15, extent);
+  addQuad(-extent, -15, extent, 15);
   // Rounded racetrack circuit: four long straights joined by sampled 90-degree
   // bends. Its straight sections meet the outer boulevard branches at +/-1800m.
   const loopEdge = 2050, loopWidth = 44, loopRadius = 200, loopTangent = loopEdge - loopRadius;
