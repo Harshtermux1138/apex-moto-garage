@@ -1,11 +1,10 @@
 const CACHE = "apex-moto-v71";
+const DEFAULT_CITY_MAP = "./glbs/downtown-los-angeles.glb";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./manifest.json",
-  // Preload the default 23.9 MB city so the first offline launch has its map.
-  "./glbs/downtown-los-angeles.glb",
   "./supabase-config.js",
   "./world.js",
   "./game/races.js",
@@ -48,6 +47,10 @@ self.addEventListener("install", (e) => {
     const results = await Promise.allSettled(ASSETS.map((asset) => cache.add(asset)));
     const failed = results.map((result, index) => result.status === "rejected" ? ASSETS[index] : null).filter(Boolean);
     if (failed.length) console.warn("Apex Moto: some offline assets could not be cached", failed);
+    // Download the large default city after the smaller app files to avoid
+    // competing with dozens of requests during service-worker installation.
+    try { await cache.add(DEFAULT_CITY_MAP); }
+    catch (error) { console.warn("Apex Moto: default city could not be preloaded", error); }
   }));
   self.skipWaiting();
 });
