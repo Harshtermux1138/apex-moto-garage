@@ -156,9 +156,9 @@ export async function loadDetailedCityAssets({ THREE, root, loader, onComplete =
     { url: "./glbs/northport-kit/07_Glass_Office_Skyscraper.glb", type: "glass" },
     { url: "./glbs/northport-kit/08_Modern_City_Building_A.glb", type: "modern-a" },
     { url: "./glbs/northport-kit/09_Modern_City_Building_B.glb", type: "modern-b" },
-    { url: "./glbs/northport-kit/09_Skyscraper_Glass_Highrise.glb", type: "highrise" },
-    { url: "./glbs/northport-kit/10_Skyscraper_Stepped_Tower.glb", type: "stepped" },
-    { url: "./glbs/northport-kit/11_MidRise_City_Block.glb", type: "midrise" }
+    { url: "./Map%20Kit/09_Skyscraper_Glass_Highrise.glb", type: "highrise" },
+    { url: "./Map%20Kit/10_Skyscraper_Stepped_Tower.glb", type: "stepped" },
+    { url: "./Map%20Kit/11_MidRise_City_Block.glb", type: "midrise" }
   ];
   const results = await Promise.allSettled([
     ...buildingAssets.map((asset) => loader.loadAsync(asset.url).then((gltf) => ({ kind: "building", asset, scene: gltf.scene }))),
