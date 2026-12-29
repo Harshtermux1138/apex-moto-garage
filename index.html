@@ -382,7 +382,8 @@
       const el = document.createElement("div");
       el.id = "apex-map-status";
       el.style.cssText = "position:fixed;z-index:99998;top:10px;left:50%;transform:translateX(-50%);max-width:min(88vw,420px);padding:8px 12px;background:rgba(3,10,20,.88);color:#dbeafe;font:700 11px/1.4 system-ui,sans-serif;border:1px solid rgba(96,165,250,.45);border-radius:8px;text-align:center;pointer-events:none;letter-spacing:.3px";
-      el.textContent = "LOADING " + selectedCity.name.toUpperCase() + " CITY…";
+      el.textContent = selectedCity.id === "procedural-mega-city" ? "LOADING RING INTERCHANGE…" : "LOADING NORTHPORT WINTER METROPOLIS…";
+      el.style.display = "none";
       document.body.appendChild(el);
       return el;
     })();
@@ -539,7 +540,7 @@
       cityMap: state.cityMap,
       overcast,
       onDistrictState: (id, status, detail = {}) => {
-        const label = id === "procedural-mega-city" ? "RING INTERCHANGE CITY" : "NORTHPORT WINTER METROPOLIS";
+        const label = id === "procedural-mega-city" ? "RING INTERCHANGE" : "NORTHPORT WINTER METROPOLIS";
         if (status === "loading") {
           const pct = Number.isFinite(detail.progress) ? " " + detail.progress + "%" : "";
           mapHud.textContent = "LOADING " + label + " CITY" + pct;
