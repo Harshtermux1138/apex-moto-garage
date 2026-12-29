@@ -42,6 +42,31 @@ function makeRoadTexture() {
   tex.anisotropy = 8;
   return tex;
 }
+function makeRoadRoughnessTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#a0a0a0";
+  g.fillRect(0, 0, 512, 512);
+  let seed = 0x3a91;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 18000; i++) {
+    const value = 92 + Math.floor(rand() * 105);
+    g.fillStyle = `rgb(${value},${value},${value})`;
+    const size = 0.4 + rand() * 2.1;
+    g.fillRect(rand() * 512, rand() * 512, size, size);
+  }
+  for (let i = 0; i < 28; i++) {
+    g.fillStyle = `rgba(35,35,35,${0.06 + rand() * 0.12})`;
+    g.fillRect(rand() * 512, rand() * 512, 12 + rand() * 56, 8 + rand() * 36);
+  }
+  const texture = new THREE.CanvasTexture(c);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 36);
+  texture.anisotropy = 8;
+  return texture;
+}
+
 function makeBuildingTexture(litRatio = 0.45) {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -362,8 +387,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
 
   const roadMat = new THREE.MeshStandardMaterial({
     map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
-    roughness: 0.82,
-    metalness: 0.08
+    roughnessMap: winter ? null : makeRoadRoughnessTexture(),
+    bumpMap: winter ? null : makeRoadRoughnessTexture(),
+    bumpScale: winter ? 0 : 0.018,
+    roughness: 0.88,
+    metalness: 0.025
   });
 
   // Three authored, real-scale city districts are arranged as one traversable map.
