@@ -938,7 +938,14 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const half = wheelbase * 0.5, side = trackWidth * 0.5;
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
       const lx = Math.cos(yaw), lz = -Math.sin(yaw);
-      return {
+      // Start the selected city while the main menu is visible. Previously the
+  // first load waited for update(pos) to run inside a 1,050 m radius, which
+  // could leave the lobby's loading banner stuck before the first ride.
+  if (districts.length && selectedMapId === "procedural-mega-city") {
+    loadDistrict(districts[0]);
+  }
+
+  return {
         front: castGroundAt(x + fx * half, z + fz * half, currentY),
         rear: castGroundAt(x - fx * half, z - fz * half, currentY),
         left: includeSides ? castGroundAt(x - lx * side, z - lz * side, currentY) : null,
