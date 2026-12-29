@@ -189,6 +189,7 @@ export async function loadDetailedCityAssets({ THREE, root, loader, onComplete =
     }
     root.add(...makeBatches(THREE, signal.scene, sites, "signal"));
   }
+  let lampCount = 0;
   if (lamp) {
     const sites = [];
     for (const line of [-1800, -1200, -600, 600, 1200, 1800]) {
@@ -196,9 +197,10 @@ export async function loadDetailedCityAssets({ THREE, root, loader, onComplete =
         sites.push({ x: line + 24, z: along, height: 10, yaw: 0 });
       }
     }
+    lampCount = sites.length;
     root.add(...makeBatches(THREE, lamp.scene, sites, "lamp"));
   }
-  const summary = { buildings: buildingModels.length, trees: treeModels.length, signals: signal ? 16 : 0, lamps: lamp ? 0 : 0, failed };
+  const summary = { buildings: buildingModels.length, trees: treeModels.length, signals: signal ? 16 : 0, lamps: lampCount, failed };
   onComplete(summary);
   return summary;
 }
