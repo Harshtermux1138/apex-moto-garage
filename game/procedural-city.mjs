@@ -445,7 +445,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
       // Four buildings per block leave open courtyards and sight lines.
       for (const ox of [-180, 0, 180]) for (const oz of [-180, 0, 180]) {
         if (buildingCount >= maxBuildings) continue;
-        const width = 46 + random() * 42, depth = 44 + random() * 42, height = 28 + random() * 108;
+        const width = 46 + random() * 48, depth = 44 + random() * 48, height = 34 + random() * 126;
         const x = cellX + ox + (random() - 0.5) * 34;
         const z = cellZ + oz + (random() - 0.5) * 34;
         dummy.position.set(x, height / 2, z);
