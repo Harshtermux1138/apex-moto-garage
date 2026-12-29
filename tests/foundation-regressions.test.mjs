@@ -843,3 +843,15 @@ test("Ring Interchange City has a continuous elevated circular expressway and fo
   assert.ok(gps.includes("Elevated circular ring and four ground-access ramps"));
   assert.ok(gps.includes("Math.cos(a)*760"));
 });
+
+
+test("Ring Interchange minimap uses a framed live map panel and textured city surfaces", async () => {
+  const gps = await read("../game/phone-gps.js");
+  const world = await read("../world.js");
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(gps.includes('height: "130px"'));
+  assert.ok(gps.includes('borderRadius: "20px"'));
+  assert.ok(gps.includes("RING INTERCHANGE CITY"));
+  assert.ok(world.includes("Deterministic asphalt aggregate"));
+  assert.ok(city.includes("roughness: 0.46, metalness: 0.24"));
+});
