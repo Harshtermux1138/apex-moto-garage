@@ -6,10 +6,10 @@ export function createRealismController(renderer) {
   // City GLBs are dense. Start mobile devices with a deliberately lighter
   // render target and no real-time shadow maps, then scale up only with headroom.
   const presets = isMobile ? {
-    low: { scale: 1, maxDpr: 0.95, shadows: false },
-    medium: { scale: 1, maxDpr: 1.1, shadows: false },
-    high: { scale: 1, maxDpr: 1.3, shadows: false },
-    ultra: { scale: 1, maxDpr: 1.5, shadows: false }
+    low: { scale: 0.82, maxDpr: 1.0, shadows: false },
+    medium: { scale: 0.9, maxDpr: 1.1, shadows: false },
+    high: { scale: 0.94, maxDpr: 1.25, shadows: true },
+    ultra: { scale: 1, maxDpr: 1.5, shadows: true }
   } : {
     low: { scale: 0.78, maxDpr: 1.0, shadows: false },
     medium: { scale: 0.88, maxDpr: 1.2, shadows: false },
