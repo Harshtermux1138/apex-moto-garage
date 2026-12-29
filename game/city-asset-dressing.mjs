@@ -93,8 +93,8 @@ function makeBatches(THREE, sourceScene, placements, kind) {
   for (const { geometry, material } of parts) {
     const mesh = new THREE.InstancedMesh(geometry, material, placements.length);
     mesh.name = "Apex_RealAsset_" + kind;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     placements.forEach((site, index) => {
       if (kind === "building") {
         const targetHeight = site.height;
