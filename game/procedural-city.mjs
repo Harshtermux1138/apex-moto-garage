@@ -210,7 +210,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   roads.name = "Procedural_RoadSurface_Drivable";
   roads.userData.apexDrivable = true;
   roads.frustumCulled = true;
-  roads.receiveShadow = false;
+  roads.receiveShadow = true;
   root.add(roads);
 
   // A single lightweight marking mesh: dashed lane dividers and centre lines.
@@ -733,12 +733,12 @@ export function buildProceduralCity(THREE, roadMaterial) {
   manholes.name = "Procedural_Instanced_Manhole_Covers";
   manholeRims.name = "Procedural_Instanced_Manhole_Rims";
   manholeSites.forEach(([x, z], index) => {
-    dummy.position.set(x, 0.09, z);
+    dummy.position.set(x, 0.0, z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
     manholes.setMatrixAt(index, dummy.matrix);
-    dummy.position.y = 0.145;
+    dummy.position.y = 0.0;
     dummy.rotation.x = Math.PI / 2;
     dummy.updateMatrix();
     manholeRims.setMatrixAt(index, dummy.matrix);
