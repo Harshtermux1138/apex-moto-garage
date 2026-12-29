@@ -7,9 +7,10 @@ const html = readFileSync("index.html", "utf8");
 
 test("Ring Interchange starts loading while the lobby is still open", () => {
   const eager = world.indexOf('if (districts.length && selectedMapId === "procedural-mega-city")');
-  const loader = world.indexOf("loadDistrict(districts[0])", eager);
+  const loader = world.indexOf("queueMicrotask(() => loadDistrict(districts[0]))", eager);
   const returned = world.indexOf("  return {", eager);
-  assert.ok(eager >= 0 && loader > eager && returned > loader, "selected city must start before createApexWorld returns");
+  assert.ok(eager >= 0 && loader > eager && returned > loader, "selected city must be queued before createApexWorld returns");
+  assert.ok(world.includes("queueMicrotask(() => loadDistrict(districts[0]))"), "load callback must run after the caller assigns the world object");
 });
 
 test("city status banner is event-driven and does not start with a false permanent loading state", () => {
