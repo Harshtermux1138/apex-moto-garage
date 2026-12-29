@@ -765,7 +765,7 @@ test("procedural mega city has detailed grass, layered trees, facade architectur
   assert.ok(city.includes("Procedural_Instanced_Grass_Blades"));
   assert.ok(city.includes("Procedural_Instanced_Architectural_Podiums"));
   assert.ok(city.includes("Procedural_Instanced_Architectural_Fins"));
-  assert.ok(city.includes("new THREE.SphereGeometry(4.2, 16, 12)"));
+  assert.ok(city.includes("new THREE.IcosahedronGeometry(3.4, 2)"));
   assert.ok(city.includes("addCurvedRamp([0,-520]"));
   assert.ok(city.includes("addCurvedRamp([0,520]"));
   assert.ok(city.includes("for (const path of curvedRampPaths)"));
@@ -799,10 +799,13 @@ test("city spawn starts on a ground-level road away from the stacked flyover cro
 
 test("city skyline uses rounded architectural tower geometry and layered 3D trees", async () => {
   const city = await read("../game/procedural-city.mjs");
-  assert.ok(city.includes("new THREE.CylinderGeometry(0.72, 0.84, 1, 8, 1)"));
+  assert.ok(city.includes("new THREE.CylinderGeometry(0.76, 0.9, 1, 12, 1)"));
   assert.ok(city.includes("treeSites.length * 3"));
   assert.ok(city.includes("new THREE.SphereGeometry(4.2, 16, 12)"));
   assert.ok(city.includes("Procedural_Instanced_Park_Shrubs"));
+  assert.ok(city.includes("const maxBuildings = 288"));
+  assert.ok(city.includes("const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 32000)"));
+  assert.ok(city.includes("Glazing on all four elevations"));
 });
 
 test("urban road network has raised curbs and curved ramp safety barriers", async () => {
