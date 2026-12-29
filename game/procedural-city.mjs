@@ -210,7 +210,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
   roads.name = "Procedural_RoadSurface_Drivable";
   roads.userData.apexDrivable = true;
   roads.frustumCulled = true;
-  roads.receiveShadow = false;
+  roads.receiveShadow = true;
   root.add(roads);
 
   // A single lightweight marking mesh: dashed lane dividers and centre lines.
@@ -286,6 +286,15 @@ export function buildProceduralCity(THREE, roadMaterial) {
       const p0 = [a[0] + dx * d / len, a[1] + dz * d / len];
       const p1 = [a[0] + dx * (d + 22) / len, a[1] + dz * (d + 22) / len];
       addPathMark(p0, p1, 0.34);
+    }
+  }
+  // Zebra crossings at the ground-level urban junctions. They are a single
+  // static marking mesh, not dozens of independent draw calls.
+  for (const x of roadLines) for (const z of roadLines) {
+    for (let stripe = 0; stripe < 12; stripe++) {
+      const offset = -13.2 + stripe * 2.4;
+      addMark(x + offset, z - 18.2, x + offset + 0.92, z - 17.1);
+      addMark(x - 18.2, z + offset, x - 17.1, z + offset + 0.92);
     }
   }
   const markingGeometry = new THREE.BufferGeometry();
@@ -562,13 +571,17 @@ export function buildProceduralCity(THREE, roadMaterial) {
   }
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.62, 4.8, 8),
     new THREE.MeshStandardMaterial({ color: 0x80624b, roughness: 1 }), treeSites.length);
+  trunks.name = "Procedural_Tree_Trunks";
   const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x4f8757, roughness: 1 });
   const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(4.2, 16, 12), crownMaterial, treeSites.length);
+  crowns.name = "Procedural_Tree_Crowns";
   const crownClusters = new THREE.InstancedMesh(new THREE.SphereGeometry(2.55, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x659b5e, roughness: 1 }), treeSites.length * 3);
+  crownClusters.name = "Procedural_Tree_Crown_Clusters";
   const branchGeometry = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5);
   const branches = new THREE.InstancedMesh(branchGeometry,
-    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 2);
+    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 3);
+  branches.name = "Procedural_Tree_Branches";
   for (let i = 0; i < treeSites.length; i++) {
     const [x, z] = treeSites[i], scale = 0.8 + random() * 0.7;
     dummy.position.set(x, 2.4, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
@@ -697,6 +710,44 @@ export function buildProceduralCity(THREE, roadMaterial) {
   curbs.instanceMatrix.needsUpdate = true;
   curbs.computeBoundingSphere();
   root.add(curbs);
+
+  // Recessed cast-iron manhole covers at the outer lane edge. Both the cover
+  // and its raised rim are instanced so the detail costs only two draw calls.
+  const manholeSites = [];
+  for (const line of roadLines) {
+    for (let along = -1650; along <= 1650; along += 300) {
+      manholeSites.push([line + 11.4, along], [line - 11.4, along]);
+      if (line !== 0) manholeSites.push([along, line + 11.4], [along, line - 11.4]);
+    }
+  }
+  const manholes = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.72, 0.72, 0.075, 20),
+    new THREE.MeshStandardMaterial({ color: 0x303840, roughness: 0.76, metalness: 0.58 }),
+    manholeSites.length
+  );
+  const manholeRims = new THREE.InstancedMesh(
+    new THREE.TorusGeometry(0.62, 0.055, 5, 20),
+    new THREE.MeshStandardMaterial({ color: 0x68727a, roughness: 0.58, metalness: 0.72 }),
+    manholeSites.length
+  );
+  manholes.name = "Procedural_Instanced_Manhole_Covers";
+  manholeRims.name = "Procedural_Instanced_Manhole_Rims";
+  manholeSites.forEach(([x, z], index) => {
+    dummy.position.set(x, 0.0, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    manholes.setMatrixAt(index, dummy.matrix);
+    dummy.position.y = 0.0;
+    dummy.rotation.x = Math.PI / 2;
+    dummy.updateMatrix();
+    manholeRims.setMatrixAt(index, dummy.matrix);
+  });
+  manholes.instanceMatrix.needsUpdate = true;
+  manholeRims.instanceMatrix.needsUpdate = true;
+  manholes.computeBoundingSphere();
+  manholeRims.computeBoundingSphere();
+  root.add(manholes, manholeRims);
 
   // Matching supports and guardrails keep the east-west upper deck visually
   // grounded and give its elevated edges the same collision treatment.

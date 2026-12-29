@@ -17,17 +17,17 @@ test("weather never calls Color.set on a texture background", async () => {
   assert.ok(weather.includes("if (scene.background?.isColor) scene.background.setHex(next.fog);"));
 });
 
-test("Procedural Mega City is primary and Northport remains the alternate map", async () => {
+test("Ring Interchange City is primary and Northport remains the alternate map", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
   const city = await read("../game/procedural-city.mjs");
   assert.ok(html.includes('cityMap: "procedural-mega-city"'));
   assert.ok(html.includes('state.cityMap = ["procedural-mega-city", "northport"].includes(state.cityMap)'));
-  assert.ok(html.includes('{ id: "procedural-mega-city", name: "Procedural Mega City", file: null }'));
+  assert.ok(html.includes('{ id: "procedural-mega-city", name: "Ring Interchange City", file: null }'));
   assert.ok(html.includes("Northport Winter Metropolis"));
   assert.ok(!html.includes("Downtown Los Angeles"));
   assert.ok(html.includes('cityQuickBtn.addEventListener("click", () => {'));
-  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Procedural Mega City" }'));
+  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
   assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
   assert.ok(world.includes("buildProceduralCity(THREE, roadMat)"));
   assert.ok(world.includes('district.id !== "procedural-mega-city"'));
@@ -62,7 +62,7 @@ test("recorded engine audio avoids layering a second rev transient", async () =>
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
-  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Procedural Mega City" }'));
+  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
   assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
   assert.ok(!world.includes("./glbs/midtown-manhattan.glb"));
   assert.ok(!world.includes("./glbs/downtown-seattle.glb"));
@@ -91,9 +91,11 @@ test("city GLB keeps its authored street elevation instead of shifting to lowest
   assert.ok(!world.includes("root.position.y -= sourceBounds.min.y"));
 });
 
-test("mobile renderer starts at low resolution and disables city shadow maps", async () => {
+test("mobile renderer exposes Balanced, High and Ultra quality with opt-in shadows", async () => {
   const realism = await read("../game/realism.js");
-  assert.ok(realism.includes('medium: { scale: 1, maxDpr: 1.1, shadows: false }'));
+  assert.ok(realism.includes('low: { scale: 0.9, maxDpr: 1.0, shadows: false }'));
+  assert.ok(realism.includes('high: { scale: 0.94, maxDpr: 1.25, shadows: true }'));
+  assert.ok(realism.includes('ultra: { scale: 1, maxDpr: 1.5, shadows: true }'));
   assert.ok(realism.includes("average < 17.0"));
   assert.ok(realism.includes("average > 18.5"));
   assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
@@ -128,7 +130,7 @@ test("selected city district invokes the map-loaded callback with its map id", a
   assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
   assert.ok(world.includes('Object.hasOwn(cityMaps, options.cityMap)'));
   assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
-  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Procedural Mega City" }'));
+  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
   assert.ok(world.includes("ring <= 16"));
 });
 
@@ -576,7 +578,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v79"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v81"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -597,7 +599,7 @@ test("settings expose persistent graphics performance modes", async () => {
   const html = await read("../index.html");
   assert.ok(html.includes('id="bQuality"'));
   assert.ok(html.includes('safeLocalStorageGet("apex_quality")'));
-  assert.ok(html.includes('realismController.setQuality(selectedQuality)'));
+  assert.ok(html.includes("realismController.setQuality(qualityPreset[selectedQuality])"));
   assert.ok(html.includes('safeLocalStorageSet("apex_quality", selectedQuality)'));
 });
 

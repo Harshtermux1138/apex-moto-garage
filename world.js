@@ -7,6 +7,7 @@ import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
 import { findOpenSpots, createSnowPines, toLocalSpots } from "./game/snow-trees.mjs";
 import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture, makeOvercastSky } from "./game/winter.js";
 import { buildProceduralCity } from "./game/procedural-city.mjs";
+import { loadDetailedCityAssets } from "./game/city-asset-dressing.mjs";
 
 function makeRoadTexture() {
   const c = document.createElement("canvas");
@@ -41,6 +42,31 @@ function makeRoadTexture() {
   tex.anisotropy = 8;
   return tex;
 }
+function makeRoadRoughnessTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#a0a0a0";
+  g.fillRect(0, 0, 512, 512);
+  let seed = 0x3a91;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 18000; i++) {
+    const value = 92 + Math.floor(rand() * 105);
+    g.fillStyle = `rgb(${value},${value},${value})`;
+    const size = 0.4 + rand() * 2.1;
+    g.fillRect(rand() * 512, rand() * 512, size, size);
+  }
+  for (let i = 0; i < 28; i++) {
+    g.fillStyle = `rgba(35,35,35,${0.06 + rand() * 0.12})`;
+    g.fillRect(rand() * 512, rand() * 512, 12 + rand() * 56, 8 + rand() * 36);
+  }
+  const texture = new THREE.CanvasTexture(c);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 36);
+  texture.anisotropy = 8;
+  return texture;
+}
+
 function makeBuildingTexture(litRatio = 0.45) {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -359,10 +385,14 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return false;
   }
 
+  const roadRoughnessTexture = winter ? null : makeRoadRoughnessTexture();
   const roadMat = new THREE.MeshStandardMaterial({
     map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
-    roughness: 0.82,
-    metalness: 0.08
+    roughnessMap: roadRoughnessTexture,
+    bumpMap: roadRoughnessTexture,
+    bumpScale: winter ? 0 : 0.018,
+    roughness: 0.88,
+    metalness: 0.025
   });
 
   // Three authored, real-scale city districts are arranged as one traversable map.
@@ -392,7 +422,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     fuelStations.push({ x, z, label, radius: 19 });
   }
   const cityMaps = {
-    "procedural-mega-city": { url: null, label: "Procedural Mega City" },
+    "procedural-mega-city": { url: null, label: "Ring Interchange City" },
     "northport": { url: "./glbs/northport-winter-loop.glb", label: "Northport Winter Metropolis" }
   };
   const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "procedural-mega-city";
@@ -487,6 +517,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
         const generated = buildProceduralCity(THREE, roadMat);
         district.root = generated.root;
         mapAssetGroup.add(district.root);
+        // Load authored, textured city-kit GLBs in the background and batch
+        // repeated architecture/foliage into InstancedMeshes. The drivable
+        // road graph and its collision index remain unchanged.
+        loadDetailedCityAssets({ THREE, root: district.root, loader: districtLoader })
+          .then((summary) => console.info("Apex real city assets ready", summary))
+          .catch((error) => console.warn("Apex city asset dressing unavailable; retaining safe fallback", error));
         district.root.updateMatrixWorld(true);
         district.bounds = generated.bounds;
         district.meshes = [generated.roads];
