@@ -947,6 +947,19 @@ export function createApexWorld(scene, dirLight, options = {}) {
     },
     getGroundHeight,
     // Height of real road under a point, or null off the road.
+    // Carriageway only: the authored city names its road surfaces.
+    isStreet(x, z) {
+      if (selectedMapId !== "los-angeles") return true;
+      raycaster.set(rayOrigin.set(x, 500, z), downDir);
+      raycaster.near = 0; raycaster.far = 1000;
+      const hit = raycaster.intersectObjects(groundCandidates(x, z, "ground"), false)[0];
+      return /Asphalt|Paint/.test(hit?.object.material?.name || "");
+    },
+    // Downtown's street grid is turned about 38 degrees; face along it.
+    streetYaw(heading) {
+      if (selectedMapId !== "los-angeles") return heading;
+      return -0.664 + Math.round((heading + 0.664) / (Math.PI / 2)) * (Math.PI / 2);
+    },
     getRoadHeight(x, z, currentY = null) {
       return castGroundAt(x, z, currentY);
     },

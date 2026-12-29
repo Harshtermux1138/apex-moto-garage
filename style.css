@@ -459,3 +459,8 @@ body.hud-hidden #restoreUiBtn{display:inline-flex!important;pointer-events:auto!
 /* Riding controls: never let the browser read two thumbs as a pinch or a drag,
    which would cancel the held accelerator or steering touch. */
 #c,.steer-stack,.steer-stack *,.pedal-row,.pedal-row *,.shift-pads,.shift-pads *,#joyWrap,#lookZone,.tach-wrap,.light-btn{touch-action:none;-webkit-touch-callout:none}
+
+/* The joystick is larger than the arrows: keep the wheelie button clear of it. */
+body.steer-joystick .wheelie-btn{position:fixed;left:124px;bottom:62px}
+@media (orientation:portrait){body.steer-joystick .wheelie-btn{left:26px;bottom:158px}}
+#fuelPill{white-space:nowrap}

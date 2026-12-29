@@ -576,7 +576,7 @@
     let rescueClock = 0;
     let mapSpawnBounds = null, mapSpawnRetryAt = 0, mapSpawnReady = state.map !== "city";
     const overcast = safeLocalStorageGet("apex_sky") !== "live";
-    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, onCondition: (condition) => world?.setWeather(condition) });
+    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, clearSky: state.cityMap === "los-angeles", onCondition: (condition) => world?.setWeather(condition) });
 
     world = createApexWorld(scene, dirLight, {
       supabaseUrl: SUPABASE_URL,
@@ -906,7 +906,7 @@
     }
     steerBtn.onclick = async () => {
       initEngineAudio(); const next = STEER_MODES[(STEER_MODES.indexOf(state.steerMode) + 1) % STEER_MODES.length];
-      if (next === "gyro" && typeof DeviceOrientationEvent?.requestPermission === "function") { try { if ((await DeviceOrientationEvent.requestPermission()) !== "granted") return; } catch { return; } }
+      if (next === "gyro" && typeof globalThis.DeviceOrientationEvent?.requestPermission === "function") { try { if ((await DeviceOrientationEvent.requestPermission()) !== "granted") return; } catch { return; } }
       if (next === "gyro") { gyroNeutralBeta = null; enableGyro(); }
       state.steerMode = next; saveLocal(); applySteerUI();
     };
@@ -918,7 +918,7 @@
     if (state.steerMode === "gyro") {
       enableGyro();
       // iOS only grants motion access from a tap
-      document.getElementById("playBtn").addEventListener("click", () => { DeviceOrientationEvent?.requestPermission?.().catch(() => {}); });
+      document.getElementById("playBtn").addEventListener("click", () => { globalThis.DeviceOrientationEvent?.requestPermission?.().catch(() => {}); });
     }
 
     const hideUiBtn = document.getElementById("hideUiBtn"), stealthDriveBtn = document.getElementById("stealthDriveBtn");
@@ -1389,7 +1389,7 @@
 
         rescueClock += dt;
         if (riding && state.map === "city" && mapSpawnReady && rescueClock >= 0.25) {
-          const trapped = rescue.update(rescueClock, { x: bikeRoot.position.x, z: bikeRoot.position.z, y: bikeRoot.position.y, yaw, speed, roadY: world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y) });
+          const trapped = rescue.update(rescueClock, { x: bikeRoot.position.x, z: bikeRoot.position.z, y: bikeRoot.position.y, yaw: world.streetYaw(yaw), speed, street: world.isStreet(bikeRoot.position.x, bikeRoot.position.z), roadY: world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y) });
           rescueClock = 0;
           if (trapped) resetBike();
         }

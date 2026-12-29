@@ -55,7 +55,8 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     if (!mapVisible || now - lastDrawAt < 90) return;
     lastDrawAt = now; lastPosition = pos; lastYaw = yaw;
     const size = mapCanvas.width, height = mapCanvas.height, cx = size / 2, cy = height * 0.43;
-    const scale = mapId === "los-angeles" ? (mapExpanded ? size / 1050 : 0.45) : mapId === "procedural-mega-city" ? (mapExpanded ? 600 / 4400 : 0.052) : (mapExpanded ? 600 / 4400 : 0.075);
+    const half = mapId === "northport" ? 490 : 500;
+    const scale = mapId !== "procedural-mega-city" ? (mapExpanded ? size / (half * 2.1) : 0.45) : mapId === "procedural-mega-city" ? (mapExpanded ? 600 / 4400 : 0.052) : (mapExpanded ? 600 / 4400 : 0.075);
 
     ctx.clearRect(0, 0, size, size);
     const panel = ctx.createLinearGradient(0, 0, 0, height);
@@ -71,11 +72,11 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash(dash);
       ctx.beginPath(); points.forEach(([x,z], i) => { const [px,pz] = point(x,z); if(i===0)ctx.moveTo(px,pz);else ctx.lineTo(px,pz); }); ctx.stroke(); ctx.setLineDash([]);
     };
-    if (mapId === "los-angeles") {
+    if (mapId !== "procedural-mega-city") {
       // Top-down picture rendered from the city model itself (1000 m square).
-      const [left, top] = point(-500, -500);
-      cityPicture ||= Object.assign(new Image(), { src: "./glbs/los-angeles-minimap.png" });
-      if (cityPicture.complete) ctx.drawImage(cityPicture, left, top, 1000 * scale, 1000 * scale);
+      const [left, top] = point(-half, -half);
+      cityPicture ||= Object.assign(new Image(), { src: `./glbs/${mapId}-minimap.png` });
+      if (cityPicture.complete) ctx.drawImage(cityPicture, left, top, half * 2 * scale, half * 2 * scale);
     } else if (mapId === "procedural-mega-city") {
       // Block parcels provide street-map context; roads follow the generated city coordinates.
       // Soft park parcels and tiny building footprints give the overview a
@@ -167,12 +168,6 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
         ctx.font = "bold 10px system-ui"; ctx.fillStyle = "#fbbf24"; ctx.fillText("GROUND / LOWER DECK", -270, 263);
         ctx.fillStyle = "#a78bfa"; ctx.fillText("ELEVATED CONNECTORS", -270, 279);
       }
-    } else {
-      // Northport's exact GLB road graph is not yet extracted; avoid presenting
-      // a fabricated square grid as if it were the real road layout.
-      ctx.fillStyle="#cbd5e1";ctx.font="bold 12px system-ui";ctx.textAlign="center";
-      ctx.fillText("NORTHPORT MAP DATA",0,-8);
-      ctx.font="10px system-ui";ctx.fillText("ROAD GRAPH PENDING",0,10);
     }
     if (activeIdx >= 0) {
       const wp = waypoints[activeIdx], [px,pz] = point(wp.pos.x,wp.pos.z);

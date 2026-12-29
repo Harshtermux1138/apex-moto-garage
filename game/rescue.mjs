@@ -9,12 +9,13 @@ export function createRescue({ keep = 240, offRoadDelay = 1.15 } = {}) {
       return true;
     },
     // roadY must come from the road surface at the bike's current elevation.
-    update(dt, { x, z, y, yaw, speed, roadY }) {
+    update(dt, { x, z, y, yaw, speed, roadY, street = true }) {
       clock += dt;
       hits = hits.filter((t) => clock - t < 3);
       const onRoad = Number.isFinite(roadY) && Math.abs(y - roadY) < 1.6;
       offRoad = onRoad ? 0 : offRoad + dt;
-      if (onRoad && !hits.length && clock - sampled >= 0.65 && (Math.abs(speed) > 1.5 || !trail.length)) {
+      // Pavements are rideable but never a place to put the bike back.
+      if (onRoad && street && !hits.length && clock - sampled >= 0.65 && (Math.abs(speed) > 1.5 || !trail.length)) {
         const last = trail[trail.length - 1];
         if (!last || Math.hypot(x - last.x, z - last.z) >= 4) {
           sampled = clock;

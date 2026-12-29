@@ -38,3 +38,10 @@ test("repeated wall hits trigger a rescue", () => {
   rescue.hit(); rescue.hit(); rescue.hit();
   assert.equal(rescue.update(0.1, at()), true);
 });
+
+test("reset never returns the bike to a pavement", () => {
+  const rescue = createRescue();
+  rescue.update(1, { x: 0, z: 0, y: 0, yaw: 0, speed: 8, roadY: 0, street: true });
+  rescue.update(1, { x: 20, z: 0, y: 0, yaw: 1, speed: 8, roadY: 0, street: false });
+  assert.equal(rescue.take({ x: 20, z: 0, y: 0 }).x, 0);
+});

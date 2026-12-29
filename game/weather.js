@@ -13,7 +13,7 @@ function describe(code) {
   return { kind: "cloud", label: "Changing skies", icon: "☁", fog: 0x8296a8, exposure: 0.95 };
 }
 
-export function createWeatherSystem({ scene, dirLight, renderer, isWinter = false, fixed = false, onCondition = () => {} }) {
+export function createWeatherSystem({ scene, dirLight, renderer, isWinter = false, fixed = false, clearSky = false, onCondition = () => {} }) {
   const count = Math.min(1100, Math.max(320, Math.floor((innerWidth * innerHeight) / 1800)));
   const positions = new Float32Array(count * 3);
   const speeds = new Float32Array(count);
@@ -87,6 +87,7 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
       // the winter world sets its own sky and light; only add light flurries
       material.opacity = 0.8; material.size = 0.13; material.color.set(0xffffff);
       chip.textContent = "WINTER PASS · ❄ LIGHT SNOW · -3°";
+      if (clearSky) { material.opacity = 0; chip.textContent = "DOWNTOWN · ☀ CLEAR DAY"; }
       return;
     }
     if (scene.fog) {
