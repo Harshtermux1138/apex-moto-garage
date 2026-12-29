@@ -711,6 +711,44 @@ export function buildProceduralCity(THREE, roadMaterial) {
   curbs.computeBoundingSphere();
   root.add(curbs);
 
+  // Recessed cast-iron manhole covers at the outer lane edge. Both the cover
+  // and its raised rim are instanced so the detail costs only two draw calls.
+  const manholeSites = [];
+  for (const line of roadLines) {
+    for (let along = -1650; along <= 1650; along += 300) {
+      manholeSites.push([line + 11.4, along], [line - 11.4, along]);
+      if (line !== 0) manholeSites.push([along, line + 11.4], [along, line - 11.4]);
+    }
+  }
+  const manholes = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.72, 0.72, 0.075, 20),
+    new THREE.MeshStandardMaterial({ color: 0x303840, roughness: 0.76, metalness: 0.58 }),
+    manholeSites.length
+  );
+  const manholeRims = new THREE.InstancedMesh(
+    new THREE.TorusGeometry(0.62, 0.055, 5, 20),
+    new THREE.MeshStandardMaterial({ color: 0x68727a, roughness: 0.58, metalness: 0.72 }),
+    manholeSites.length
+  );
+  manholes.name = "Procedural_Instanced_Manhole_Covers";
+  manholeRims.name = "Procedural_Instanced_Manhole_Rims";
+  manholeSites.forEach(([x, z], index) => {
+    dummy.position.set(x, 0.09, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    manholes.setMatrixAt(index, dummy.matrix);
+    dummy.position.y = 0.145;
+    dummy.rotation.x = Math.PI / 2;
+    dummy.updateMatrix();
+    manholeRims.setMatrixAt(index, dummy.matrix);
+  });
+  manholes.instanceMatrix.needsUpdate = true;
+  manholeRims.instanceMatrix.needsUpdate = true;
+  manholes.computeBoundingSphere();
+  manholeRims.computeBoundingSphere();
+  root.add(manholes, manholeRims);
+
   // Matching supports and guardrails keep the east-west upper deck visually
   // grounded and give its elevated edges the same collision treatment.
   const crossPierCount = 24;
