@@ -288,10 +288,6 @@ export function buildProceduralCity(THREE, roadMaterial) {
       addPathMark(p0, p1, 0.34);
     }
   }
-  const markingGeometry = new THREE.BufferGeometry();
-  markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
-  markingGeometry.setIndex(markIndices);
-  markingGeometry.computeVertexNormals();
   // Zebra crossings at the ground-level urban junctions. They are a single
   // static marking mesh, not dozens of independent draw calls.
   for (const x of roadLines) for (const z of roadLines) {
@@ -301,6 +297,10 @@ export function buildProceduralCity(THREE, roadMaterial) {
       addMark(x - 18.2, z + offset, x - 17.1, z + offset + 0.92);
     }
   }
+  const markingGeometry = new THREE.BufferGeometry();
+  markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
+  markingGeometry.setIndex(markIndices);
+  markingGeometry.computeVertexNormals();
   const markings = new THREE.Mesh(markingGeometry, new THREE.MeshBasicMaterial({ color: 0xf4e8b0, side: THREE.DoubleSide }));
   markings.name = "Procedural_Lane_Markings";
   root.add(markings);
