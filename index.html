@@ -405,15 +405,15 @@
     scene.background = new THREE.Color(0x9db8c7);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.85;
-    scene.fog = new THREE.FogExp2(0x132238, 0.0012);
+    scene.environmentIntensity = 1.08;
+    scene.fog = new THREE.FogExp2(0x9db8c7, 0.00048);
 
     const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1600);
     cam.up.set(0, 1, 0);
     const winter = state.map === "winter";
     if (winter) { renderer.toneMappingExposure = 0.92; scene.environmentIntensity = 0.45; }
-    scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : 1.35));
-    const dirLight = new THREE.DirectionalLight(0xe5edf5, 2.6);
+    scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0xe5f1ff, winter ? 0x6b6f75 : 0x435348, winter ? 0.75 : 1.65));
+    const dirLight = new THREE.DirectionalLight(winter ? 0xe5edf5 : 0xffedda, winter ? 2.6 : 2.25);
     dirLight.position.set(90, 150, 70); dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(isMobileRenderer ? 1024 : 2048, isMobileRenderer ? 1024 : 2048);
     dirLight.shadow.camera.left = -120;
