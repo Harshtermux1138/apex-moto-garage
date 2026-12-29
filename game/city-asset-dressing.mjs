@@ -15,51 +15,80 @@ function removeNamed(root, names) {
 }
 
 function buildPlacements() {
-  const random = seeded(0x8a31f29);
-  const sites = [];
+  // Mirror the exact deterministic placement sequence used by
+  // buildProceduralCity so the replacement GLBs sit over the existing
+  // building collision proxies instead of creating invisible walls.
+  const random = seeded(0x51a7c3);
   const lines = [-1800, -1200, -600, 0, 600, 1200, 1800];
-  const heights = [42, 58, 76, 94, 118, 146, 168];
+  const sites = [];
+  let buildingCount = 0, windowCount = 0;
   for (let ix = 0; ix < lines.length - 1; ix++) {
     for (let iz = 0; iz < lines.length - 1; iz++) {
-      const cx = (lines[ix] + lines[ix + 1]) * 0.5;
-      const cz = (lines[iz] + lines[iz + 1]) * 0.5;
-      for (const ox of [-142, 142]) for (const oz of [-142, 142]) {
-        const x = cx + ox + (random() - 0.5) * 20;
-        const z = cz + oz + (random() - 0.5) * 20;
-        const radius = Math.hypot(x, z);
-        // Keep the ring deck, its four access ramps, and the central stacked
-        // flyover sight-lines clear. Buildings occupy actual city blocks.
-        if (radius > 610 && radius < 1110) continue;
-        if (Math.abs(x) < 88 || Math.abs(z) < 88) continue;
-        if (random() < 0.24) continue;
-        sites.push({
-          x, z,
-          height: heights[Math.floor(random() * heights.length)],
-          yaw: Math.floor(random() * 4) * Math.PI / 2
-        });
+      const cellX = (lines[ix] + lines[ix + 1]) * 0.5;
+      const cellZ = (lines[iz] + lines[iz + 1]) * 0.5;
+      for (const ox of [-145, 145]) for (const oz of [-145, 145]) {
+        if (buildingCount >= 180) continue;
+        const width = 46 + random() * 42;
+        const depth = 44 + random() * 42;
+        const height = 28 + random() * 108;
+        const x = cellX + ox + (random() - 0.5) * 34;
+        const z = cellZ + oz + (random() - 0.5) * 34;
+        const yaw = Math.floor(random() * 4) * Math.PI / 2;
+        random(); // original facade palette selection
+        random(); // original podium palette selection
+        random(); // original rooftop unit palette selection
+        const columns = Math.max(2, Math.min(6, Math.floor(width / 8)));
+        const floors = Math.max(3, Math.min(12, Math.floor(height / 5.2)));
+        for (let floor = 1; floor < floors; floor++) {
+          for (let col = 0; col < columns; col++) {
+            if (windowCount >= 12000) break;
+            for (const side of [-1, 1]) {
+              if (windowCount >= 12000) break;
+              random(); // original window-light colour selection
+              windowCount++;
+            }
+          }
+        }
+        sites.push({ x, z, width, height, depth, yaw });
+        buildingCount++;
       }
+    }
+  }
+
+  // Replace the former black cylinder landmark towers at their exact
+  // collision-proxy locations with authored high-rise GLB silhouettes.
+  let landmarkIndex = 0;
+  for (let x = -1500; x <= 1500; x += 600) {
+    for (let z = -1500; z <= 1500; z += 600) {
+      const height = 78 + (Math.abs(x * 7 + z * 11) % 95);
+      const radius = 25 + (Math.abs(x + z * 3) % 15);
+      sites.push({
+        x, z, width: radius * 1.7, height, depth: radius * 1.7,
+        yaw: (landmarkIndex++ % 6) * Math.PI / 12
+      });
     }
   }
   return sites;
 }
 
 function buildTreeSites() {
+  // Use the exact roadside tree locations that already have trunk collision
+  // proxies in the procedural road graph.
   const sites = [];
-  const random = seeded(0x71c0ffee);
-  for (const line of [-1800, -1200, -600, 0, 600, 1200, 1800]) {
-    for (let along = -1900; along <= 1900; along += 170) {
-      if (line !== 0) {
-        sites.push({ x: line + (line > 0 ? -31 : 31), z: along + (random() - 0.5) * 18 });
-      }
-      if (line !== 0 && Math.abs(along) > 120) {
-        sites.push({ x: along + (random() - 0.5) * 18, z: line + (line > 0 ? -31 : 31) });
-      }
+  const lines = [-1800, -1200, -600, 0, 600, 1200, 1800];
+  for (const x of lines) {
+    if (x === 0) continue;
+    for (let z = -2200 + 90; z <= 2200 - 90; z += 150) {
+      sites.push({ x: x + (x > 0 ? -25 : 25), z });
     }
   }
-  return sites.filter(({ x, z }) => {
-    const radius = Math.hypot(x, z);
-    return !(radius > 650 && radius < 1120) && Math.abs(x) > 32 && Math.abs(z) > 32;
-  }).slice(0, 190);
+  for (const z of lines) {
+    for (let x = -2200 + 90; x <= 2200 - 90; x += 150) {
+      if (Math.abs(x) < 55 && Math.abs(z) < 1700) continue;
+      sites.push({ x, z: z + (z > 0 ? -25 : 25) });
+    }
+  }
+  return sites;
 }
 
 function makeBatches(THREE, sourceScene, placements, kind) {
@@ -97,10 +126,8 @@ function makeBatches(THREE, sourceScene, placements, kind) {
     mesh.receiveShadow = true;
     placements.forEach((site, index) => {
       if (kind === "building") {
-        const targetHeight = site.height;
-        const sx = targetHeight / size.y;
         dummy.position.set(site.x, 0, site.z);
-        dummy.scale.set(sx, sx, sx);
+        dummy.scale.set(site.width / size.x, site.height / size.y, site.depth / size.z);
         dummy.rotation.set(0, site.yaw, 0);
       } else if (kind === "tree") {
         const scale = (8.5 + (site.variant || 0) * 2.4) / size.y;
