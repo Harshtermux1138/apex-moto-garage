@@ -111,7 +111,7 @@
     <div id="joyWrap"><div id="joyKnob"></div></div>
 
     <button id="restoreUiBtn" type="button" aria-label="Show game controls" title="Show controls">☰ SHOW CONTROLS</button>
-    <button id="cityQuickBtn" type="button" aria-label="Choose city map" style="position:fixed;z-index:80;top:calc(env(safe-area-inset-top, 0px) + 54px);left:12px;padding:9px 12px;border:1px solid rgba(96,165,250,.55);border-radius:10px;background:rgba(5,12,24,.88);color:#eaf4ff;font:800 11px system-ui;letter-spacing:.5px;box-shadow:0 3px 14px #0008">CITY · PROCEDURAL</button>
+    <button id="cityQuickBtn" type="button" aria-label="Choose city map" style="position:fixed;z-index:80;top:calc(env(safe-area-inset-top, 0px) + 54px);left:12px;padding:9px 12px;border:1px solid rgba(96,165,250,.55);border-radius:10px;background:rgba(5,12,24,.88);color:#eaf4ff;font:800 11px system-ui;letter-spacing:.5px;box-shadow:0 3px 14px #0008">CITY · RING INTERCHANGE</button>
 
     <div class="wallet-row hideable">
       <div class="cash-pill">
@@ -368,12 +368,13 @@
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
     const savedQuality = safeLocalStorageGet("apex_quality");
-    let selectedQuality = ["low", "medium", "high", "ultra"].includes(savedQuality) ? savedQuality : "auto";
-    if (selectedQuality !== "auto") realismController.setQuality(selectedQuality);
+    let selectedQuality = savedQuality === "ultra" ? "ultra" : savedQuality === "high" ? "high" : "balanced";
+    const qualityPreset = { balanced: "low", high: "high", ultra: "ultra" };
+    realismController.setQuality(qualityPreset[selectedQuality]);
     // Keep one authored world resident at a time for mobile memory and GPU safety.
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
     const CITY_MAPS = [
-      { id: "procedural-mega-city", name: "Procedural Mega City", file: null },
+      { id: "procedural-mega-city", name: "Ring Interchange City", file: null },
       { id: "northport", name: "Northport Winter Metropolis", file: "glbs/northport-winter-loop.glb" }
     ];
     const selectedCity = CITY_MAPS.find((city) => city.id === state.cityMap) || CITY_MAPS[0];
@@ -401,7 +402,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1526);
+    scene.background = new THREE.Color(0x9db8c7);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environmentIntensity = 0.85;
@@ -414,7 +415,7 @@
     scene.add(new THREE.HemisphereLight(winter ? 0xbcd6f5 : 0x93c5fd, winter ? 0x6b6f75 : 0x0f172a, winter ? 0.75 : 1.35));
     const dirLight = new THREE.DirectionalLight(0xe5edf5, 2.6);
     dirLight.position.set(90, 150, 70); dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.mapSize.set(isMobileRenderer ? 1024 : 2048, isMobileRenderer ? 1024 : 2048);
     dirLight.shadow.camera.left = -120;
     dirLight.shadow.camera.right = 120;
     dirLight.shadow.camera.top = 120;
@@ -479,7 +480,7 @@
       cityMap: state.cityMap,
       overcast,
       onDistrictState: (id, status, detail = {}) => {
-        const label = id === "procedural-mega-city" ? "PROCEDURAL MEGA CITY" : "NORTHPORT WINTER METROPOLIS";
+        const label = id === "procedural-mega-city" ? "RING INTERCHANGE CITY" : "NORTHPORT WINTER METROPOLIS";
         if (status === "loading") {
           const pct = Number.isFinite(detail.progress) ? " " + detail.progress + "%" : "";
           mapHud.textContent = "LOADING " + label + " CITY" + pct;
@@ -579,7 +580,16 @@
           if (ch.isMesh) {
             ch.castShadow = true;
             const paintable = isGlb ? /^Paint_(?!Graphite|Gold|Cream|Black|White)/.test(ch.material.name) : ch.userData.paint;
-            if (paintable && (!isGlb || state.paint !== null)) { ch.material = ch.material.clone(); ch.material.color.setHex(state.paint ?? state.color); }
+            if (paintable && (!isGlb || state.paint !== null)) {
+              const paint = new THREE.MeshPhysicalMaterial().copy(ch.material);
+              paint.color.setHex(state.paint ?? state.color);
+              paint.metalness = Math.max(0.62, paint.metalness || 0);
+              paint.roughness = Math.min(0.28, paint.roughness || 0.28);
+              paint.clearcoat = 0.92;
+              paint.clearcoatRoughness = 0.14;
+              paint.envMapIntensity = 1.25;
+              ch.material = paint;
+            }
           }
           if (isGlb ? /^Wheel_(Front|Rear)$/.test(ch.name) : ch.userData.spin) {
             const front = isGlb ? /Front/.test(ch.name) : /front/i.test(ch.name);
@@ -918,20 +928,14 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Performance Mode</b><small>Lower graphics for smoother mobile riding, or raise detail on powerful devices</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>Procedural Mega City and Northport are selectable worlds</small></div><span class="reward">ACTIVE</span></div>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Graphics Quality</b><small>Balanced protects mobile FPS · High adds real-time shadows · Ultra raises render detail</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>Ring Interchange City with detailed GLB architecture, street furniture and connected flyovers</small></div><span class="reward">ACTIVE</span></div>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bSky").onclick = () => { safeLocalStorageSet("apex_sky", safeLocalStorageGet("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
         document.getElementById("bQuality").onclick = () => {
-          const modes = ["auto", "low", "medium", "high"];
+          const modes = ["balanced", "high", "ultra"];
           selectedQuality = modes[(modes.indexOf(selectedQuality) + 1) % modes.length];
-          if (selectedQuality === "auto") safeLocalStorageSet("apex_quality", "auto");
-          else safeLocalStorageSet("apex_quality", selectedQuality);
-          if (selectedQuality === "auto") {
-            safeLocalStorageSet("apex_quality", "");
-            location.reload();
-            return;
-          }
-          realismController.setQuality(selectedQuality);
+          safeLocalStorageSet("apex_quality", selectedQuality);
+          realismController.setQuality(qualityPreset[selectedQuality]);
           renderTab();
           showToast("GRAPHICS · " + selectedQuality.toUpperCase(), "#38bdf8");
         };
@@ -1344,7 +1348,7 @@
           }
         }
 
-        const zoneName = state.cityMap === "northport" ? "NORTHPORT WINTER METROPOLIS" : "PROCEDURAL MEGA CITY";
+        const zoneName = state.cityMap === "northport" ? "NORTHPORT WINTER METROPOLIS" : "RING INTERCHANGE CITY";
         document.getElementById("zoneLobbyTag").textContent = zoneName;
 
         if (lookPid === null && Math.abs(speed) > 8) lookYaw = THREE.MathUtils.lerp(lookYaw, 0, 1 - Math.exp(-1.8 * dt));
