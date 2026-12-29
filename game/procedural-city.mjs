@@ -292,6 +292,15 @@ export function buildProceduralCity(THREE, roadMaterial) {
   markingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(markPositions, 3));
   markingGeometry.setIndex(markIndices);
   markingGeometry.computeVertexNormals();
+  // Zebra crossings at the ground-level urban junctions. They are a single
+  // static marking mesh, not dozens of independent draw calls.
+  for (const x of roadLines) for (const z of roadLines) {
+    for (let stripe = 0; stripe < 12; stripe++) {
+      const offset = -13.2 + stripe * 2.4;
+      addMark(x + offset, z - 18.2, x + offset + 0.92, z - 17.1);
+      addMark(x - 18.2, z + offset, x - 17.1, z + offset + 0.92);
+    }
+  }
   const markings = new THREE.Mesh(markingGeometry, new THREE.MeshBasicMaterial({ color: 0xf4e8b0, side: THREE.DoubleSide }));
   markings.name = "Procedural_Lane_Markings";
   root.add(markings);
@@ -562,13 +571,17 @@ export function buildProceduralCity(THREE, roadMaterial) {
   }
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.62, 4.8, 8),
     new THREE.MeshStandardMaterial({ color: 0x80624b, roughness: 1 }), treeSites.length);
+  trunks.name = "Procedural_Tree_Trunks";
   const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x4f8757, roughness: 1 });
   const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(4.2, 16, 12), crownMaterial, treeSites.length);
+  crowns.name = "Procedural_Tree_Crowns";
   const crownClusters = new THREE.InstancedMesh(new THREE.SphereGeometry(2.55, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x659b5e, roughness: 1 }), treeSites.length * 3);
+  crownClusters.name = "Procedural_Tree_Crown_Clusters";
   const branchGeometry = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5);
   const branches = new THREE.InstancedMesh(branchGeometry,
-    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 2);
+    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 3);
+  branches.name = "Procedural_Tree_Branches";
   for (let i = 0; i < treeSites.length; i++) {
     const [x, z] = treeSites[i], scale = 0.8 + random() * 0.7;
     dummy.position.set(x, 2.4, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
