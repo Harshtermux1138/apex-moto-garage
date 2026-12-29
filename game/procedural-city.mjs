@@ -340,21 +340,21 @@ export function buildProceduralCity(THREE, roadMaterial) {
   root.add(ground);
 
   const buildingGeometry = new THREE.CylinderGeometry(0.72, 0.84, 1, 8, 1);
-  const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.04, vertexColors: true });
+  const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46, metalness: 0.24, vertexColors: true });
   const maxBuildings = 180;
   const buildings = new THREE.InstancedMesh(buildingGeometry, buildingMaterial, maxBuildings);
   buildings.name = "Procedural_Instanced_Buildings";
   buildings.castShadow = false;
   buildings.receiveShadow = false;
   const windowGeometry = new THREE.BoxGeometry(1, 1, 0.12);
-  const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.12, emissive: 0x10263b, emissiveIntensity: 0.28, vertexColors: true });
+  const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.24, metalness: 0.32, emissive: 0x10263b, emissiveIntensity: 0.22, vertexColors: true });
   const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 12000);
   windows.name = "Procedural_Instanced_Facade_Details";
   windows.castShadow = false;
   // Layered podiums and vertical facade fins break up the old plain box
   // silhouettes and give each block a more intentional contemporary-city form.
   const podiums = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x8e9da5, roughness: 0.82, metalness: 0.08, vertexColors: true }), maxBuildings);
+    new THREE.MeshStandardMaterial({ color: 0x8e9da5, roughness: 0.64, metalness: 0.16, vertexColors: true }), maxBuildings);
   podiums.name = "Procedural_Instanced_Architectural_Podiums";
   const facadeFins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0xc4d0d3, roughness: 0.58, metalness: 0.12 }), maxBuildings * 8);
