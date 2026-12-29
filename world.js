@@ -942,7 +942,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
   // first load waited for update(pos) to run inside a 1,050 m radius, which
   // could leave the lobby's loading banner stuck before the first ride.
   if (districts.length && selectedMapId === "procedural-mega-city") {
-    loadDistrict(districts[0]);
+    // Defer until createApexWorld has returned and the caller has assigned
+    // its result; onMapLoaded may query world.findGroundPosition().
+    queueMicrotask(() => loadDistrict(districts[0]));
   }
 
   return {
