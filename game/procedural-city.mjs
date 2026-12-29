@@ -339,16 +339,16 @@ export function buildProceduralCity(THREE, roadMaterial) {
   ground.receiveShadow = true;
   root.add(ground);
 
-  const buildingGeometry = new THREE.CylinderGeometry(0.72, 0.84, 1, 8, 1);
+  const buildingGeometry = new THREE.CylinderGeometry(0.76, 0.9, 1, 12, 1);
   const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46, metalness: 0.24, vertexColors: true });
-  const maxBuildings = 180;
+  const maxBuildings = 288;
   const buildings = new THREE.InstancedMesh(buildingGeometry, buildingMaterial, maxBuildings);
   buildings.name = "Procedural_Instanced_Buildings";
   buildings.castShadow = false;
   buildings.receiveShadow = false;
   const windowGeometry = new THREE.BoxGeometry(1, 1, 0.12);
   const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.24, metalness: 0.32, emissive: 0x10263b, emissiveIntensity: 0.22, vertexColors: true });
-  const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 12000);
+  const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 32000);
   windows.name = "Procedural_Instanced_Facade_Details";
   windows.castShadow = false;
   // Layered podiums and vertical facade fins break up the old plain box
@@ -443,7 +443,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
       const cellX = (roadLines[ix] + roadLines[ix + 1]) / 2;
       const cellZ = (roadLines[iz] + roadLines[iz + 1]) / 2;
       // Four buildings per block leave open courtyards and sight lines.
-      for (const ox of [-145, 145]) for (const oz of [-145, 145]) {
+      for (const ox of [-180, 0, 180]) for (const oz of [-180, 0, 180]) {
         if (buildingCount >= maxBuildings) continue;
         const width = 46 + random() * 42, depth = 44 + random() * 42, height = 28 + random() * 108;
         const x = cellX + ox + (random() - 0.5) * 34;
@@ -488,20 +488,29 @@ export function buildProceduralCity(THREE, roadMaterial) {
         roofUnits.setMatrixAt(roofCount, dummy.matrix);
         color.setHex(0x788894 + Math.floor(random() * 0x202020));
         roofUnits.setColorAt(roofCount++, color);
-        const columns = Math.max(2, Math.min(6, Math.floor(width / 8)));
-        const floors = Math.max(3, Math.min(12, Math.floor(height / 5.2)));
+        const columns = Math.max(3, Math.min(5, Math.floor(width / 15)));
+        const floors = Math.max(3, Math.min(8, Math.floor(height / 10)));
         for (let floor = 1; floor < floors; floor++) {
           for (let col = 0; col < columns; col++) {
-            if (windowCount >= 12000) break;
+            if (windowCount >= 32000) break;
             const wx = x - width * 0.36 + col * (width * 0.72 / Math.max(1, columns - 1));
             const wy = floor * (height / floors) + 2.2;
+            // Glazing on all four elevations avoids blank dark building faces.
             for (const side of [-1, 1]) {
-              if (windowCount >= 12000) break;
-              dummy.position.set(wx, wy, z + side * (depth * 0.36 + 0.07));
+              if (windowCount >= 32000) break;
+              dummy.position.set(wx, wy, z + side * (depth * 0.5 + 0.07));
               dummy.scale.set(2.2, 1.25, 0.12);
               dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
               windows.setMatrixAt(windowCount, dummy.matrix);
-              color.setHex(random() > 0.78 ? 0xf2d9a0 : 0x70a8c8);
+              color.setHex(random() > 0.78 ? 0xf2d9a0 : 0x83b8d2);
+              windows.setColorAt(windowCount++, color);
+              if (windowCount >= 32000) break;
+              const wz = z - depth * 0.36 + col * (depth * 0.72 / Math.max(1, columns - 1));
+              dummy.position.set(x + side * (width * 0.5 + 0.07), wy, wz);
+              dummy.scale.set(2.2, 1.25, 0.12);
+              dummy.rotation.set(0, Math.PI / 2, 0); dummy.updateMatrix();
+              windows.setMatrixAt(windowCount, dummy.matrix);
+              color.setHex(random() > 0.78 ? 0xf2d9a0 : 0x83b8d2);
               windows.setColorAt(windowCount++, color);
             }
           }
@@ -519,7 +528,7 @@ export function buildProceduralCity(THREE, roadMaterial) {
     landmarkSites.push({ x, z, height, radius });
   }
   const landmarkTowers = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.76, 1, 1, 10, 1),
+    new THREE.CylinderGeometry(0.76, 1, 1, 16, 1),
     new THREE.MeshStandardMaterial({ color: 0x8298a8, roughness: 0.56, metalness: 0.2, vertexColors: true }),
     landmarkSites.length
   );
@@ -563,12 +572,12 @@ export function buildProceduralCity(THREE, roadMaterial) {
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.62, 4.8, 8),
     new THREE.MeshStandardMaterial({ color: 0x80624b, roughness: 1 }), treeSites.length);
   const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x4f8757, roughness: 1 });
-  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(4.2, 16, 12), crownMaterial, treeSites.length);
-  const crownClusters = new THREE.InstancedMesh(new THREE.SphereGeometry(2.55, 12, 10),
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.4, 2), crownMaterial, treeSites.length);
+  const crownClusters = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1),
     new THREE.MeshStandardMaterial({ color: 0x659b5e, roughness: 1 }), treeSites.length * 3);
   const branchGeometry = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5);
   const branches = new THREE.InstancedMesh(branchGeometry,
-    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 2);
+    new THREE.MeshStandardMaterial({ color: 0x70523d, roughness: 1 }), treeSites.length * 3);
   for (let i = 0; i < treeSites.length; i++) {
     const [x, z] = treeSites[i], scale = 0.8 + random() * 0.7;
     dummy.position.set(x, 2.4, z); dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
