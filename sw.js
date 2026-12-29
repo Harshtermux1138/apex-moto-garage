@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v86";
+const CACHE = "apex-moto-v87";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./game/procedural-city.mjs",
   "./game/city-batch.mjs",
   "./game/explore.mjs",
+  "./game/contact-shadow.mjs",
   "./glbs/los-angeles-minimap.png",
   "./glbs/northport-minimap.png",
   "./game/city-asset-dressing.mjs",

@@ -239,6 +239,7 @@
     import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { createExplore } from "./game/explore.mjs";
+    import { createContactShadow } from "./game/contact-shadow.mjs";
     import { createApexWorld } from "./world.js";
     import { createRaceSystem } from "./game/races.js";
     import { createStuntSystem } from "./game/stunts.js";
@@ -495,6 +496,7 @@
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
     // Turn first, then tilt along the bike: otherwise hill slopes push a wheel into the road.
     bikeRoot.rotation.order = "YXZ";
+    bikeRoot.add(createContactShadow(1.1, 2.5));
     bikePitchGroup.add(bikeHolder);
     let crash = null;
     const riderGroup = new THREE.Group(), simpleRider = buildRider();
@@ -801,7 +803,7 @@
         const weatherKind = liveWeather.state.kind;
         const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind, precipitation: liveWeather.state.precipitation });
         const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
-        const turnRate = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
+        const turnRate = (2.15 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         return {
           x: bikeRoot.position.x, z: bikeRoot.position.z, yaw,
           yOffset: bikeRoot.position.y - groundY, pitch,
@@ -1351,13 +1353,14 @@
           hudUpdateAt = now;
         }
         const steer = explore.active ? 0 : state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
-        const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
+        const steerResponse = (2.15 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
         const yawRate = limitCorneringYawRate({
-          speed, yawRate: requestedYawRate, grip: tyreGrip, maxLean: 0.82,
-          // Hard throttle must not use up all the grip, or the bike cannot turn
-          // until you let go. Braking still costs steering as before.
-          longitudinalAcceleration: Math.min(longitudinalAcceleration, 4.9 * tyreGrip)
+          speed, yawRate: requestedYawRate,
+          // Arcade cornering: far more bite than a road tyre so the bike really
+          // turns, still less in rain or snow and a little less under braking.
+          grip: Math.min(1.5, 1.5 * tyreGrip), gravity: 18, maxLean: 1.15,
+          longitudinalAcceleration: Math.min(Math.abs(longitudinalAcceleration), 8)
         });
         yaw += yawRate * dt;
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));

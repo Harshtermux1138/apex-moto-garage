@@ -1,6 +1,7 @@
 // Leave the parked bike: walk the city on foot or fly a camera drone.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createContactShadow } from "./contact-shadow.mjs";
 
 const WALK = 2.2, RUN = 6, DRONE = 18, CLIMB = 10;
 
@@ -57,6 +58,9 @@ export function createExplore({ scene, camera, world, bike, getBikeYaw, onToast,
   function loadAvatar() {
     if (avatar) return;
     avatar = new THREE.Group();
+    const shadow = createContactShadow(0.9, 0.9);
+    shadow.position.y = 0.012;
+    avatar.add(shadow);
     scene.add(avatar);
     new GLTFLoader().load("./glbs/mint-animated-realistic-human.glb", (gltf) => {
       const model = gltf.scene;

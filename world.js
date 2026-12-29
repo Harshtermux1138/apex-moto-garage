@@ -6,7 +6,7 @@ import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
 import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
 import { findOpenSpots, createSnowPines, toLocalSpots } from "./game/snow-trees.mjs";
-import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture, makeOvercastSky } from "./game/winter.js";
+import { addWinterScenery, makeWinterSky, makeWinterRoadTexture, makeSnowTexture, makeOvercastSky, makeClearSky } from "./game/winter.js";
 import { buildProceduralCity } from "./game/procedural-city.mjs";
 import { loadDetailedCityAssets } from "./game/city-asset-dressing.mjs";
 
@@ -250,7 +250,7 @@ function prepareCityMaterials(root, mapId = "") {
       for (const [key, texture] of Object.entries(material)) {
         if (!texture?.isTexture) continue;
         if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(4, texture.anisotropy || 1);
+        texture.anisotropy = 8; // sharp road markings into the distance
         texture.needsUpdate = true;
       }
       if ("envMapIntensity" in material && !Number.isFinite(material.envMapIntensity)) material.envMapIntensity = 1;
@@ -713,7 +713,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     isNight = overcast || cityDaylight ? false : p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
     if (overcast || cityDaylight) {
-      overcastSky ||= makeOvercastSky();
+      overcastSky ||= selectedMapId === "los-angeles" ? makeClearSky() : makeOvercastSky();
       scene.background = overcastSky;
       scene.backgroundIntensity = 1;
       scene.fog.color.setHex(cityDaylight ? 0xd7e2e8 : 0xcbd6e0);

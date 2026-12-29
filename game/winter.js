@@ -188,3 +188,34 @@ export function addWinterScenery(group) {
   addPines(group);
   addOverpass(group, -300);
 }
+
+// Static clear-day sky: deep blue overhead, warm haze and a soft sun at the horizon.
+export function makeClearSky() {
+  const tex = canvasTexture(1024, 512, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h / 2);
+    grad.addColorStop(0, "#3f78c4");
+    grad.addColorStop(0.65, "#86b6e8");
+    grad.addColorStop(1, "#dcebf6");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    const sun = g.createRadialGradient(w * 0.68, h * 0.24, 4, w * 0.68, h * 0.24, 110);
+    sun.addColorStop(0, "rgba(255,252,235,1)");
+    sun.addColorStop(0.12, "rgba(255,244,205,.75)");
+    sun.addColorStop(1, "rgba(255,244,205,0)");
+    g.fillStyle = sun;
+    g.fillRect(0, 0, w, h / 2);
+    for (let i = 0; i < 60; i++) {
+      const cx = (i * 197) % w, cy = h * 0.2 + ((i * 83) % (h * 0.24)), r = 12 + (i % 7) * 5;
+      for (let j = 0; j < 8; j++) {
+        const x = cx + ((j * 37) % 11 - 5) * r * 0.3, y = cy + ((j * 53) % 7 - 3) * r * 0.08;
+        const puff = g.createRadialGradient(x, y, 0, x, y, r);
+        puff.addColorStop(0, "rgba(255,255,255,.2)");
+        puff.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = puff;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
+  });
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
