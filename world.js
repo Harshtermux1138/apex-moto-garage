@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { sweptCircleAabbFirstHit, isCityBuildingObstacle } from "./game/city-collision.mjs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { batchAuthoredCity } from "./game/city-batch.mjs";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
 import { getSkyPaletteByHour, getSunPosition } from "./game/day-night.mjs";
@@ -420,19 +421,25 @@ export function createApexWorld(scene, dirLight, options = {}) {
     station.position.set(x, 0, z);
     mapAssetGroup.add(station);
     fuelStations.push({ x, z, label, radius: 19 });
+    return station;
   }
   const cityMaps = {
+    "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Downtown Los Angeles" },
     "procedural-mega-city": { url: null, label: "Ring Interchange City" },
     "northport": { url: "./glbs/northport-winter-loop.glb", label: "Northport Winter Metropolis" }
   };
-  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "procedural-mega-city";
+  const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles";
   const selectedMap = cityMaps[selectedMapId];
-  if (selectedMapId === "northport") {
+  let parkStation = null;
+  if (selectedMapId === "los-angeles") {
+    // On the park lawn; lifted onto the hill once the city has loaded.
+    parkStation = addFuelStation(132, 126, "Downtown Park Fuel");
+  } else if (selectedMapId === "northport") {
     // The authored GLB gas-plaza nodes are at (238, 60) and (34, 196).
     // The city loader recentres the source Z bounds by +15 metres.
     addFuelStation(238, 75, "Northport East Fuel");
     addFuelStation(34, 211, "Northport South Fuel");
-  } else {
+  } else if (selectedMapId === "procedural-mega-city") {
     addFuelStation(-570, 100, selectedMap.label + " Fuel");
   }
   // Exactly one city is resident for this session; switching maps reloads
@@ -558,7 +565,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
       return;
     }
     districtLoader.load(district.url, (gltf) => {
-      const root = gltf.scene;
+      const authored = selectedMapId === "los-angeles";
+      const root = authored ? batchAuthoredCity(THREE, gltf.scene) : gltf.scene;
       root.updateMatrixWorld(true);
       const sourceBounds = new THREE.Box3().setFromObject(root);
       if (sourceBounds.isEmpty()) {
@@ -603,20 +611,22 @@ export function createApexWorld(scene, dirLight, options = {}) {
           isBroadFlatSurface = meshSize.y <= Math.max(0.35, cityVerticalSpan * 0.002)
             && horizontalArea >= 25
             && meshBounds.max.y <= sourceBounds.min.y + cityVerticalSpan * 0.42;
-          if (isBroadFlatSurface && !isGround) district.fallbackGrounds.push(object);
+          if (isBroadFlatSurface && !isGround && !authored) district.fallbackGrounds.push(object);
         }
         // Every walkable horizontal city surface is part of the riding world:
         // streets, pavements, plazas, parking decks and broad open-ground slabs.
         // Vertical buildings, facades and vehicles remain separate collision/visual objects.
-        const isDriveableSurface = roadLike || isGround || isBroadFlatSurface;
+        // The authored city names its parts: only "Ground" is rideable there
+        // ("Street_" meshes are lamps and trees, not road).
+        const isDriveableSurface = authored ? /^Ground_/.test(object.name) : roadLike || isGround || isBroadFlatSurface;
         if (isDriveableSurface) {
           district.drivable.push(object);
           object.userData.apexDrivable = true;
         }
-        object.receiveShadow = isGround || isBroadFlatSurface;
+        object.receiveShadow = authored ? isDriveableSurface : isGround || isBroadFlatSurface;
         object.frustumCulled = true;
-        if (isGround || isBroadFlatSurface) district.grounds.push(object);
-        if (object.geometry?.boundingBox && isCityBuildingObstacle(meshSize, isGround || isBroadFlatSurface, isVehicle)) {
+        if (authored ? isDriveableSurface : isGround || isBroadFlatSurface) district.grounds.push(object);
+        if (object.geometry?.boundingBox && (authored ? /^Block/.test(`${object.name} ${parentNames}`) : true) && isCityBuildingObstacle(meshSize, authored ? isDriveableSurface : isGround || isBroadFlatSurface, isVehicle)) {
           // Broad phase only: index the real mesh, not its filled rectangular bounds.
           // The resolver raycasts triangles so gaps between buildings remain driveable.
           const obstacleBounds = meshBounds.clone();
@@ -652,6 +662,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       district.retryAt = 0;
       lastGroundSampleAt = 0;
       loadedDistrictBounds.set(district.id, district.bounds);
+      if (parkStation) parkStation.position.y = castGroundAt(132, 126, null) ?? 0;
       options.onDistrictState?.(district.id, "loaded", { meshes: district.grounds.length });
       options.onDistrictLoaded?.(district.id, district.bounds);
       options.onMapLoaded?.(root, district.bounds, district.id);
@@ -695,7 +706,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const now = new Date();
     currentHour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     const p = getSkyPaletteByHour(currentHour);
-    const cityDaylight = selectedMapId === "procedural-mega-city";
+    const cityDaylight = selectedMapId === "procedural-mega-city" || selectedMapId === "los-angeles";
+    // Slightly lower exposure so the authored city keeps its colours.
+    if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.72;
     const overcast = options.overcast !== false && !cityDaylight;
     isNight = overcast || cityDaylight ? false : p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
@@ -888,6 +901,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const y = castGroundAt(spawnX, spawnZ, null);
       return y === null ? null : { x: spawnX, y, z: spawnZ };
     }
+    if (selectedMapId === "los-angeles") {
+      // Right-hand lane of a central downtown street, facing along it.
+      const y = castGroundAt(-9, -2.5, null);
+      if (y !== null) return { x: -9, y, z: -2.5, yaw: -0.664 };
+    }
     const size = bounds.getSize(new THREE.Vector3());
     const marginX = Math.min(20, size.x * 0.12);
     const marginZ = Math.min(20, size.z * 0.12);
@@ -941,7 +959,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       // Start the selected city while the main menu is visible. Previously the
   // first load waited for update(pos) to run inside a 1,050 m radius, which
   // could leave the lobby's loading banner stuck before the first ride.
-  if (districts.length && selectedMapId === "procedural-mega-city") {
+  if (districts.length && (selectedMapId === "procedural-mega-city" || selectedMapId === "los-angeles")) {
     // Defer until createApexWorld has returned and the caller has assigned
     // its result; onMapLoaded may query world.findGroundPosition().
     queueMicrotask(() => loadDistrict(districts[0]));

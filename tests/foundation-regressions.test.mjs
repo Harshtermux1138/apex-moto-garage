@@ -17,15 +17,15 @@ test("weather never calls Color.set on a texture background", async () => {
   assert.ok(weather.includes("if (scene.background?.isColor) scene.background.setHex(next.fog);"));
 });
 
-test("Ring Interchange City is primary and Northport remains the alternate map", async () => {
+test("Downtown Los Angeles is primary and Northport remains the alternate map", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
   const city = await read("../game/procedural-city.mjs");
-  assert.ok(html.includes('cityMap: "procedural-mega-city"'));
-  assert.ok(html.includes('state.cityMap = ["procedural-mega-city", "northport"].includes(state.cityMap)'));
-  assert.ok(html.includes('{ id: "procedural-mega-city", name: "Ring Interchange City", file: null }'));
+  assert.ok(html.includes('cityMap: "los-angeles"'));
+  assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
+  assert.ok(html.includes('{ id: "los-angeles", name: "Downtown Los Angeles", file: "glbs/downtown-los-angeles.glb" }'));
   assert.ok(html.includes("Northport Winter Metropolis"));
-  assert.ok(!html.includes("Downtown Los Angeles"));
+  assert.ok(!html.includes("Ring Interchange City"));
   assert.ok(html.includes('cityQuickBtn.addEventListener("click", () => {'));
   assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
   assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
@@ -66,13 +66,13 @@ test("district ground and local bounds are registered for terrain-aware collisio
   assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
   assert.ok(!world.includes("./glbs/midtown-manhattan.glb"));
   assert.ok(!world.includes("./glbs/downtown-seattle.glb"));
-  assert.ok(!world.includes("./glbs/downtown-los-angeles.glb"));
+  assert.ok(world.includes("./glbs/downtown-los-angeles.glb"));
   assert.ok(world.includes("loadedDistrictBounds.set(district.id, district.bounds)"));
   assert.ok(world.includes("district.grounds.forEach((mesh) => groundMeshes.push(mesh))"));
   assert.ok(world.includes("function isCustomMapLoaded(x, z)"));
   assert.ok(world.includes('groundCandidates(x, z, "ground")'));
   assert.ok(world.includes("object.userData.apexDrivable = true"));
-  assert.ok(world.includes("const isDriveableSurface = roadLike || isGround || isBroadFlatSurface"));
+  assert.ok(world.includes("const isDriveableSurface = authored ? /^Ground_/.test(object.name) : roadLike || isGround || isBroadFlatSurface"));
   assert.ok(world.includes("isInsideMapBounds(x, z)"));
   assert.ok(html.includes("!world.isInsideMapBounds(bikeRoot.position.x, bikeRoot.position.z)"));
 });
@@ -323,7 +323,7 @@ test("Procedural map spawn uses a verified road hit and never guesses a stale wo
   const html = await read("../index.html");
   const world = await read("../world.js");
   assert.ok(!html.includes("SPAWNS[0]"));
-  assert.ok(html.includes('state.cityMap = ["procedural-mega-city", "northport"].includes(state.cityMap)'));
+  assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
   assert.ok(html.includes("bikeRoot.visible = false"));
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
@@ -345,7 +345,7 @@ test("Procedural map spawn uses a verified road hit and never guesses a stale wo
 
 test("Los Angeles collision raycasts use indexed road meshes and swept building checks", async () => {
   const world = await read("../world.js");
-  assert.ok(world.includes("object.geometry?.boundingBox && isCityBuildingObstacle"));
+  assert.ok(world.includes("isCityBuildingObstacle(meshSize, authored"));
   assert.ok(world.includes("raycaster.intersectObjects(nearbyRoads, false)"));
   assert.ok(world.includes("sweptCircleAabbFirstHit(previousX, previousZ, dx, dz, radius, obstacle)"));
   assert.ok(world.includes("if (now - lastGroundSampleAt < 55"));
@@ -578,7 +578,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v81"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v82"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));

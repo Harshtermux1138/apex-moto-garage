@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+let cityPicture = null;
+
 export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega-city" }) {
   const waypoints = [
     { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
@@ -53,7 +55,8 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     if (!mapVisible || now - lastDrawAt < 90) return;
     lastDrawAt = now; lastPosition = pos; lastYaw = yaw;
     const size = mapCanvas.width, height = mapCanvas.height, cx = size / 2, cy = height * 0.43;
-    const scale = mapId === "procedural-mega-city" ? (mapExpanded ? 600 / 4400 : 0.052) : (mapExpanded ? 600 / 4400 : 0.075);
+    const scale = mapId === "los-angeles" ? (mapExpanded ? size / 1050 : 0.45) : mapId === "procedural-mega-city" ? (mapExpanded ? 600 / 4400 : 0.052) : (mapExpanded ? 600 / 4400 : 0.075);
+
     ctx.clearRect(0, 0, size, size);
     const panel = ctx.createLinearGradient(0, 0, 0, height);
     panel.addColorStop(0, "#142538"); panel.addColorStop(1, "#08121f");
@@ -68,7 +71,12 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash(dash);
       ctx.beginPath(); points.forEach(([x,z], i) => { const [px,pz] = point(x,z); if(i===0)ctx.moveTo(px,pz);else ctx.lineTo(px,pz); }); ctx.stroke(); ctx.setLineDash([]);
     };
-    if (mapId === "procedural-mega-city") {
+    if (mapId === "los-angeles") {
+      // Top-down picture rendered from the city model itself (1000 m square).
+      const [left, top] = point(-500, -500);
+      cityPicture ||= Object.assign(new Image(), { src: "./glbs/los-angeles-minimap.png" });
+      if (cityPicture.complete) ctx.drawImage(cityPicture, left, top, 1000 * scale, 1000 * scale);
+    } else if (mapId === "procedural-mega-city") {
       // Block parcels provide street-map context; roads follow the generated city coordinates.
       // Soft park parcels and tiny building footprints give the overview a
       // readable city-plan appearance instead of a bare square-line diagram.
@@ -179,7 +187,7 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,Math.max(18,cy-size*0.38));
     ctx.fillStyle="rgba(5,12,22,.94)";ctx.beginPath();ctx.roundRect(size*0.045,height*0.865,size*0.91,height*0.105,8);ctx.fill();
     ctx.fillStyle="#7dd3fc";ctx.font="bold 9px system-ui";ctx.fillText("LIVE GPS  •  NORTH UP",size*0.075,height*0.895);
-    ctx.fillStyle="#f8fafc";ctx.font="bold 11px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"RING INTERCHANGE CITY • 2 LEVELS":"MEGA CITY"):"NORTHPORT",size*0.075,height*0.945);
+    ctx.fillStyle="#f8fafc";ctx.font="bold 11px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"RING INTERCHANGE CITY • 2 LEVELS":"MEGA CITY"):mapId==="los-angeles"?"LOS ANGELES":"NORTHPORT",size*0.075,height*0.945);
   }
   function cycleWaypoint() {
     activeIdx = (activeIdx + 1) % (waypoints.length + 1);

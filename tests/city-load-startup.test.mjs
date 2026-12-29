@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 const world = readFileSync("world.js", "utf8");
 const html = readFileSync("index.html", "utf8");
 
-test("Ring Interchange starts loading while the lobby is still open", () => {
-  const eager = world.indexOf('if (districts.length && selectedMapId === "procedural-mega-city")');
+test("The main city starts loading while the lobby is still open", () => {
+  const eager = world.indexOf('if (districts.length && (selectedMapId === "procedural-mega-city" || selectedMapId === "los-angeles"))');
   const loader = world.indexOf("queueMicrotask(() => loadDistrict(districts[0]))", eager);
   const returned = world.indexOf("  return {", eager);
   assert.ok(eager >= 0 && loader > eager && returned > loader, "selected city must be queued before createApexWorld returns");
@@ -15,8 +15,8 @@ test("Ring Interchange starts loading while the lobby is still open", () => {
 
 test("city status banner is event-driven and does not start with a false permanent loading state", () => {
   assert.match(html, /el\.style\.display = "none";/);
-  assert.match(html, /LOADING RING INTERCHANGE/);
-  assert.match(html, /const label = id === "procedural-mega-city" \? "RING INTERCHANGE"/);
+  assert.match(html, /LOADING DOWNTOWN LOS ANGELES/);
+  assert.match(html, /const label = id === "los-angeles" \? "DOWNTOWN LOS ANGELES"/);
   assert.match(html, /mapHud\.style\.display = "none";/);
 });
 
