@@ -179,7 +179,7 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,Math.max(18,cy-size*0.38));
     ctx.fillStyle="rgba(5,12,22,.94)";ctx.beginPath();ctx.roundRect(size*0.045,height*0.865,size*0.91,height*0.105,8);ctx.fill();
     ctx.fillStyle="#7dd3fc";ctx.font="bold 9px system-ui";ctx.fillText("LIVE GPS  •  NORTH UP",size*0.075,height*0.895);
-    ctx.fillStyle="#f8fafc";ctx.font="bold 11px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"RING INTERCHANGE CITY":"MEGA CITY"):"NORTHPORT",size*0.075,height*0.945);
+    ctx.fillStyle="#f8fafc";ctx.font="bold 11px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"RING INTERCHANGE CITY • 2 LEVELS":"MEGA CITY"):"NORTHPORT",size*0.075,height*0.945);
   }
   function cycleWaypoint() {
     activeIdx = (activeIdx + 1) % (waypoints.length + 1);
