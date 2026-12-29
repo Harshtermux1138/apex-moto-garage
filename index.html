@@ -493,6 +493,8 @@
     let previousGroundY = 0;
 
     const bikeRoot = new THREE.Group(), bikePitchGroup = new THREE.Group(), bikeHolder = new THREE.Group();
+    // Turn first, then tilt along the bike: otherwise hill slopes push a wheel into the road.
+    bikeRoot.rotation.order = "YXZ";
     bikePitchGroup.add(bikeHolder);
     let crash = null;
     const riderGroup = new THREE.Group(), simpleRider = buildRider();
@@ -1352,7 +1354,10 @@
         const steerResponse = (1.68 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
         const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
         const yawRate = limitCorneringYawRate({
-          speed, yawRate: requestedYawRate, grip: tyreGrip, maxLean: 0.82, longitudinalAcceleration
+          speed, yawRate: requestedYawRate, grip: tyreGrip, maxLean: 0.82,
+          // Hard throttle must not use up all the grip, or the bike cannot turn
+          // until you let go. Braking still costs steering as before.
+          longitudinalAcceleration: Math.min(longitudinalAcceleration, 4.9 * tyreGrip)
         });
         yaw += yawRate * dt;
         pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
@@ -1460,6 +1465,14 @@
         } else {
           fallVelocity = 0;
           bikeRoot.position.y = groundY + 0.08 + Math.max(0, pitch) * 0.28;
+        }
+        // Never let smoothing or a slope leave the tyres under the visible surface.
+        if (groundedOnRoad && fallVelocity === 0) {
+          const under = world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y);
+          if (under !== null && under - bikeRoot.position.y > -0.03 && under - bikeRoot.position.y < 0.8) {
+            bikeRoot.position.y = under + 0.03;
+            groundY = Math.max(groundY, under);
+          }
         }
         const groundDelta = groundedOnRoad ? rayGround - previousGroundY : 0;
         if (groundedOnRoad) previousGroundY = rayGround;

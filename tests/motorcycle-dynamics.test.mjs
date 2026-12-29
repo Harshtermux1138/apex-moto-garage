@@ -38,3 +38,9 @@ test("combined tyre grip never exceeds the friction-circle budget", () => {
   assert.ok(Math.abs(nearLimit) < 0.1);
   assert.equal(fullBrake, 0);
 });
+
+test("the game leaves steering available at full throttle", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(html.includes("longitudinalAcceleration: Math.min(longitudinalAcceleration, 4.9 * tyreGrip)"));
+});

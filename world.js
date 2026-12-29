@@ -804,6 +804,12 @@ export function createApexWorld(scene, dirLight, options = {}) {
     // bind to the last confirmed road elevation (not the airborne bike body),
     // so a fall cannot make the ray switch to another deck or lose its road.
     if (!Number.isFinite(currentY)) return valid[0].point.y;
+    // Downtown stacks pavements and markings just above the asphalt: stand on
+    // the top one within a step, not on whichever layer is closest to last time.
+    if (selectedMapId === "los-angeles") {
+      const top = valid.find((hit) => hit.point.y <= currentY + 0.8);
+      if (top) return top.point.y;
+    }
     const nearest = valid.reduce((best, hit) =>
       !best || Math.abs(hit.point.y - currentY) < Math.abs(best.point.y - currentY) ? hit : best, null);
     // Permit real ramp/bridge elevation changes while still preferring the
