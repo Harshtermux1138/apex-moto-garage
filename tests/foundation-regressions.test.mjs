@@ -62,7 +62,7 @@ test("recorded engine audio avoids layering a second rev transient", async () =>
 test("district ground and local bounds are registered for terrain-aware collision", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
-  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Procedural Mega City" }'));
+  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
   assert.ok(!world.includes("./Map/Frostbay_Grand_Megalopolis_2027_FullMap.glb"));
   assert.ok(!world.includes("./glbs/midtown-manhattan.glb"));
   assert.ok(!world.includes("./glbs/downtown-seattle.glb"));
@@ -130,7 +130,7 @@ test("selected city district invokes the map-loaded callback with its map id", a
   assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
   assert.ok(world.includes('Object.hasOwn(cityMaps, options.cityMap)'));
   assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
-  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Procedural Mega City" }'));
+  assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
   assert.ok(world.includes("ring <= 16"));
 });
 
