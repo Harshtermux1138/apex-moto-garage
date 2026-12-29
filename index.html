@@ -40,7 +40,8 @@
       window.apexBootFrameReady = () => { firstFrame = true; overlay.style.display = "none"; };
       window.addEventListener("error", (event) => {
         const where = event.filename ? "\\nURL: " + event.filename + (event.lineno ? ":" + event.lineno + ":" + (event.colno || 0) : "") : "";
-        window.apexShowBootError((event.message || "Uncaught browser error") + where, "JavaScript error");
+        const detail = event.error?.stack || event.error?.message || event.message || "Uncaught browser error";
+        window.apexShowBootError(detail + where, "JavaScript error");
       });
       window.addEventListener("unhandledrejection", (event) => window.apexShowBootError(event.reason, "Unhandled promise rejection"));
       document.getElementById("apex-boot-retry").onclick = () => location.reload();
@@ -684,16 +685,45 @@
         c.traverse((ch) => {
           if (ch.isMesh) {
             ch.castShadow = true;
-            const paintable = isGlb ? /^Paint_(?!Graphite|Gold|Cream|Black|White)/.test(ch.material.name) : ch.userData.paint;
-            if (paintable && (!isGlb || state.paint !== null)) {
-              const paint = new THREE.MeshPhysicalMaterial().copy(ch.material);
+            const makePaintMaterial = (source) => {
+              if (!source || !source.isMaterial) return source;
+              // Do not call MeshPhysicalMaterial.copy() on arbitrary GLB/procedural
+              // materials: non-standard sources may omit Vector2 fields such as
+              // normalScale, causing Three r188 Vector2.copy(undefined) at boot.
+              const paint = new THREE.MeshPhysicalMaterial({
+                color: source.color?.clone?.() || new THREE.Color(state.color),
+                map: source.map || null,
+                alphaMap: source.alphaMap || null,
+                normalMap: source.normalMap || null,
+                normalScale: source.normalScale?.clone?.() || new THREE.Vector2(1, 1),
+                roughnessMap: source.roughnessMap || null,
+                metalnessMap: source.metalnessMap || null,
+                aoMap: source.aoMap || null,
+                emissive: source.emissive?.clone?.() || new THREE.Color(0x000000),
+                emissiveMap: source.emissiveMap || null,
+                vertexColors: Boolean(source.vertexColors),
+                transparent: Boolean(source.transparent),
+                opacity: Number.isFinite(source.opacity) ? source.opacity : 1,
+                alphaTest: Number.isFinite(source.alphaTest) ? source.alphaTest : 0,
+                side: source.side,
+                depthWrite: source.depthWrite,
+                roughness: Number.isFinite(source.roughness) ? source.roughness : 0.28,
+                metalness: Number.isFinite(source.metalness) ? source.metalness : 0
+              });
+              paint.name = source.name || "APEX_CLEARCOAT_PAINT";
               paint.color.setHex(state.paint ?? state.color);
               paint.metalness = Math.max(0.62, paint.metalness || 0);
               paint.roughness = Math.min(0.28, paint.roughness || 0.28);
               paint.clearcoat = 0.92;
               paint.clearcoatRoughness = 0.14;
               paint.envMapIntensity = 1.25;
-              ch.material = paint;
+              return paint;
+            };
+            const sourceMaterials = Array.isArray(ch.material) ? ch.material : [ch.material];
+            const paintable = sourceMaterials.some((material) => material && (isGlb ? /^Paint_(?!Graphite|Gold|Cream|Black|White)/.test(material.name || "") : ch.userData.paint));
+            if (paintable && (!isGlb || state.paint !== null)) {
+              const painted = sourceMaterials.map(makePaintMaterial);
+              ch.material = Array.isArray(ch.material) ? painted : painted[0];
             }
           }
           if (isGlb ? /^Wheel_(Front|Rear)$/.test(ch.name) : ch.userData.spin) {
