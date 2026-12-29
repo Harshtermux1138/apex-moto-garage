@@ -227,7 +227,7 @@ export async function loadDetailedCityAssets({ THREE, root, loader, onComplete =
     lampCount = sites.length;
     root.add(...makeBatches(THREE, lamp.scene, sites, "lamp"));
   }
-  const summary = { buildings: buildingModels.length, trees: treeModels.length, signals: signal ? 16 : 0, lamps: lampCount, failed };
+  const summary = { buildingModels: buildingModels.length, buildingInstances: buildingSites.length, treeModels: treeModels.length, treeInstances: treeSites.length, signals: signal ? 16 : 0, lamps: lampCount, failed };
   onComplete(summary);
   return summary;
 }
