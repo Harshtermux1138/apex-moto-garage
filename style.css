@@ -464,3 +464,20 @@ body.hud-hidden #restoreUiBtn{display:inline-flex!important;pointer-events:auto!
 body.steer-joystick .wheelie-btn{position:fixed;left:124px;bottom:62px}
 @media (orientation:portrait){body.steer-joystick .wheelie-btn{left:26px;bottom:158px}}
 #fuelPill{white-space:nowrap}
+
+/* Walking and drone modes */
+.x-enter-col{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 56px);display:flex;flex-direction:column;gap:6px;pointer-events:auto;z-index:6}
+.x-enter{font-size:9px!important;font-weight:900;letter-spacing:.5px}
+body.exploring .x-enter-col,body.hud-hidden .x-enter-col{display:none}
+#exploreUi{display:none}
+body.exploring #exploreUi{display:block}
+body.exploring .steer-stack,body.exploring .pedal-row,body.exploring .shift-pads,body.exploring .tach-wrap,body.exploring .light-btn,body.exploring .right-rail,body.exploring #lookZone,body.exploring #joyWrap,body.exploring #assistHud{display:none!important}
+#exploreUi .x-look{position:fixed;inset:0;z-index:2;touch-action:none}
+#exploreUi .x-stick{position:fixed;left:18px;bottom:26px;width:108px;height:108px;border-radius:50%;background:rgba(10,14,22,.7);border:1px solid rgba(148,163,184,.5);z-index:9;touch-action:none;display:flex;align-items:center;justify-content:center}
+#exploreUi .x-knob{width:44px;height:44px;border-radius:50%;background:#e2e8f0;pointer-events:none}
+#exploreUi .x-actions{position:fixed;right:14px;bottom:18px;display:flex;flex-direction:column;gap:6px;align-items:stretch;z-index:9}
+#exploreUi button{min-width:104px;padding:9px 12px;border-radius:999px;border:1px solid rgba(148,163,184,.5);background:rgba(10,14,22,.85);color:#f8fafc;font:800 11px system-ui;touch-action:none}
+body.flying #exploreUi [data-hold="run"],body:not(.flying) #exploreUi [data-hold="up"],body:not(.flying) #exploreUi [data-hold="down"]{display:none}
+/* Keep two-finger riding from turning into a browser zoom or scroll. */
+html,body,#hud button{touch-action:none}
+#lobby,#lobby *,#modal,#modal *{touch-action:manipulation}
