@@ -576,7 +576,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v77"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v79"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -700,7 +700,7 @@ test("procedural city roads have texture UVs on boulevards and both flyover ramp
 test("minimap shows the generated city street network and race loop rather than a generic square grid", async () => {
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
-  assert.ok(gps.includes('mapExpanded?"FULL CITY • 2 LEVELS":"MEGA CITY"'));
+  assert.ok(gps.includes('mapExpanded?"RING INTERCHANGE CITY":"MEGA CITY"'));
   assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
 });
 
@@ -754,7 +754,7 @@ test("minimap is circular and can be tapped to expand and shrink", async () => {
   assert.ok(gps.includes('mapCanvas.addEventListener("click"'));
   assert.ok(gps.includes('mapExpanded = !mapExpanded'));
   assert.ok(gps.includes('width: "min(82vw, 620px)"'));
-  assert.ok(gps.includes('borderRadius: "50%"'));
+  assert.ok(gps.includes('borderRadius: "20px"'));
   assert.ok(gps.includes('right: "56px"'));
   assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.485'));
 });
@@ -781,7 +781,7 @@ test("expanded procedural minimap shows the full fixed north-up city and curved 
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
   assert.ok(gps.includes("mapExpanded ? [x * scale, z * scale]"));
-  assert.ok(gps.includes("FULL CITY • 2 LEVELS"));
+  assert.ok(gps.includes("RING INTERCHANGE CITY"));
   assert.ok(gps.includes("rampCurve([0,-520]"));
 });
 
