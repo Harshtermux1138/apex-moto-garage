@@ -10,30 +10,37 @@ import { buildProceduralCity } from "./game/procedural-city.mjs";
 
 function makeRoadTexture() {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 512;
+  c.width = c.height = 512;
   const g = c.getContext("2d");
-  g.fillStyle = "#14181f";
-  g.fillRect(0, 0, 512, 512);
-
-  for (let i = 0; i < 12000; i++) {
-    const v = 18 + ((i * 37) % 24);
-    g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-    g.fillRect((i * 73) % 512, (i * 139) % 512, 2, 2);
+  const base = g.createLinearGradient(0, 0, 512, 512);
+  base.addColorStop(0, "#343a40"); base.addColorStop(0.5, "#252b31"); base.addColorStop(1, "#30363d");
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  // Deterministic asphalt aggregate, subtle tyre wear and repaired patches.
+  let seed = 0x51a7;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 26000; i++) {
+    const v = 48 + Math.floor(rand() * 58), a = 0.08 + rand() * 0.2;
+    g.fillStyle = `rgba(${v},${v + 3},${v + 7},${a})`;
+    const x = rand() * 512, y = rand() * 512, r = 0.35 + rand() * 1.25;
+    g.fillRect(x, y, r, r);
   }
-  g.fillStyle = "rgba(226,232,240,0.55)";
-  g.fillRect(18, 0, 6, 512);
-  g.fillRect(488, 0, 6, 512);
-  g.fillStyle = "rgba(250,204,21,0.85)";
-  for (let y = 0; y < 512; y += 64) {
-    g.fillRect(252, y + 8, 8, 36);
+  for (let i = 0; i < 34; i++) {
+    const x = rand() * 512, y = rand() * 512, w = 12 + rand() * 54, h = 8 + rand() * 28;
+    g.fillStyle = "rgba(9,14,20,0.09)"; g.fillRect(x, y, w, h);
+    g.strokeStyle = "rgba(180,188,194,0.08)"; g.lineWidth = 1; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  }
+  for (const x of [120, 256, 392]) {
+    const wear = g.createLinearGradient(x - 8, 0, x + 8, 0);
+    wear.addColorStop(0, "rgba(0,0,0,0)"); wear.addColorStop(0.5, "rgba(7,12,18,0.12)"); wear.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = wear; g.fillRect(x - 8, 0, 16, 512);
   }
   const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 36);
+  tex.anisotropy = 8;
   return tex;
 }
-
 function makeBuildingTexture(litRatio = 0.45) {
   const c = document.createElement("canvas");
   c.width = 256;

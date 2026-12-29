@@ -576,7 +576,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v77"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v79"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -700,7 +700,7 @@ test("procedural city roads have texture UVs on boulevards and both flyover ramp
 test("minimap shows the generated city street network and race loop rather than a generic square grid", async () => {
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("const edge = 2050, radius = 200, tangent = edge - radius, loop = []"));
-  assert.ok(gps.includes('mapExpanded?"FULL CITY • 2 LEVELS":"MEGA CITY"'));
+  assert.ok(gps.includes('mapExpanded?"RING INTERCHANGE CITY • 2 LEVELS":"MEGA CITY"'));
   assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
 });
 
@@ -754,9 +754,9 @@ test("minimap is circular and can be tapped to expand and shrink", async () => {
   assert.ok(gps.includes('mapCanvas.addEventListener("click"'));
   assert.ok(gps.includes('mapExpanded = !mapExpanded'));
   assert.ok(gps.includes('width: "min(82vw, 620px)"'));
-  assert.ok(gps.includes('borderRadius: "50%"'));
+  assert.ok(gps.includes('borderRadius: "20px"'));
   assert.ok(gps.includes('right: "56px"'));
-  assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.485'));
+  assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.455'));
 });
 
 test("procedural mega city has detailed grass, layered trees, facade architecture and curved interchange ramps", async () => {
@@ -781,7 +781,7 @@ test("expanded procedural minimap shows the full fixed north-up city and curved 
   const gps = await read("../game/phone-gps.js");
   assert.ok(gps.includes("if (!mapExpanded) ctx.rotate(yaw)"));
   assert.ok(gps.includes("mapExpanded ? [x * scale, z * scale]"));
-  assert.ok(gps.includes("FULL CITY • 2 LEVELS"));
+  assert.ok(gps.includes("RING INTERCHANGE CITY"));
   assert.ok(gps.includes("rampCurve([0,-520]"));
 });
 
@@ -830,4 +830,28 @@ test("procedural city keeps moving fallback traffic on its central boulevard", a
   const world = await read("../world.js");
   assert.ok(world.includes('car.visible = options.theme !== "city" || selectedMapId === "procedural-mega-city"'));
   assert.ok(world.includes('car.position.set(i % 2 === 0 ? -6.5 : 6.5, 0.75, -230 - i * 44)'));
+});
+
+
+test("Ring Interchange City has a continuous elevated circular expressway and four access ramps", async () => {
+  const city = await read("../game/procedural-city.mjs");
+  const gps = await read("../game/phone-gps.js");
+  assert.ok(city.includes("const ringRadius = 760, ringWidth = 42, ringHeight = 8.5"));
+  assert.ok(city.includes("addPathRoad(ringPath, ringWidth, ringHeight)"));
+  assert.ok(city.includes("const addRingAccessRamp = (angle) =>"));
+  assert.ok(city.includes("for (let i = 0; i < 4; i++) addRingAccessRamp"));
+  assert.ok(gps.includes("Elevated circular ring and four ground-access ramps"));
+  assert.ok(gps.includes("Math.cos(a)*760"));
+});
+
+
+test("Ring Interchange minimap uses a framed live map panel and textured city surfaces", async () => {
+  const gps = await read("../game/phone-gps.js");
+  const world = await read("../world.js");
+  const city = await read("../game/procedural-city.mjs");
+  assert.ok(gps.includes('height: "130px"'));
+  assert.ok(gps.includes('borderRadius: "20px"'));
+  assert.ok(gps.includes("RING INTERCHANGE CITY"));
+  assert.ok(world.includes("Deterministic asphalt aggregate"));
+  assert.ok(city.includes("roughness: 0.46, metalness: 0.24"));
 });

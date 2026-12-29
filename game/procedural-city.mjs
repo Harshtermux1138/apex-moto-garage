@@ -84,6 +84,37 @@ export function buildProceduralCity(THREE, roadMaterial) {
     }
   };
   addPathRoad(loopPath, loopWidth);
+
+  // Signature Ring Interchange: a complete elevated circular expressway with
+  // four gradual ground-to-ring access ramps. This is indexed drivable road
+  // geometry in the world mesh, not a decorative minimap line.
+  const ringRadius = 760, ringWidth = 42, ringHeight = 8.5;
+  const ringPath = [];
+  for (let i = 0; i < 160; i++) {
+    const a = (i / 160) * Math.PI * 2;
+    ringPath.push([Math.cos(a) * ringRadius, Math.sin(a) * ringRadius]);
+  }
+  addPathRoad(ringPath, ringWidth, ringHeight);
+  const addRingAccessRamp = (angle) => {
+    const segments = 24, outer = 1220, inner = ringRadius + 18, half = 15;
+    const base = positions.length / 3;
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments, smooth = t * t * (3 - 2 * t);
+      const radius = outer + (inner - outer) * t;
+      const y = ringHeight * smooth;
+      const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+      const nx = -Math.sin(angle) * half, nz = Math.cos(angle) * half;
+      positions.push(x + nx, y, z + nz, x - nx, y, z - nz);
+      uvs.push(0, t * 3, 1, t * 3);
+    }
+    for (let i = 0; i < segments; i++) {
+      const a = base + i * 2, b = a + 2;
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const supportRadius = (outer + inner) * 0.5;
+    rampSupportSites.push([Math.cos(angle) * supportRadius, ringHeight * 0.5, Math.sin(angle) * supportRadius]);
+  };
+  for (let i = 0; i < 4; i++) addRingAccessRamp(i * Math.PI / 2);
   // Elevated central expressway has proper ground-level approaches at the
   // north and south junctions, then climbs smoothly to a clear overpass deck.
   const flyoverX = 0, flyoverWidth = 38, rampStart = 1800, deckStart = 1400, deckHeight = 8.5;
@@ -309,21 +340,21 @@ export function buildProceduralCity(THREE, roadMaterial) {
   root.add(ground);
 
   const buildingGeometry = new THREE.CylinderGeometry(0.72, 0.84, 1, 8, 1);
-  const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.04, vertexColors: true });
+  const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46, metalness: 0.24, vertexColors: true });
   const maxBuildings = 180;
   const buildings = new THREE.InstancedMesh(buildingGeometry, buildingMaterial, maxBuildings);
   buildings.name = "Procedural_Instanced_Buildings";
   buildings.castShadow = false;
   buildings.receiveShadow = false;
   const windowGeometry = new THREE.BoxGeometry(1, 1, 0.12);
-  const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.12, emissive: 0x10263b, emissiveIntensity: 0.28, vertexColors: true });
+  const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.24, metalness: 0.32, emissive: 0x10263b, emissiveIntensity: 0.22, vertexColors: true });
   const windows = new THREE.InstancedMesh(windowGeometry, windowMaterial, 12000);
   windows.name = "Procedural_Instanced_Facade_Details";
   windows.castShadow = false;
   // Layered podiums and vertical facade fins break up the old plain box
   // silhouettes and give each block a more intentional contemporary-city form.
   const podiums = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x8e9da5, roughness: 0.82, metalness: 0.08, vertexColors: true }), maxBuildings);
+    new THREE.MeshStandardMaterial({ color: 0x8e9da5, roughness: 0.64, metalness: 0.16, vertexColors: true }), maxBuildings);
   podiums.name = "Procedural_Instanced_Architectural_Podiums";
   const facadeFins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0xc4d0d3, roughness: 0.58, metalness: 0.12 }), maxBuildings * 8);

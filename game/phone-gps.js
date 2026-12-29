@@ -18,10 +18,10 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
 
   const mapCanvas = document.createElement("canvas");
   mapCanvas.width = 240;
-  mapCanvas.height = 240;
+  mapCanvas.height = 280;
   Object.assign(mapCanvas.style, {
-    position: "fixed", right: "56px", top: "54px", width: "112px", height: "112px",
-    borderRadius: "50%", border: "2px solid rgba(125,211,252,.85)",
+    position: "fixed", right: "56px", top: "54px", width: "112px", height: "130px",
+    borderRadius: "20px", border: "2px solid rgba(125,211,252,.85)",
     background: "rgba(7,12,22,.96)", zIndex: "11", pointerEvents: "auto", display: "block",
     touchAction: "manipulation", cursor: "pointer", boxShadow: "0 5px 24px rgba(0,0,0,.55)"
   });
@@ -35,15 +35,15 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   mapCanvas.addEventListener("click", () => {
     mapExpanded = !mapExpanded;
     const size = mapExpanded ? 640 : 240;
-    mapCanvas.width = size; mapCanvas.height = size;
+    mapCanvas.width = size; mapCanvas.height = mapExpanded ? 720 : 280;
     Object.assign(mapCanvas.style, mapExpanded ? {
-      width: "min(82vw, 620px)", height: "min(82vw, 620px)",
+      width: "min(82vw, 620px)", height: "min(92vw, 700px)",
       top: "50%", right: "auto", left: "50%", transform: "translate(-50%, -50%)",
-      zIndex: "120", border: "3px solid rgba(125,211,252,.95)", borderRadius: "50%"
+      zIndex: "120", border: "3px solid rgba(125,211,252,.95)", borderRadius: "24px"
     } : {
-      width: "112px", height: "112px", top: "54px", right: "56px",
+      width: "112px", height: "130px", top: "54px", right: "56px",
       left: "auto", transform: "none", zIndex: "11",
-      border: "2px solid rgba(125,211,252,.85)", borderRadius: "50%"
+      border: "2px solid rgba(125,211,252,.85)", borderRadius: "20px"
     });
     lastDrawAt = 0;
     if (lastPosition) drawMinimap(lastPosition, lastYaw, performance.now());
@@ -52,11 +52,13 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   function drawMinimap(pos, yaw = 0, now = performance.now()) {
     if (!mapVisible || now - lastDrawAt < 90) return;
     lastDrawAt = now; lastPosition = pos; lastYaw = yaw;
-    const size = mapCanvas.width, cx = size / 2, cy = size / 2;
+    const size = mapCanvas.width, height = mapCanvas.height, cx = size / 2, cy = height * 0.43;
     const scale = mapId === "procedural-mega-city" ? (mapExpanded ? 600 / 4400 : 0.052) : (mapExpanded ? 600 / 4400 : 0.075);
     ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = "#101b27"; ctx.fillRect(0, 0, size, size);
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, size * 0.485, 0, Math.PI * 2); ctx.clip();
+    const panel = ctx.createLinearGradient(0, 0, 0, height);
+    panel.addColorStop(0, "#142538"); panel.addColorStop(1, "#08121f");
+    ctx.fillStyle = panel; ctx.fillRect(0, 0, size, height);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, size * 0.455, 0, Math.PI * 2); ctx.clip();
     ctx.translate(cx, cy);
     // The expanded view is a fixed north-up overview of the entire 4.4 km
     // city, while the compact HUD map remains rider-centred and rotates.
@@ -111,6 +113,16 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
       // Second elevated expressway and its four approach ramps.
       stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 7, "#fb923c");
       stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]], 1.2, "#ffedd5", [6,5]);
+      // Elevated circular ring and four ground-access ramps match the 3D road mesh.
+      const ringPts=[];
+      for(let i=0;i<=120;i++){const a=i/120*Math.PI*2;ringPts.push([Math.cos(a)*760,Math.sin(a)*760]);}
+      stroke(ringPts, 9, "#f59e0b");
+      stroke(ringPts, 1.3, "#fff1c2", [7,5]);
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2;
+        stroke([[Math.cos(a)*1220,Math.sin(a)*1220],[Math.cos(a)*778,Math.sin(a)*778]],6,"#f59e0b");
+        stroke([[Math.cos(a)*1220,Math.sin(a)*1220],[Math.cos(a)*778,Math.sin(a)*778]],1,"#fff1c2",[5,4]);
+      }
       // Four sweeping interchange connectors, matching the raised curved
       // ramps that join the lower and upper expressway decks in the 3D world.
       const rampCurve = (p0,p1,p2,p3) => {
@@ -164,9 +176,10 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     const riderY = mapExpanded ? cy + pos.z * scale : cy;
     ctx.fillStyle="#f97316";ctx.strokeStyle="#fff";ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(riderX,riderY-13);ctx.lineTo(riderX-9,riderY+10);ctx.lineTo(riderX,riderY+5);ctx.lineTo(riderX+9,riderY+10);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,Math.max(18,size*0.08));
-    ctx.fillStyle="rgba(5,12,22,.88)";ctx.beginPath();ctx.roundRect(size*0.035,size*0.84,size*0.50,size*0.105,7);ctx.fill();
-    ctx.fillStyle="#e2e8f0";ctx.font="bold 10px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"FULL CITY • 2 LEVELS":"MEGA CITY"):"NORTHPORT",size*0.065,size*0.91);
+    ctx.fillStyle="#e2e8f0";ctx.font="bold 14px system-ui";ctx.fillText("N",cx-5,Math.max(18,cy-size*0.38));
+    ctx.fillStyle="rgba(5,12,22,.94)";ctx.beginPath();ctx.roundRect(size*0.045,height*0.865,size*0.91,height*0.105,8);ctx.fill();
+    ctx.fillStyle="#7dd3fc";ctx.font="bold 9px system-ui";ctx.fillText("LIVE GPS  •  NORTH UP",size*0.075,height*0.895);
+    ctx.fillStyle="#f8fafc";ctx.font="bold 11px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"RING INTERCHANGE CITY • 2 LEVELS":"MEGA CITY"):"NORTHPORT",size*0.075,height*0.945);
   }
   function cycleWaypoint() {
     activeIdx = (activeIdx + 1) % (waypoints.length + 1);
