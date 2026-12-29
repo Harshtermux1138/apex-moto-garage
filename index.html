@@ -17,6 +17,51 @@
   </script>
 </head>
 <body>
+  <div id="apex-boot-error" role="alert" aria-live="assertive" style="display:none;position:fixed;inset:0;z-index:1000000;background:rgba(2,6,14,.94);color:#f8fafc;font:600 14px/1.5 system-ui,sans-serif;padding:24px;align-items:center;justify-content:center">
+    <div style="width:min(92vw,560px);background:#101827;border:1px solid #52647d;border-radius:16px;padding:22px;box-shadow:0 20px 80px #000a">
+      <div style="font-size:20px;margin-bottom:8px">APEX MOTO — STARTUP RECOVERY</div>
+      <div id="apex-boot-message" style="color:#fecaca;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto">Waiting for the first playable frame…</div>
+      <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+        <button id="apex-boot-retry" style="padding:12px 18px;border:0;border-radius:9px;background:#dc2626;color:white;font-weight:800">RETRY</button>
+        <button id="apex-boot-safe" style="padding:12px 18px;border:1px solid #64748b;border-radius:9px;background:#1e293b;color:white;font-weight:800">SAFE MODE</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const overlay = document.getElementById("apex-boot-error");
+      const message = document.getElementById("apex-boot-message");
+      let firstFrame = false;
+      window.apexShowBootError = (error, source = "Startup") => {
+        const detail = error && (error.stack || error.message) ? (error.stack || error.message) : String(error || "Unknown startup error");
+        message.textContent = source + "\\n" + detail;
+        overlay.style.display = "flex";
+      };
+      window.apexBootFrameReady = () => { firstFrame = true; overlay.style.display = "none"; };
+      window.addEventListener("error", (event) => {
+        const where = event.filename ? "\\nURL: " + event.filename + (event.lineno ? ":" + event.lineno + ":" + (event.colno || 0) : "") : "";
+        window.apexShowBootError((event.message || "Uncaught browser error") + where, "JavaScript error");
+      });
+      window.addEventListener("unhandledrejection", (event) => window.apexShowBootError(event.reason, "Unhandled promise rejection"));
+      document.getElementById("apex-boot-retry").onclick = () => location.reload();
+      document.getElementById("apex-boot-safe").onclick = () => {
+        try { localStorage.setItem("apex_safe_mode", "1"); } catch {}
+        const url = new URL(location.href); url.searchParams.set("safe", "1"); location.replace(url.href);
+      };
+      window.addEventListener("DOMContentLoaded", () => {
+        const canvas = document.getElementById("c");
+        canvas?.addEventListener("webglcontextlost", (event) => {
+          event.preventDefault();
+          window.apexShowBootError("The browser lost the WebGL graphics context. Retry or use Safe Mode.", "Graphics context lost");
+        });
+        canvas?.addEventListener("webglcontextrestored", () => location.reload());
+        setTimeout(() => {
+          if (!firstFrame) window.apexShowBootError("No playable frame was rendered within 15 seconds. This usually indicates a blocked module import, initialization exception, or GPU startup failure.", "Startup timeout");
+        }, 15000);
+      });
+    })();
+  </script>
+
   <canvas id="c"></canvas>
   <div id="vignette"></div>
   <div id="lines"></div>
@@ -1151,6 +1196,7 @@
       if (done || !lobby.classList.contains("hidden")) respawn();
     }
     function tick(now) {
+      try {
       const frameMs = Math.max(0.1, Math.min(now - last, 250));
       const dt = Math.min(frameMs / 1000, 0.05); last = now;
       if (state.map === "city" && !mapSpawnReady && mapSpawnBounds && now >= mapSpawnRetryAt) {
@@ -1476,7 +1522,11 @@
           ].join("\n");
         }
       }
+      window.apexBootFrameReady?.();
       requestAnimationFrame(tick);
+      } catch (error) {
+        window.apexShowBootError?.(error, "Animation loop failed");
+      }
     }
     requestAnimationFrame(tick);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
