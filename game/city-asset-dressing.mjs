@@ -151,7 +151,37 @@ function makeBatches(THREE, sourceScene, placements, kind) {
   return batches;
 }
 
+function loadWithTimeout(loader, url, timeoutMs = 5500) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let request = null;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      callback(value);
+    };
+    const timer = setTimeout(() => {
+      try { request?.abort?.(); } catch {}
+      finish(reject, new Error("Timed out after " + timeoutMs + " ms loading " + url));
+    }, timeoutMs);
+    try {
+      request = loader.load(url, resolveValue => finish(resolve, resolveValue),
+        undefined, error => finish(reject, new Error("Failed to load " + url + ": " + (error?.message || error || "network error"))));
+    } catch (error) {
+      finish(reject, error);
+    }
+  });
+}
+
 export async function loadDetailedCityAssets({ THREE, root, loader, onComplete = () => {} }) {
+  const safeMode = new URLSearchParams(location.search).has("safe") || (() => {
+    try { return localStorage.getItem("apex_safe_mode") === "1"; } catch { return false; }
+  })();
+  if (safeMode) {
+    console.warn("Apex Safe Mode: skipping optional city GLB dressing; procedural road/city fallback remains active.");
+    return { buildingModels: 0, buildingInstances: 0, treeModels: 0, treeInstances: 0, signals: 0, lamps: 0, failed: 0, safeMode: true };
+  }
   const buildingAssets = [
     { url: "./glbs/northport-kit/07_Glass_Office_Skyscraper.glb", type: "glass" },
     { url: "./glbs/northport-kit/08_Modern_City_Building_A.glb", type: "modern-a" },
@@ -161,11 +191,11 @@ export async function loadDetailedCityAssets({ THREE, root, loader, onComplete =
     { url: "./Map%20Kit/11_MidRise_City_Block.glb", type: "midrise" }
   ];
   const results = await Promise.allSettled([
-    ...buildingAssets.map((asset) => loader.loadAsync(asset.url).then((gltf) => ({ kind: "building", asset, scene: gltf.scene }))),
-    loader.loadAsync("./glbs/rebuild-tree-restored.glb").then((gltf) => ({ kind: "tree", asset: { type: "deciduous" }, scene: gltf.scene })),
-    loader.loadAsync("./glbs/canopy-spruce-mature-near.glb").then((gltf) => ({ kind: "tree", asset: { type: "spruce" }, scene: gltf.scene })),
-    loader.loadAsync("./glbs/northport-kit/10_Traffic_Light_Intersection.glb").then((gltf) => ({ kind: "signal", asset: { type: "signal" }, scene: gltf.scene })),
-    loader.loadAsync("./glbs/northport-kit/11_Highway_Double_Streetlight.glb").then((gltf) => ({ kind: "lamp", asset: { type: "lamp" }, scene: gltf.scene }))
+    ...buildingAssets.map((asset) => loadWithTimeout(loader, asset.url).then((gltf) => ({ kind: "building", asset, scene: gltf.scene }))),
+    loadWithTimeout(loader, "./glbs/rebuild-tree-restored.glb").then((gltf) => ({ kind: "tree", asset: { type: "deciduous" }, scene: gltf.scene })),
+    loadWithTimeout(loader, "./glbs/canopy-spruce-mature-near.glb").then((gltf) => ({ kind: "tree", asset: { type: "spruce" }, scene: gltf.scene })),
+    loadWithTimeout(loader, "./glbs/northport-kit/10_Traffic_Light_Intersection.glb").then((gltf) => ({ kind: "signal", asset: { type: "signal" }, scene: gltf.scene })),
+    loadWithTimeout(loader, "./glbs/northport-kit/11_Highway_Double_Streetlight.glb").then((gltf) => ({ kind: "lamp", asset: { type: "lamp" }, scene: gltf.scene }))
   ]);
   const loaded = results.filter((result) => result.status === "fulfilled").map((result) => result.value);
   const failed = results.filter((result) => result.status === "rejected").length;
