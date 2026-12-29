@@ -385,10 +385,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return false;
   }
 
+  const roadRoughnessTexture = winter ? null : makeRoadRoughnessTexture();
   const roadMat = new THREE.MeshStandardMaterial({
     map: winter ? makeWinterRoadTexture() : makeRoadTexture(),
-    roughnessMap: winter ? null : makeRoadRoughnessTexture(),
-    bumpMap: winter ? null : makeRoadRoughnessTexture(),
+    roughnessMap: roadRoughnessTexture,
+    bumpMap: roadRoughnessTexture,
     bumpScale: winter ? 0 : 0.018,
     roughness: 0.88,
     metalness: 0.025
