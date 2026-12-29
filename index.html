@@ -779,7 +779,7 @@
     const CONTROL_KEYS = ["gas", "brake", "left", "right", "nitro", "wheelie"];
     const controlState = createInputState(CONTROL_KEYS);
     const input = controlState.values, controlEls = {};
-    let serverSnapshot = null;
+    let serverSnapshot = null, serverResyncAt = 0;
     const online = createOnlineSystem({
       THREE, scene, supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY, riderAccount, riderAccountError,
       serverUrl: MULTIPLAYER_SERVER_URL,
@@ -836,6 +836,8 @@
       window.addEventListener("pointerup", rel); window.addEventListener("pointercancel", rel);
     }
     CONTROL_KEYS.forEach((key) => bindMultiHold(key, key));
+    // A long press must not open a menu and drop the held button.
+    document.getElementById("hud").addEventListener("contextmenu", (e) => e.preventDefault());
     // Let a held thumb sweep continuously between the two steering pads.
     window.addEventListener("pointermove", (e) => {
       const current = activeControlPointers.get(e.pointerId);
@@ -894,10 +896,12 @@
       gyroEnabled = true;
       window.addEventListener("deviceorientation", (e) => {
         if (state.steerMode !== "gyro" || typeof e.beta !== "number") return;
-        if (gyroNeutralBeta === null) gyroNeutralBeta = e.beta;
         const angle = screen.orientation?.angle ?? window.orientation ?? 90;
+        const tilt = angle % 180 === 0 ? e.gamma : e.beta;
+        if (typeof tilt !== "number") return;
+        if (gyroNeutralBeta === null) gyroNeutralBeta = tilt;
         const flip = angle === 270 || angle === -90 ? -1 : 1;
-        gyroSteer = THREE.MathUtils.clamp(flip * (e.beta - gyroNeutralBeta) / 28, -1, 1);
+        gyroSteer = THREE.MathUtils.clamp(flip * (tilt - gyroNeutralBeta) / 28, -1, 1);
       }, { passive: true });
     }
     steerBtn.onclick = async () => {
@@ -1355,19 +1359,15 @@
         bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
         bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
 
+        // This phone owns its own bike. The server's copy lags behind and knows
+        // nothing about city walls, so it follows us; it never pulls our steering.
         if (serverSnapshot && now - serverSnapshot.receivedAt < 500) {
-          const correction = 1 - Math.exp(-6 * dt);
-          const error = Math.hypot(serverSnapshot.x - bikeRoot.position.x, serverSnapshot.z - bikeRoot.position.z);
-          if (error > 14) {
-            bikeRoot.position.x = serverSnapshot.x;
-            bikeRoot.position.z = serverSnapshot.z;
-          } else {
-            bikeRoot.position.x = THREE.MathUtils.lerp(bikeRoot.position.x, serverSnapshot.x, correction);
-            bikeRoot.position.z = THREE.MathUtils.lerp(bikeRoot.position.z, serverSnapshot.z, correction);
+          const drift = Math.hypot(serverSnapshot.x - bikeRoot.position.x, serverSnapshot.z - bikeRoot.position.z);
+          const turned = Math.abs(Math.atan2(Math.sin(serverSnapshot.yaw - yaw), Math.cos(serverSnapshot.yaw - yaw)));
+          if ((drift > 4 || turned > 0.35) && now - serverResyncAt > 500) {
+            serverResyncAt = now;
+            online.resync();
           }
-          const yawError = Math.atan2(Math.sin(serverSnapshot.yaw - yaw), Math.cos(serverSnapshot.yaw - yaw));
-          yaw += yawError * correction;
-          speed = THREE.MathUtils.lerp(speed, Number(serverSnapshot.speed) || 0, correction * 0.55);
         }
 
         // Leaving the authored map boundary is an immediate recovery, not a fall

@@ -455,3 +455,7 @@ body.hud-hidden #menuBtn{opacity:.5}
 /* Keep the hide/restore controls above all riding overlays and accept touch input. */
 body.hud-hidden #restoreUiBtn{display:inline-flex!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important}
 #hideUiBtn{touch-action:manipulation;pointer-events:auto}
+
+/* Riding controls: never let the browser read two thumbs as a pinch or a drag,
+   which would cancel the held accelerator or steering touch. */
+#c,.steer-stack,.steer-stack *,.pedal-row,.pedal-row *,.shift-pads,.shift-pads *,#joyWrap,#lookZone,.tach-wrap,.light-btn{touch-action:none;-webkit-touch-callout:none}

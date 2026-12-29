@@ -1,9 +1,9 @@
-// Prepares an authored city GLB for phones without changing how it looks:
-// hundreds of parked vehicles and street props are merged per material, and the
+// Prepares an authored city GLB for phones so its buildings look unchanged:
+// parked vehicles are removed, street props are merged per material, and the
 // large ground mesh is cut into tiles so road raycasts stay cheap.
 const ATTRS = ["position", "normal", "uv", "color"];
 const VEHICLE = /^(Suv|Sedan|Van|Truck|Taxi|Bus)(_|$)/i;
-const PROP = /^(Suv|Sedan|Van|Truck|Taxi|Bus|Street)(_|$)/i;
+const PROP = /^(Street)(_|$)/i;
 
 export function batchAuthoredCity(THREE, source, { propTile = 250, groundTile = 60 } = {}) {
   source.updateMatrixWorld(true);
@@ -13,6 +13,8 @@ export function batchAuthoredCity(THREE, source, { propTile = 250, groundTile = 
   const v = new THREE.Vector3();
   source.traverse((mesh) => {
     if (!mesh.isMesh) return;
+    // Parked vehicles are left out: they blocked the riding lanes.
+    for (let up = mesh; up && up !== source; up = up.parent) if (VEHICLE.test(up.name)) return;
     let node = mesh, kind = "";
     while (node && node !== source) {
       if (/^Ground/i.test(node.name)) kind = "Ground";
@@ -48,29 +50,6 @@ export function batchAuthoredCity(THREE, source, { propTile = 250, groundTile = 
         } else for (let c = 0; c < attribute.itemSize; c++) bucket.data[name].push(attribute.getComponent(ids[k], c));
       }
     }
-  });
-  // Vehicles stay solid: one invisible box per car, turned the way it is parked.
-  const cars = [];
-  source.traverse((node) => {
-    if (VEHICLE.test(node.name) && !VEHICLE.test(node.parent?.name || "")) cars.push(node);
-  });
-  cars.forEach((car, i) => {
-    const toCar = new THREE.Matrix4().copy(car.matrixWorld).invert();
-    const bounds = new THREE.Box3();
-    car.traverse((part) => {
-      if (!part.isMesh) return;
-      part.geometry.computeBoundingBox();
-      bounds.union(part.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toCar, part.matrixWorld)));
-    });
-    if (bounds.isEmpty()) return;
-    const size = bounds.getSize(new THREE.Vector3()), centre = bounds.getCenter(new THREE.Vector3());
-    const geometry = new THREE.BoxGeometry(size.x, Math.max(size.y, 1.8), size.z)
-      .translate(centre.x, bounds.min.y + Math.max(size.y, 1.8) / 2, centre.z)
-      .applyMatrix4(car.matrixWorld);
-    const box = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-    box.name = `Blockcar_${i}`;
-    box.visible = false;
-    out.add(box);
   });
   let n = 0;
   for (const { kind, material, data, sizes } of buckets.values()) {
