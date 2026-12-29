@@ -756,7 +756,7 @@ test("minimap is circular and can be tapped to expand and shrink", async () => {
   assert.ok(gps.includes('width: "min(82vw, 620px)"'));
   assert.ok(gps.includes('borderRadius: "20px"'));
   assert.ok(gps.includes('right: "56px"'));
-  assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.485'));
+  assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.455'));
 });
 
 test("procedural mega city has detailed grass, layered trees, facade architecture and curved interchange ramps", async () => {
