@@ -510,3 +510,19 @@ body.flying #exploreUi [data-hold="run"],body:not(.flying) #exploreUi [data-hold
 
 /* Riding controls stay out of the way while the main menu is open. */
 body:has(#lobby:not(.hidden)) :is(.x-enter-col,.steer-stack,.pedal-row,.shift-pads,#joyWrap,#minimap,#riderTag){visibility:hidden}
+
+/* Customise Controls */
+body.layout-edit #lobby{display:none}
+body.layout-edit :is(.x-enter-col,.steer-stack,.pedal-row,.shift-pads,#joyWrap,#minimap){visibility:visible!important}
+#layoutEditor{position:fixed;inset:0;z-index:300;touch-action:none;background:rgba(2,6,12,.35)}
+.layout-box{position:fixed;border:2px dashed #38bdf8;border-radius:12px;color:#fff;font:800 9px/1 system-ui,sans-serif;display:flex;align-items:flex-end;justify-content:center;text-shadow:0 1px 3px #000;touch-action:none}
+.layout-box.selected{border-color:#fde047;background:rgba(253,224,71,.18)}
+.layout-bar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;width:max-content;max-width:94vw;background:#0b1220;border:1px solid #334155;border-radius:12px;padding:8px;color:#e2e8f0;font:600 11px system-ui,sans-serif;z-index:301}
+.layout-bar button,.race-offer button,#raceQuit{border:1px solid #475569;background:#1e293b;color:#fff;border-radius:999px;padding:8px 12px;font:800 11px system-ui,sans-serif;touch-action:manipulation}
+
+/* Race start prompt and quit button */
+.race-offer{position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;background:rgba(10,14,22,.94);border:1px solid #38bdf8;border-radius:999px;padding:6px 8px 6px 14px;color:#e0f2fe;font:800 12px system-ui,sans-serif;white-space:nowrap;pointer-events:auto}
+.race-offer[hidden],#raceQuit[hidden]{display:none}
+.race-offer [data-act="start"]{background:#22c55e;border-color:#22c55e;color:#052e16}
+#raceQuit{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 132px);transform:translateX(-50%);z-index:20;padding:5px 10px;font-size:9px;pointer-events:auto}
+body:has(#lobby:not(.hidden)) :is(.race-offer,#raceQuit),body.hud-hidden #raceQuit,body.exploring :is(.race-offer,#raceQuit){display:none}

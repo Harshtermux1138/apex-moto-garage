@@ -35,9 +35,8 @@ export function createRealismController(renderer) {
     renderer.setPixelRatio(dpr);
     // setPixelRatio alone does not resize an existing drawing buffer.
     renderer.setSize(innerWidth, innerHeight, false);
-    // Baked city shadows stay on at every quality level: they cost next to nothing.
-    renderer.shadowMap.enabled = preset.shadows || renderer.bakedShadows === true;
-    renderer.shadowMap.needsUpdate = true;
+    // The game draws no shadows at any quality level.
+    renderer.shadowMap.enabled = false;
     current = selected;
     return current;
   }

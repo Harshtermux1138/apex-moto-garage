@@ -63,7 +63,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
   const showMarker = (p) => marker.position.set(p.x, heightAt(p.x, p.z) + 0.6, p.z);
   const loader = new GLTFLoader(), bikeTemplates = new Map(), loadingBikes = new Set();
   const rivalColors = [0x38bdf8, 0xf97316, 0xa855f7];
-  let route = null, idx = 0, elapsed = 0, armed = true, rivals = [], rivalTimes = [], path = null;
+  let route = null, idx = 0, elapsed = 0, armed = true, offered = null, rivals = [], rivalTimes = [], path = null;
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -165,17 +165,24 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
   }
   function cancelRoute(msg = "RACE CANCELLED") { if (!route) return; end(); onToast(msg, "#f87171"); }
 
+  // Riding into a gate only offers the race; the player presses Start.
+  function start(id) {
+    const chosen = ROUTES.find((r) => r.id === id);
+    if (route || !chosen) return false;
+    route = chosen; offered = null; idx = 0; elapsed = 0; marker.visible = true;
+    showMarker(route.cps[0]); gates.forEach((g) => (g.visible = false));
+    startRivals(route); onToast(`${route.name} · 3 RIVALS GO!`, "#38bdf8");
+    return true;
+  }
+  // "Not now" stays quiet until the player has left every gate.
+  function dismiss() { offered = null; armed = false; }
+
   function update(dt, pos) {
     placeGates(dt);
     if (!route) {
-      const near = ROUTES.find((r) => flat(pos, r.start) < 9);
-      if (!near) armed = true;
-      else if (armed) {
-        route = near; idx = 0; elapsed = 0; marker.visible = true;
-        showMarker(route.cps[0]); gates.forEach((g) => (g.visible = false));
-        startRivals(route); onToast(`${route.name} · 3 RIVALS GO!`, "#38bdf8");
-      }
-      return { active: false, hudText: "" };
+      if (ROUTES.every((r) => flat(pos, r.start) > 35)) { armed = true; offered = null; }
+      else if (armed) offered = ROUTES.find((r) => flat(pos, r.start) < 9) || offered;
+      return { active: false, hudText: "", offer: offered && { id: offered.id, name: offered.name } };
     }
     elapsed += dt; marker.rotation.z += dt * 1.8; updateRivals(dt);
     let dist = flat(pos, route.cps[idx]);
@@ -196,5 +203,5 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
     const position = getRacePosition(progress, elapsed, rivalTimes);
     return { active: true, hudText: `${route.name} ${idx + 1}/${route.cps.length} · ${Math.round(dist)}m · ${elapsed.toFixed(1)}s · POS ${position}/4` };
   }
-  return { update, cancelRoute, routes: ROUTES };
+  return { update, start, dismiss, cancelRoute, routes: ROUTES };
 }

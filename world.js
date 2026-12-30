@@ -728,14 +728,14 @@ export function createApexWorld(scene, dirLight, options = {}) {
     scene.add(sprite);
     return sprite;
   }
-  let overcastSky = null, skyReflections = null, shadowsBaked = false, sunGlare = null;
+  let overcastSky = null, skyReflections = null, sunGlare = null;
   function applyTimeOfDay() {
     const now = new Date();
     currentHour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     const p = getSkyPaletteByHour(currentHour);
     const cityDaylight = selectedMapId === "procedural-mega-city" || selectedMapId === "los-angeles";
     // Slightly lower exposure so the authored city keeps its colours.
-    if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.94;
+    if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.9;
     const overcast = options.overcast !== false && !cityDaylight;
     isNight = overcast || cityDaylight ? false : p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
@@ -758,7 +758,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       // A stronger sun makes the building shadows read clearly.
       if (selectedMapId === "los-angeles") {
         // Warm direct sun against cool sky light, as on a clear afternoon.
-        dirLight.intensity = 4.4;
+        dirLight.intensity = 3.0;
         dirLight.color.setHex(0xffcf8a);
         scene.fog.color.setHex(0xcddcec);
         scene.traverse((object) => {
@@ -1060,45 +1060,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     },
     resolveCityCollision,
     findGroundPosition,
-    // The city never moves, so its sun shadows are drawn once and then reused.
-    // That costs almost nothing per frame, even on a phone.
-    bakeShadows(camera) {
-      if (shadowsBaked || selectedMapId !== "los-angeles") return false;
-      const district = districts.find((item) => item.id === "los-angeles" && item.state === "loaded");
-      const renderer = options.renderer;
-      if (!district || !renderer || !camera) return false;
-      shadowsBaked = true;
-      const center = district.bounds.getCenter(new THREE.Vector3());
-      const half = Math.max(district.bounds.max.x - district.bounds.min.x, district.bounds.max.z - district.bounds.min.z) * 0.56;
-      const size = Math.min(options.isMobile ? 2048 : 4096, renderer.capabilities.maxTextureSize);
-      const shadow = dirLight.shadow;
-      shadow.map?.dispose(); shadow.map = null;
-      shadow.mapSize.set(size, size);
-      Object.assign(shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 2200 });
-      shadow.camera.updateProjectionMatrix();
-      shadow.bias = -0.0004; shadow.normalBias = 0.7;
-      dirLight.position.set(center.x + LA_SUN.x * 2, LA_SUN.y * 2, center.z + LA_SUN.z * 2);
-      dirLight.target.position.set(center.x, 0, center.z);
-      dirLight.target.updateMatrixWorld(); dirLight.updateMatrixWorld();
-      // Keep the bike, rider and traffic out of the still picture.
-      const moving = [];
-      scene.traverse((object) => { if (object.isMesh && object.castShadow) { moving.push(object); object.castShadow = false; } });
-      district.meshes.forEach((mesh) => { mesh.castShadow = true; });
-      renderer.shadowMap.enabled = true;
-      renderer.bakedShadows = true;
-      // The soft filters leave this large one-off map invisible on some GPUs.
-      renderer.shadowMap.type = THREE.BasicShadowMap;
-      // Less fill light, so the shade reads against the sunlit walls.
-      scene.traverse((object) => { if (object.isHemisphereLight) object.intensity = 1.9; });
-      dirLight.intensity = 2.9;
-      shadow.autoUpdate = false; shadow.needsUpdate = true;
-      // Materials built while shadows were off must be rebuilt to receive them.
-      scene.traverse((object) => { for (const material of [].concat(object.material || [])) material.needsUpdate = true; });
-      renderer.render(scene, camera);
-      district.meshes.forEach((mesh) => { mesh.castShadow = false; });
-      moving.forEach((mesh) => { mesh.castShadow = true; });
-      return true;
-    },
     isNight: () => isNight,
     isRaining: () => isRaining,
     setWeather,
@@ -1117,7 +1078,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         applyTimeOfDay();
       }
       if (dirLight) {
-        // Los Angeles keeps one afternoon sun, matching its baked building shadows.
+        // Los Angeles keeps one afternoon sun, matching the sun drawn in its sky.
         const sun = selectedMapId === "los-angeles" ? LA_SUN : getSunPosition(currentHour);
         // Far enough that buildings hide the sun when they stand in front of it.
         sunGlare?.position.set(pos.x, pos.y, pos.z).addScaledVector(SUN_DIRECTION, 800);
