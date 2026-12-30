@@ -182,7 +182,15 @@ export async function createRiderAccount({ url, publishableKey }) {
     storeDeviceIdentity(id, code);
     return user;
   }
+  async function deleteAccount() {
+    clearTimeout(saveTimer);
+    pendingSave = null;
+    const { data, error } = await supabase.functions.invoke("rider-account", { body: { action: "delete" } });
+    if (error || !data?.deleted) throw new Error("The online account could not be deleted");
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+  }
   return {
+    deleteAccount,
     supabase,
     user,
     riderId,

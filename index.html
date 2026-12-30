@@ -87,7 +87,7 @@
       <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button">ONLINE LOBBY</button>
       <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage &amp; DNA</button>
     </div>
-    <div class="lobby-ver">V2.2 GROUND-LOCK · <span id="zoneLobbyTag">DOWNTOWN</span></div>
+    <div class="lobby-ver"><span id="zoneLobbyTag">DOWNTOWN</span> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:inherit">PRIVACY</a></div>
   </div>
 
   <div id="hud">
@@ -397,7 +397,9 @@
     let muted = !!state.muted;
     const buzz = (ms) => navigator.vibrate?.(ms);
     const STEER_MODES = ["buttons", "joystick", "gyro"];
+    let erasing = false;
     const saveLocal = () => {
+      if (erasing) return;
       const savedNow = safeLocalStorageSet("apex_save", JSON.stringify(state));
       if (savedNow) safeLocalStorageSet("apex_save_updated_at", String(Date.now()));
       riderAccount?.save(state);
@@ -504,7 +506,7 @@
     bikePitchGroup.add(riderGroup);
     let headPivot = simpleRider.head, glbRider = null;
 
-    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 17, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }));
+    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 17, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.035, depthWrite: false, side: THREE.DoubleSide }));
     beamMesh.rotation.x = Math.PI / 2; beamMesh.position.set(0, 0.82, -9.2);
     beamMesh.visible = false;
     bikePitchGroup.add(beamMesh);
@@ -664,14 +666,17 @@
     const earn = (cash, xp = 0) => { state.cash += cash; state.xp += xp; saveLocal(); };
     const quests = createQuestSystem({ state, onReward: (name, cash) => { earn(cash, 200); setTimeout(() => showToast(`QUEST DONE: ${name} +$${cash}`, "#4ade80"), 1000); } });
     const stuntSystem = createStuntSystem({ onToast: showToast, usedCodes: state.usedCodes, onEvent: (id, n) => { quests.add(id, n); if (id === "nearMiss") buzz(40); }, onGrantCash: (amt) => earn(amt, amt * 0.25) });
-    const raceSystem = createRaceSystem(scene, { track, getBikeModel: () => (BIKES[state.bike] || BIKES[0]).model, onToast: showToast, onFinish: ({ id, time, medal, reward, position }) => {
+    const groundHeight = (x, z, fromY) => world?.getRoadHeight(x, z, fromY) ?? null;
+    const raceSystem = createRaceSystem(scene, { track, mapId: state.cityMap, groundHeight, getBikeModel: () => (BIKES[state.bike] || BIKES[0]).model, onToast: showToast, onFinish: ({ id, time, medal, reward, position }) => {
       const best = state.records[id], isBest = !best || time < best.time;
       if (isBest) state.records[id] = { time, medal };
       const pay = reward * stuntSystem.getBoostMultiplier();
       earn(pay, 120); quests.add("races", 1); buzz([60, 40, 60]);
       showToast(`POS ${position}/4 · ${medal || "FINISH"} ${time.toFixed(1)}s${isBest ? " BEST" : ""} +${pay}`, "#4ade80");
     } });
-    const phoneGps = createPhoneGps(scene, { track, onToast: showToast, mapId: state.cityMap });
+    const gpsPlaces = state.cityMap === "procedural-mega-city" ? null
+      : raceSystem.routes.map((r) => ({ label: r.name.toUpperCase(), x: r.start.x, z: r.start.z }));
+    const phoneGps = createPhoneGps(scene, { track, onToast: showToast, mapId: state.cityMap, places: gpsPlaces, groundHeight });
 
     const colliders = [];
     for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
@@ -1064,7 +1069,7 @@
         const currentDna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const selectedTopSpeed = Math.round((currentBike.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * currentDna.spdMult * 3.6);
         const selectedAcceleration = Math.round((currentBike.accel + (state.eng - 1) * 2 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * currentDna.accMult);
-        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">CURRENT MOTORCYCLE</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round(b.maxSpd * 3.6); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div><button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
+        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">CURRENT MOTORCYCLE</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round((b.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * (DNA_PROFILES[state.dna] || DNA_PROFILES.apex).spdMult * 3.6 * gearingScale(state.gearing).speed); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div><button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
       } else if (activeTab === "paint") {
         tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div><button class="pill-btn" id="factoryPaint">FACTORY PAINT</button><label class="setup-row"><span><b>Number plate</b></span><input type="text" id="plateInput" class="code-in" maxlength="8" value="${state.look.plate}"></label>${[["flame", "Exhaust flame"], ["headlight", "Headlight"], ["glow", "Underglow"]].map(([key, title]) => `<div class="garage-section-label">${title.toUpperCase()}</div><div class="swatches">${LIGHT_COLOURS[key].map((c) => `<button type="button" class="sw ${state.look[key] === c ? "picked" : ""}" data-look="${key}" data-val="${c}" style="background:${key === "glow" && !c ? "transparent" : "#" + c.toString(16).padStart(6, "0")}">${key === "glow" && !c ? "✕" : ""}</button>`).join("")}</div>`).join("")}`;
@@ -1077,8 +1082,17 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Graphics Quality</b><small>Balanced protects mobile FPS · High adds real-time shadows · Ultra raises render detail</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>${selectedCity.id === "northport" ? "Snowy winter city with highways and plazas" : "Hilly downtown streets, towers, palm trees and parked cars"}</small></div><span class="reward">ACTIVE</span></div>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Graphics Quality</b><small>Balanced protects mobile FPS · High adds real-time shadows · Ultra raises render detail</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">YOUR DATA</div><div class="item"><div><b>Privacy Policy</b><small>What the game saves and why</small></div><a class="pill-btn" href="./privacy.html" target="_blank" rel="noopener">OPEN</a></div><div class="item"><div><b>Delete My Data</b><small>Removes your progress and Rider ID</small></div><button class="pill-btn" id="bErase">DELETE</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>${selectedCity.id === "northport" ? "Snowy winter city with highways and plazas" : "Hilly downtown streets, towers, palm trees and street lamps"}</small></div><span class="reward">ACTIVE</span></div>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>"Downtown Los Angeles" by vinish.dev, CC BY 4.0 (map data: USGS, US Census Bureau) · Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
+        document.getElementById("bErase").onclick = async () => {
+          if (!confirm("Delete your progress and Rider ID? This cannot be undone.")) return;
+          erasing = true;
+          let cloudDeleted = !riderAccount;
+          if (riderAccount) cloudDeleted = await riderAccount.deleteAccount().then(() => true, () => false);
+          if (!cloudDeleted && !confirm("The online copy could not be deleted. Delete only the data on this device? Note your Rider ID first: " + riderAccount.riderId)) { erasing = false; return; }
+          try { for (const key of Object.keys(localStorage)) if (/^(apex_|sb-)/.test(key)) localStorage.removeItem(key); } catch {}
+          location.reload();
+        };
         document.getElementById("bSky").onclick = () => { safeLocalStorageSet("apex_sky", safeLocalStorageGet("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
         document.getElementById("bQuality").onclick = () => {
           const modes = ["balanced", "high", "ultra"];
@@ -1521,6 +1535,7 @@
         syncHeadlights();
         const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
+        world?.bakeShadows?.(cam);
         const gpsState = phoneGps.update(explore.active ? explore.position : bikeRoot.position, explore.active ? explore.heading : yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
 
         if (!world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {

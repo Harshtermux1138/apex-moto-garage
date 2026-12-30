@@ -35,7 +35,8 @@ export function createRealismController(renderer) {
     renderer.setPixelRatio(dpr);
     // setPixelRatio alone does not resize an existing drawing buffer.
     renderer.setSize(innerWidth, innerHeight, false);
-    renderer.shadowMap.enabled = preset.shadows;
+    // Baked city shadows stay on at every quality level: they cost next to nothing.
+    renderer.shadowMap.enabled = preset.shadows || renderer.bakedShadows === true;
     renderer.shadowMap.needsUpdate = true;
     current = selected;
     return current;

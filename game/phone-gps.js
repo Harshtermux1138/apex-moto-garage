@@ -2,8 +2,8 @@ import * as THREE from "three";
 
 let cityPicture = null;
 
-export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega-city" }) {
-  const waypoints = [
+export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega-city", places = null, groundHeight = () => null }) {
+  const waypoints = places ? places.map((p) => ({ label: p.label, pos: new THREE.Vector3(p.x, 0.5, p.z) })) : [
     { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
     { label: "CIRCUIT", pos: new THREE.Vector3(track.cx, 0.5, track.cz) },
     { label: "CITY RACE", pos: new THREE.Vector3(-600, 0.5, 0) },
@@ -187,7 +187,7 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   function cycleWaypoint() {
     activeIdx = (activeIdx + 1) % (waypoints.length + 1);
     if (activeIdx === waypoints.length) { activeIdx = -1; beacon.visible = false; onToast("GPS OFF", "#94a3b8"); return null; }
-    const wp = waypoints[activeIdx]; beacon.visible = true; beacon.position.set(wp.pos.x, 12, wp.pos.z);
+    const wp = waypoints[activeIdx]; beacon.visible = true; beacon.position.set(wp.pos.x, (groundHeight(wp.pos.x, wp.pos.z, 1000) ?? 0) + 12, wp.pos.z);
     onToast(`GPS: ${wp.label}`, "#34d399"); return wp;
   }
   function toggleMap() { mapVisible = !mapVisible; mapCanvas.style.display = mapVisible ? "block" : "none"; return mapVisible; }

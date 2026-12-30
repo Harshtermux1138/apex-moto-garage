@@ -198,6 +198,12 @@ export function makeClearSky() {
     grad.addColorStop(1, "#dcebf6");
     g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
+    // Below the horizon is ground, so reflections and the city edge do not glow.
+    const land = g.createLinearGradient(0, h * 0.5, 0, h * 0.62);
+    land.addColorStop(0, "#c3cbd0");
+    land.addColorStop(1, "#77736a");
+    g.fillStyle = land;
+    g.fillRect(0, h / 2, w, h / 2);
     const sun = g.createRadialGradient(w * 0.68, h * 0.24, 4, w * 0.68, h * 0.24, 110);
     sun.addColorStop(0, "rgba(255,252,235,1)");
     sun.addColorStop(0.12, "rgba(255,244,205,.75)");

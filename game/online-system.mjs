@@ -100,7 +100,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
     <div class="online-card">
       <header class="online-header"><div><small>APEX MOTO GARAGE</small><h2>ONLINE RIDERS</h2></div><button type="button" data-close aria-label="Close">×</button></header>
       <div class="online-status" id="onlineStatus">Checking services…</div>
-      <div class="online-note">GUEST MODE · No email, password, or Supabase sign-in required.</div>
+      <div class="online-note">GUEST MODE · No email or password needed.</div>
       <div id="roomView">
         <div class="online-account"><span id="onlineAccountName">Guest Rider</span><span class="online-note">Anonymous player</span></div>
         <div class="online-actions"><button id="onlineCreate" type="button">Create private room</button><button id="onlineQuick" type="button" class="secondary">Quick match</button></div>

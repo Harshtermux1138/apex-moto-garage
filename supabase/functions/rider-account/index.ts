@@ -59,6 +59,18 @@ Deno.serve(async (req) => {
   else window.count++;
   try {
     const body = await req.json();
+    if (body?.action === "delete") {
+      // A rider may delete only the account they are signed in to. Their cloud
+      // save is removed with it (garage_saves cascades from auth.users).
+      const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+      if (!token) return send({ error: "Sign in first to delete this Rider." }, 401, origin);
+      const publicClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
+      const { data: authData, error: authError } = await publicClient.auth.getUser(token);
+      if (authError || !authData.user) return send({ error: "The signed-in Rider could not be verified." }, 401, origin);
+      const { error } = await admin.auth.admin.deleteUser(authData.user.id);
+      if (error) return send({ error: "Could not delete this Rider." }, 400, origin);
+      return send({ ok: true, deleted: true }, 200, origin);
+    }
     const riderId = String(body?.riderId || "").toUpperCase();
     const recoveryCode = String(body?.recoveryCode || "").toUpperCase();
     if (!["create", "link", "rotate"].includes(body?.action) || !idPattern.test(riderId) || !codePattern.test(recoveryCode)) {

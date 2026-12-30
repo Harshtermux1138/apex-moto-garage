@@ -4,6 +4,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createContactShadow } from "./contact-shadow.mjs";
 
 const WALK = 2.2, RUN = 6, DRONE = 18, CLIMB = 10;
+// The drone turns back before the edge of the city model.
+const LIMIT = 430;
 
 export function createExplore({ scene, camera, world, bike, getBikeYaw, onToast, onEnter, onExit }) {
   let mode = "ride", yaw = 0, pitch = 0.25, avatar = null, mixer = null, actions = {}, current = "";
@@ -168,11 +170,11 @@ export function createExplore({ scene, camera, world, bike, getBikeYaw, onToast,
       camera.position.set(walker.x - fx * back, walker.y + 1.55 + Math.sin(pitch) * 3.8, walker.z - fz * back);
       camera.lookAt(walker.x, walker.y + 1.35, walker.z);
     } else {
-      position.x = THREE.MathUtils.clamp(position.x + (fx * forward + rx * side) * DRONE * step, -600, 600);
-      position.z = THREE.MathUtils.clamp(position.z + (fz * forward + rz * side) * DRONE * step, -600, 600);
+      position.x = THREE.MathUtils.clamp(position.x + (fx * forward + rx * side) * DRONE * step, -LIMIT, LIMIT);
+      position.z = THREE.MathUtils.clamp(position.z + (fz * forward + rz * side) * DRONE * step, -LIMIT, LIMIT);
       position.y += ((held.has("up") ? 1 : 0) - (held.has("down") ? 1 : 0)) * CLIMB * step;
       const ground = world.getRoadHeight(position.x, position.z, null) ?? 0;
-      position.y = THREE.MathUtils.clamp(position.y, ground + 2, 420);
+      position.y = THREE.MathUtils.clamp(position.y, ground + 2, 220);
       camera.position.copy(position);
       camera.lookAt(position.x + fx * Math.cos(pitch), position.y - Math.sin(pitch), position.z + fz * Math.cos(pitch));
     }
