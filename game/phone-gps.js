@@ -37,14 +37,20 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   mapCanvas.title = "Tap to open the full map";
   const big = document.createElement("div");
   big.id = "bigMap"; big.hidden = true;
-  big.innerHTML = `<header><b>CITY MAP</b><span>Tap a place to set GPS</span><button type="button" aria-label="Close map">✕</button></header><canvas width="1000" height="1000"></canvas>`;
+  big.innerHTML = `<header><b>CITY MAP</b><span>Tap a place to set GPS</span><button type="button" data-zoom="0.667" aria-label="Zoom out">−</button><button type="button" data-zoom="1.5" aria-label="Zoom in">+</button><button type="button" data-close aria-label="Close map">✕</button></header><canvas width="1000" height="1000"></canvas>`;
   document.body.appendChild(big);
   const bigCanvas = big.querySelector("canvas"), bigCtx = bigCanvas.getContext("2d");
-  const toBig = (x, z) => [(x + 500), (z + 500)];
+  const view = { zoom: 1, x: 500, y: 500 }; // zoom level and the map point in the middle
+  const toBig = (x, z) => [(x + 500 - view.x) * view.zoom + 500, (z + 500 - view.y) * view.zoom + 500];
+  function clampView() {
+    view.zoom = Math.min(6, Math.max(1, view.zoom));
+    const half = 500 / view.zoom;
+    view.x = Math.min(1000 - half, Math.max(half, view.x)); view.y = Math.min(1000 - half, Math.max(half, view.y));
+  }
   function drawBigMap() {
     bigCtx.clearRect(0, 0, 1000, 1000);
     cityPicture ||= Object.assign(new Image(), { src: `./glbs/${mapId}-minimap.png` });
-    if (cityPicture.complete) bigCtx.drawImage(cityPicture, 0, 0, 1000, 1000);
+    if (cityPicture.complete) bigCtx.drawImage(cityPicture, ...toBig(-500, -500), 1000 * view.zoom, 1000 * view.zoom);
     else cityPicture.addEventListener("load", drawBigMap, { once: true });
     bigCtx.font = "bold 22px system-ui"; bigCtx.textAlign = "center";
     waypoints.forEach((wp, i) => {
@@ -63,8 +69,24 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   }
   function setBigMap(open) { big.hidden = !open; if (open) drawBigMap(); onMapWindow(open); }
   mapCanvas.addEventListener("click", () => setBigMap(true));
-  big.querySelector("button").addEventListener("click", () => setBigMap(false));
+  big.querySelector("[data-close]").addEventListener("click", () => setBigMap(false));
+  big.querySelectorAll("[data-zoom]").forEach((button) => button.addEventListener("click", () => {
+    // Zooming in from the whole city heads for the rider.
+    if (view.zoom === 1 && lastPosition) { view.x = lastPosition.x + 500; view.y = lastPosition.z + 500; }
+    view.zoom *= Number(button.dataset.zoom); clampView(); drawBigMap();
+  }));
+  let drag = null, dragged = false;
+  bigCanvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; dragged = false; });
+  bigCanvas.addEventListener("pointermove", (e) => {
+    if (!drag || (!dragged && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8)) return;
+    dragged = true;
+    const box = bigCanvas.getBoundingClientRect(), scale = 1000 / Math.min(box.width, box.height) / view.zoom;
+    view.x -= (e.clientX - drag.x) * scale; view.y -= (e.clientY - drag.y) * scale;
+    drag = { x: e.clientX, y: e.clientY }; clampView(); drawBigMap();
+  });
+  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => (drag = null));
   bigCanvas.addEventListener("click", (event) => {
+    if (dragged) return;
     const box = bigCanvas.getBoundingClientRect();
     const px = (event.clientX - box.left) * 1000 / box.width, py = (event.clientY - box.top) * 1000 / box.height;
     const hit = waypoints.findIndex((wp) => { const [x, y] = toBig(wp.pos.x, wp.pos.z); return Math.hypot(x - px, y - py) < 40; });

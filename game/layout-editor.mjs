@@ -5,7 +5,7 @@ const KEY = "apex_layout";
 const CONTROLS = [
   ["gas", "Accelerate"], ["brake", "Brake"], ["nitro", "Nitro"], ["left", "Left"], ["right", "Right"],
   ["wheelie", "Wheelie"], ["joyWrap", "Joystick"], ["gearUpBtn", "Gear up"], ["gearDownBtn", "Gear down"],
-  ["walkBtn", "Walk"], ["droneBtn", "Drone"], ["minimap", "Map"]
+  ["walkBtn", "Walk"], ["droneBtn", "Drone"], ["minimap", "Map"], ["tachWrap", "Meter"]
 ];
 
 export function createLayoutEditor({ onClose = () => {} } = {}) {

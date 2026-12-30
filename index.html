@@ -150,7 +150,11 @@
 
     <div class="steer-stack hideable">
       <button class="wheelie-btn" id="wheelie" type="button" aria-label="Wheelie" title="Wheelie">
-        <svg viewBox="0 0 64 64"><circle cx="17" cy="49" r="10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="25" r="10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 49l13-9 8 2 12-17M24 36l14-14h8l4 3M30 40l-2-12 10-6" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="13" r="6" fill="#fff"/></svg>
+        <svg viewBox="0 0 64 64"><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="17" cy="48" r="10" stroke-width="6"/><circle cx="51" cy="28" r="10" stroke-width="6"/>
+          <path d="M17 48l13-5M51 28L42 17l-4-3" stroke-width="4"/></g>
+          <path d="M5 36l15 1 8-7 8-1 7-10 8 4-4 12-12 14-11 1-3-7-16-3z" fill="#fff"/>
+          <path d="M22 30l1-10 9-8 7 3 5 6-4 2-6-4-4 4 4 8z" fill="#2f9bf0"/><circle cx="34" cy="7" r="6" fill="#fff"/><path d="M4 61h38" stroke="#2f9bf0" stroke-width="3" stroke-linecap="round"/></svg>
       </button>
       <div class="arrow-row">
         <button class="arrow-btn" id="left" type="button" aria-label="Steer Left" title="Left">
@@ -185,7 +189,7 @@
       </button>
     </div>
 
-    <div class="tach-wrap hideable">
+    <div class="tach-wrap hideable" id="tachWrap">
       <div id="assistHud" class="assist-hud">ABS READY · TC READY</div>
       <canvas id="tachCanvas" width="600" height="320"></canvas>
       <div class="tach-readout">
@@ -944,6 +948,23 @@
     stealthDriveBtn.onclick = () => { stealthDrive = !stealthDrive; stealthDriveBtn.textContent = stealthDrive ? "Drive: ON" : "Drive: OFF"; syncHideUi(); };
     document.getElementById("fsBtn").onclick = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {} };
 
+    // The rider's own chase-camera angle, kept on this device.
+    const CAM_DEFAULT = { dist: 4.35, height: 1.38, view: 62 };
+    const CAM_SLIDERS = [["dist", "Distance", 2.6, 9, 0.05], ["height", "Height", 0.3, 4, 0.02], ["view", "Wide angle", 48, 85, 1]];
+    const camSet = { ...CAM_DEFAULT };
+    try {
+      const kept = JSON.parse(localStorage.getItem("apex_camera")) || {};
+      for (const [key, , min, max] of CAM_SLIDERS) if (Number.isFinite(kept[key])) camSet[key] = Math.min(max, Math.max(min, kept[key]));
+    } catch {}
+    const cameraPanel = document.createElement("div");
+    cameraPanel.id = "cameraPanel";
+    cameraPanel.innerHTML = `<b>CAMERA ANGLE</b>${CAM_SLIDERS.map(([key, label, min, max, step]) => `<label>${label}<input type="range" data-cam="${key}" min="${min}" max="${max}" step="${step}" value="${camSet[key]}"></label>`).join("")}<button type="button">Reset camera</button>`;
+    const keepCamera = () => { try { localStorage.setItem("apex_camera", JSON.stringify(camSet)); } catch {} };
+    cameraPanel.addEventListener("input", (e) => { camSet[e.target.dataset.cam] = Number(e.target.value); keepCamera(); });
+    cameraPanel.querySelector("button").onclick = () => {
+      Object.assign(camSet, CAM_DEFAULT); keepCamera();
+      cameraPanel.querySelectorAll("input").forEach((input) => (input.value = camSet[input.dataset.cam]));
+    };
     let camMode = "chase", lookYaw = 0, lookPitch = 0.24, lookPid = null, lastX = 0, lastY = 0;
     document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04; showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8"); };
     document.getElementById("lookZone").addEventListener("pointerdown", (e) => { if (lookPid === null) { lookPid = e.pointerId; lastX = e.clientX; lastY = e.clientY; } });
@@ -1131,7 +1152,7 @@
     createHudMenu({
       toggle: document.getElementById("menuBtn"),
       items: [["bikesRailBtn", "Garage"], ["mapRailBtn", "Map"], ["giftBtn", "Daily gift"], ["lightBtn", "Headlight"], ["gearModeBtn", "Auto / manual"], ["steerBtn", "Steering"], ["hudBtn", "Adjust HUD"], ["onlineHudBtn", "Online"], ["syncBtn", "Save"], ["lobbyOpenBtn", "Lobby"], ["fsBtn", "Full screen"], ["hideUiBtn", "Hide buttons"]],
-      extras: [document.getElementById("liveWeather")]
+      extras: [document.getElementById("liveWeather"), cameraPanel]
     });
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
@@ -1569,7 +1590,7 @@
           cam.lookAt(cam.position.x - Math.sin(totalYaw) * 28, cam.position.y + Math.sin(lookPitch) * 28 - 0.8, cam.position.z - Math.cos(totalYaw) * 28);
         } else {
           riderGroup.visible = true;
-          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * 4.35 * Math.cos(lookPitch), bikeRoot.position.y + 1.38 + Math.sin(lookPitch) * 4.35, bikeRoot.position.z + Math.cos(totalYaw) * 4.35 * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
+          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * camSet.dist * Math.cos(lookPitch), bikeRoot.position.y + camSet.height + Math.sin(lookPitch) * camSet.dist, bikeRoot.position.z + Math.cos(totalYaw) * camSet.dist * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.72, bikeRoot.position.z);
         }
 
@@ -1588,7 +1609,7 @@
         if (!manualGear && shiftCooldown <= 0) { if (kmh < 3) gearIdx = 1; else if (gearIdx < 6 && (smoothedRpm > 0.88 || speed > bikeMaxSpd * curGear[1] * 0.98)) shiftGear(1); else if (gearIdx > 1 && speed < bikeMaxSpd * curGear[0] * 0.82) shiftGear(-1); }
 
         updateEngineSynth(spec, dna, Math.abs(speed), smoothedRpm, gearIdx, isRevving, nitro, !isRevving && speed > 4, dt, braking.frontPressure + braking.rearPressure, braking.absActive, tyreResponse.slipRatio);
-        const fov = 62 + Math.min(1, Math.abs(speed) / 60) * 12 + (nitro ? 5 : 0);
+        const fov = camSet.view + Math.min(1, Math.abs(speed) / 60) * 12 + (nitro ? 5 : 0);
         cam.fov = THREE.MathUtils.lerp(cam.fov, fov, 1 - Math.exp(-5 * dt)); cam.updateProjectionMatrix();
         document.getElementById("lines").style.opacity = nitro || kmh > 175 ? "1" : "0";
         const giftReady = state.giftDay !== new Date().toDateString();
