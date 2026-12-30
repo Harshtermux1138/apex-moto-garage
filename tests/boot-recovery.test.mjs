@@ -39,6 +39,6 @@ test("optional GLB assets have bounded requests and safe-mode procedural fallbac
 });
 
 test("mobile renderer remains capped and starts at safe low quality", () => {
-  assert.match(realism, /low: \{ scale: 0\.9, maxDpr: 1\.0, shadows: false \}/);
+  assert.match(realism, /low: \{ scale: 1, maxDpr: 1\.3, shadows: false \}/);
   assert.match(realism, /const baseline = isMobile\s*\?\s*"low"/);
 });

@@ -542,34 +542,17 @@ body:has(#lobby:not(.hidden)) :is(.race-offer,#raceQuit),body.hud-hidden #raceQu
 .top-bar .pill-btn.icon-only,.right-rail .r-btn,.r-btn.active,.x-enter,.rail-btn,.rail-btn.garage-rail-btn,.grip-btn.nitro,.shift-btn,#moreMenu .more-item button,#moreMenu .more-item button.active,#exploreUi .x-actions button{background:transparent!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 2px rgba(0,0,0,.6))}
 #menuBtn,#hudBtn{font-size:0!important}
 #menuBtn::before,#hudBtn::before,#addFuelBtn::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
-#menuBtn{color:#fff!important;--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%204h18v3.6H3zM3%2010.2h18v3.6H3zM3%2016.4h18V20H3z%22/%3E%3C/svg%3E")}
-#hudBtn{color:#c084fc!important;--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%201l4%205h-2.5v4.500H18V8l5%204-5%204v-2.500h-4.500V18H16l-4%205-4-5h2.500v-4.500H6V16l-5-4%205-4v2.500h4.500V6H8z%22/%3E%3C/svg%3E")}
+#menuBtn{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%204h18v3.6H3zM3%2010.2h18v3.6H3zM3%2016.4h18V20H3z%22/%3E%3C/svg%3E")}
+#hudBtn{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%201l4%205h-2.5v4.500H18V8l5%204-5%204v-2.500h-4.500V18H16l-4%205-4-5h2.500v-4.500H6V16l-5-4%205-4v2.500h4.500V6H8z%22/%3E%3C/svg%3E")}
 #addFuelBtn{background:transparent;border:0;padding:0 2px;color:#fb923c;display:inline-flex;cursor:pointer;pointer-events:auto}
 #addFuelBtn::before{width:20px;height:20px;--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%2021V4a2%202%200%200%201%202-2h7a2%202%200%200%201%202%202v7h1.500A2.500%202.500%200%200%201%2018%2013.500V17a1%201%200%200%200%202%200V9l-3.500-3.500L18%204l4%204v9a3%203%200%200%201-6%200v-3.500a.5.5%200%200%200-.5-.5H14v8h1v2H2v-2zM5%205v5h7V5z%22/%3E%3C/svg%3E")}
-#walkBtn{color:#4ade80!important}
-#droneBtn{color:#38bdf8!important}
-#resetBtn{color:#facc15!important}
-#camBtn{color:#f472b6!important}
-#left,#right{color:#fff}
-#wheelie{color:#fbbf24}
-#nitro{color:#ff7a18!important}
+
+
 #nitro svg{fill:currentColor;stroke:none;width:34px!important;height:34px!important}
-#brake{color:#ff4d4d}
-#gas{color:#34d399}
-#gearUpBtn,#gearDownBtn{color:#fb923c!important}
+
+
 #walkBtn::before,#droneBtn::before,#resetBtn::before{width:30px!important;height:30px!important;flex-basis:30px!important}
 #camBtn svg{width:28px;height:28px;stroke-width:2.4}
-#bikesRailBtn{color:#38bdf8!important}
-#mapRailBtn{color:#4ade80!important}
-#giftBtn{color:#f472b6!important}
-#lightBtn{color:#fde047!important}
-#gearModeBtn{color:#cbd5e1!important}
-#steerBtn{color:#a78bfa!important}
-#onlineHudBtn{color:#22d3ee!important}
-#syncBtn{color:#60a5fa!important}
-#lobbyOpenBtn{color:#fb923c!important}
-#fsBtn{color:#fff!important}
-#hideUiBtn{color:#f87171!important}
 #moreMenu .more-item button svg{width:30px;height:30px;stroke-width:2.4}
 #moreMenu .more-item button::before{width:30px!important;height:30px!important;flex-basis:30px!important}
 
@@ -583,20 +566,32 @@ body:has(#lobby:not(.hidden)) :is(.race-offer,#raceQuit),body.hud-hidden #raceQu
 .assist-hud{position:relative;z-index:1}
 @media (orientation:portrait){.tach-wrap{transform:translateX(-50%) scale(.56)!important;bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important}}
 
-/* Solid, sharp-cornered buttons everywhere. */
-button,.tab,#moreMenu .more-item button{border-radius:3px!important}
-.pill-btn{background:#1f2937;border:1px solid #64748b}
-.top-bar .pill-btn.icon-only,.right-rail .r-btn,.r-btn.active,.x-enter,.rail-btn,.rail-btn.garage-rail-btn,.grip-btn.nitro,.grip-btn.brake,.grip-btn.gas,.shift-btn,.arrow-btn,.wheelie-btn,#moreMenu .more-item button,#moreMenu .more-item button.active,#exploreUi .x-actions button,.cash-plus{background:var(--fill,#334155)!important;color:#fff!important;border:2px solid #0b0f17!important;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.5)!important;filter:none}
-.arrow-btn.pressed,.wheelie-btn.pressed,.wheelie-btn.active,.grip-btn.pressed,.shift-btn.pressed{filter:brightness(1.45)}
-.arrow-btn{--fill:#2563eb}
-.arrow-btn svg{width:70%!important;height:70%!important}
-.wheelie-btn{--fill:#d97706}
+/* Round, domed push buttons with a metal rim. No square boxes. */
+button,.tab,.pill-btn,.cash-pill,.lvl-box{border-radius:999px!important}
+.pill-btn{background:linear-gradient(#374151,#111827);border:1px solid #9ca3af}
+.left-rail,.right-rail{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#minimap{border-radius:50%!important}
+#moreMenu,#modal .card{border-radius:24px}
+.top-bar .pill-btn.icon-only,.right-rail .r-btn,.r-btn.active,.x-enter,.rail-btn,.rail-btn.garage-rail-btn,.grip-btn.nitro,.shift-btn,.arrow-btn,.wheelie-btn,#moreMenu .more-item button,#moreMenu .more-item button.active,#exploreUi .x-actions button,.cash-plus{
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),radial-gradient(circle at 50% 120%,rgba(0,0,0,.55),rgba(0,0,0,0) 65%),var(--fill,#334155)!important;
+  color:#fff!important;border:0!important;filter:none;
+  box-shadow:0 0 0 2px #e5e7eb,0 0 0 4px #4b5563,inset 0 -3px 6px rgba(0,0,0,.45),0 6px 9px rgba(0,0,0,.6)!important}
+.right-rail{gap:10px!important}
+#moreMenu .more-item button{width:46px!important;height:46px!important}
+.arrow-btn{width:64px!important;height:64px!important;min-width:0!important;min-height:0!important;margin:0 4px}
+.arrow-btn svg{width:60%!important;height:60%!important}
+.wheelie-btn{width:50px!important;height:50px!important}
 .wheelie-btn svg{width:30px!important;height:30px!important}
-.grip-btn.nitro{--fill:#ea580c;width:44px!important;height:44px!important}
+.grip-btn.nitro{width:46px!important;height:46px!important}
 .grip-btn.nitro svg{width:28px!important;height:28px!important}
-.grip-btn.brake{--fill:#dc2626}
-.grip-btn.gas{--fill:#059669}
-.grip-btn.brake svg,.grip-btn.gas svg{max-width:88%}
+/* Brake lever and throttle grip are drawn as the parts themselves. */
+.grip-btn.brake,.grip-btn.gas{background:none!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 5px 6px rgba(0,0,0,.7));width:clamp(86px,12vw,112px)!important;height:70px!important}
+.grip-btn.brake svg,.grip-btn.gas svg{width:100%!important;height:100%!important;fill:initial;stroke:none}
+.arrow-btn.pressed,.wheelie-btn.pressed,.wheelie-btn.active,.grip-btn.nitro.pressed,.shift-btn.pressed{filter:brightness(1.4);transform:translateY(2px) scale(.95)}
+.grip-btn.brake.pressed,.grip-btn.gas.pressed{filter:brightness(1.35) drop-shadow(0 2px 3px rgba(0,0,0,.7));transform:translateY(3px)}
+.arrow-btn{--fill:#2563eb}
+.wheelie-btn{--fill:#d97706}
+.grip-btn.nitro{--fill:#ea580c}
 .shift-btn{--fill:#c2410c}
 #walkBtn,.cash-plus{--fill:#16a34a}
 #droneBtn,#bikesRailBtn{--fill:#0284c7}

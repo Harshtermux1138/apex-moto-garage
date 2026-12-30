@@ -201,10 +201,25 @@
           <svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 11-13h-6z"/></svg>
         </button>
         <button class="grip-btn brake" id="brake" type="button" aria-label="Brake Lever" title="Brake">
-          <svg viewBox="0 0 92 60"><path fill-rule="evenodd" d="M10 12a9 9 0 1 0 .1 0zM10 17a4 4 0 1 1-.1 0zM17 17c14 3 22 12 38 13l24 2c9 1 10 15 0 16-7 1-10-6-18-7-22-2-30-11-46-18z"/></svg>
+          <svg viewBox="0 0 92 60">
+            <defs><linearGradient id="alloy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#b9c0cb"/><stop offset="1" stop-color="#586071"/></linearGradient>
+            <linearGradient id="redAno" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a7a"/><stop offset=".5" stop-color="#e11d2e"/><stop offset="1" stop-color="#7f0d17"/></linearGradient></defs>
+            <path d="M16 16c14 2 24 11 39 12l23 2c9 1 10 14 0 15-8 1-10-6-18-7-23-2-30-10-46-17z" fill="url(#redAno)" stroke="#3b060b" stroke-width="1.2"/>
+            <path d="M22 20c11 4 20 12 34 13l20 2" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="14" cy="22" r="11" fill="url(#alloy)" stroke="#2b313c" stroke-width="1.5"/><circle cx="14" cy="22" r="4.5" fill="#1f2430"/>
+          </svg>
         </button>
         <button class="grip-btn gas" id="gas" type="button" aria-label="Throttle Grip" title="Throttle">
-          <svg viewBox="0 0 92 60"><path d="M4 26h18v28H4zM8 24c4-12 18-14 30-10h44v6H30l-6 4zM25 31h56c8 0 8 20 0 20H25z"/><path stroke="#1f2430" stroke-width="3" d="M36 31l-6 20M48 31l-6 20M60 31l-6 20M72 31l-6 20"/></svg>
+          <svg viewBox="0 0 92 60">
+            <defs><linearGradient id="rubber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6272"/><stop offset=".35" stop-color="#252a35"/><stop offset="1" stop-color="#07090d"/></linearGradient>
+            <linearGradient id="greenAno" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8dffcb"/><stop offset=".5" stop-color="#10b981"/><stop offset="1" stop-color="#065f46"/></linearGradient></defs>
+            <rect x="2" y="24" width="16" height="30" rx="7" fill="url(#alloy)" stroke="#2b313c"/>
+            <rect x="15" y="27" width="9" height="28" rx="3" fill="url(#greenAno)"/>
+            <rect x="22" y="29" width="58" height="24" rx="9" fill="url(#rubber)" stroke="#000"/>
+            <path d="M33 31l-5 20M43 31l-5 20M53 31l-5 20M63 31l-5 20M73 31l-5 20" stroke="#000" stroke-width="2.5"/>
+            <rect x="78" y="27" width="11" height="28" rx="5" fill="url(#greenAno)" stroke="#043b2c"/>
+            <path d="M10 24c4-13 20-16 32-10h38" fill="none" stroke="url(#alloy)" stroke-width="6" stroke-linecap="round"/>
+          </svg>
         </button>
       </div>
     </div>
@@ -419,7 +434,7 @@
 
     const canvas = document.getElementById("c");
     const isMobileRenderer = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileRenderer, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
     const savedQuality = safeLocalStorageGet("apex_quality");
@@ -1371,7 +1386,9 @@
           longitudinalAcceleration: Math.min(Math.abs(longitudinalAcceleration), 8)
         });
         yaw += yawRate * dt;
-        pitch = THREE.MathUtils.lerp(pitch, input.wheelie && speed > 3 ? 0.44 : 0, 1 - Math.exp(-8 * dt));
+        // Wheelie button: with throttle it lifts the front, with brake the rear.
+        const stunt = input.wheelie && speed > 3 ? (input.brake ? -0.36 : input.gas || input.nitro ? 0.44 : 0) : 0;
+        pitch = THREE.MathUtils.lerp(pitch, stunt, 1 - Math.exp(-8 * dt));
         bikePitchGroup.rotation.x = pitch;
         headPivot.rotation.y = THREE.MathUtils.lerp(headPivot.rotation.y, steer * 0.32, 1 - Math.exp(-10 * dt));
         bikeRoot.rotation.y = yaw;
@@ -1469,7 +1486,7 @@
             : THREE.MathUtils.lerp(groundY, rayGround, 1 - Math.exp(-18 * dt));
           liftOffset = Math.max(0, liftOffset - dt * 12);
           fallVelocity = 0;
-          bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.max(0, pitch) * 0.28;
+          bikeRoot.position.y = groundY + liftOffset + 0.08 + Math.abs(pitch) * 0.3;
         } else if (world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
           // No valid road under the bike: let it fall. Holding the previous ground
           // height here made the motorcycle hover and drive across empty space.
@@ -1478,7 +1495,7 @@
           liftOffset = 0;
         } else {
           fallVelocity = 0;
-          bikeRoot.position.y = groundY + 0.08 + Math.max(0, pitch) * 0.28;
+          bikeRoot.position.y = groundY + 0.08 + Math.abs(pitch) * 0.3;
         }
         // Never let smoothing or a slope leave the tyres under the visible surface.
         if (groundedOnRoad && fallVelocity === 0) {
