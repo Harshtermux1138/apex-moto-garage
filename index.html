@@ -1359,7 +1359,9 @@
           throttle: lobby.classList.contains("hidden") && (input.gas || input.nitro) && state.fuel > 0,
           brake: lobby.classList.contains("hidden") && input.brake,
           acceleration: tyreResponse.driveAcceleration,
-          brakePower: braking.brakePower,
+          // Brake alone bites hard and stops short. Holding the stoppie button too
+          // eases the brake, so the bike rolls on its front wheel for longer.
+          brakePower: braking.brakePower * (input.wheelie ? 0.8 : 3.6),
           traction: surfaceGrip,
           speedLimit: lobby.classList.contains("hidden") ? gearCapSpd : bikeMaxSpd,
           reverseLimit: 10,
@@ -1371,7 +1373,7 @@
         // Hold the brake at a standstill to back up.
         const wantsReverse = lobby.classList.contains("hidden") && !explore.active && input.brake && !input.gas && !input.nitro && speed <= 0.05;
         reverseWait = wantsReverse ? reverseWait + dt : 0;
-        if (reverseWait > 0.35) {
+        if (reverseWait > 0.8) {
           if (speed > -0.05) showToast("REVERSE", "#fbbf24");
           speed = Math.max(-3.5, Math.min(speedBeforePhysicsStep, 0) - 3 * dt);
         }
