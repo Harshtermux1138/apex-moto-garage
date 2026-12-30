@@ -853,7 +853,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     // Downtown stacks pavements and markings just above the asphalt: stand on
     // the top one within a step, not on whichever layer is closest to last time.
     if (selectedMapId === "los-angeles") {
-      const top = valid.find((hit) => hit.point.y <= currentY + 0.8);
+      const top = valid.find((hit) => hit.point.y <= currentY + 2.5);
       if (top) return top.point.y;
     }
     const nearest = valid.reduce((best, hit) =>

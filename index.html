@@ -170,7 +170,7 @@
         <span>$<span id="cash">1,000</span></span>
         <button class="cash-plus" id="codesQuickBtn" type="button" title="Codes" aria-label="Codes">+</button>
       </div>
-      <div class="fuel-pill" id="fuelPill">FUEL <span id="fuelValue">18.0 L</span> <button id="refuelBtn" type="button" hidden>REFUEL</button></div>
+      <div class="fuel-pill" id="fuelPill">FUEL <span id="fuelValue">18.0 L</span> <button id="addFuelBtn" type="button" aria-label="Add fuel" title="Add fuel"></button> <button id="refuelBtn" type="button" hidden>REFUEL</button></div>
       <div class="lvl-box">
         <small>LVL</small>
         <b id="lvlVal">1</b><span class="xp-bar"><i id="xpFill"></i></span>
@@ -648,6 +648,17 @@
       }
       return nearest;
     }
+    document.getElementById("addFuelBtn").onclick = () => {
+      if (Math.abs(speed) > 0.8) return showToast("STOP BEFORE ADDING FUEL", "#f87171");
+      const needed = litresNeeded(state.fuel, FUEL_CAPACITY);
+      if (needed <= 0.05) return showToast("TANK IS FULL", "#4ade80");
+      let litres = Math.min(needed, Math.floor(state.cash / FUEL_PRICE_PER_LITRE));
+      const cost = Math.ceil(litres * FUEL_PRICE_PER_LITRE);
+      if (litres > 0) { state.cash -= cost; state.fuel += litres; }
+      else if (state.fuel < 1) state.fuel = 3; // never leave a broke rider stranded
+      else return showToast(`NEED $${FUEL_PRICE_PER_LITRE} FOR 1 L`, "#f87171");
+      saveLocal(); showToast(litres > 0 ? `FUEL ADDED · $${cost}` : "3 L FREE EMERGENCY FUEL", "#4ade80");
+    };
     refuelBtn.onclick = () => {
       const station = nearestFuelStation();
       if (!lobby.classList.contains("hidden")) return showToast("ENTER THE WORLD TO REFUEL", "#f87171");
@@ -1159,25 +1170,27 @@
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
     function drawTach(rpmRatio, kmh) {
-      const cx = 95, cy = 112, r = 80, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
-      const at = (t, rad) => [cx + Math.cos(a0 + t * sweep) * rad, cy + Math.sin(a0 + t * sweep) * rad];
+      const cx = 95, cy = 92, r = 74, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
+      const rpm = Math.max(0, Math.min(1, rpmRatio));
+      const arc = (from, to, color, width) => {
+        tctx.strokeStyle = color; tctx.lineWidth = width;
+        tctx.beginPath(); tctx.arc(cx, cy, r, a0 + from * sweep, a0 + to * sweep); tctx.stroke();
+      };
       tctx.setTransform(2, 0, 0, 2, 0, 0);
       tctx.clearRect(0, 0, 190, 180);
-      const shade = tctx.createRadialGradient(cx, cy, 20, cx, cy, r + 8);
-      shade.addColorStop(0, "rgba(5,7,12,.5)"); shade.addColorStop(1, "rgba(5,7,12,0)");
-      tctx.fillStyle = shade; tctx.beginPath(); tctx.arc(cx, cy, r + 8, 0, Math.PI * 2); tctx.fill();
-      tctx.font = "italic 700 10px system-ui"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
-      for (let i = 0; i <= 24; i++) {
-        const t = i / 24, major = i % 3 === 0;
-        tctx.strokeStyle = tctx.fillStyle = t >= 0.8 ? "#ff3b3b" : "#fff";
-        tctx.lineWidth = major ? 3 : 1.5;
-        tctx.beginPath(); tctx.moveTo(...at(t, r)); tctx.lineTo(...at(t, r - (major ? 10 : 5))); tctx.stroke();
-        if (major) tctx.fillText(i / 3 * 2, ...at(t, r - 20));
+      tctx.fillStyle = "rgba(10,13,20,.92)"; tctx.beginPath(); tctx.arc(cx, cy, r + 10, 0, Math.PI * 2); tctx.fill();
+      tctx.lineCap = "butt";
+      arc(0, 1, "#2a303c", 11);
+      arc(0.8, 1, "#7f1d1d", 11);
+      if (rpm > 0.005) arc(0, rpm, rpm >= 0.8 ? "#ff3b3b" : "#22d3ee", 11);
+      tctx.font = "800 10px system-ui"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8, angle = a0 + t * sweep, x = Math.cos(angle), y = Math.sin(angle);
+        tctx.strokeStyle = "#0a0d14"; tctx.lineWidth = 2;
+        tctx.beginPath(); tctx.moveTo(cx + x * (r - 6), cy + y * (r - 6)); tctx.lineTo(cx + x * (r + 6), cy + y * (r + 6)); tctx.stroke();
+        tctx.fillStyle = t >= 0.8 ? "#ff6b6b" : "#cbd5e1";
+        tctx.fillText(i * 2, cx + x * (r - 17), cy + y * (r - 17));
       }
-      tctx.strokeStyle = "#ff2d2d"; tctx.lineWidth = 2.5; tctx.shadowColor = "#ff2d2d"; tctx.shadowBlur = 8;
-      tctx.beginPath(); tctx.moveTo(cx, cy); tctx.lineTo(...at(Math.min(1, rpmRatio), r - 8)); tctx.stroke();
-      tctx.shadowBlur = 0;
-      tctx.fillStyle = "#111318"; tctx.beginPath(); tctx.arc(cx, cy, 6, 0, Math.PI * 2); tctx.fill(); tctx.stroke();
       document.getElementById("spd").textContent = kmh; document.getElementById("gear").textContent = speed < -0.5 ? "R" : kmh < 3 ? "N" : gearIdx;
     }
 
@@ -1379,7 +1392,7 @@
           speed, yawRate: requestedYawRate,
           // Arcade cornering: far more bite than a road tyre so the bike really
           // turns, still less in rain or snow and a little less under braking.
-          grip: Math.min(1.5, 1.5 * tyreGrip), gravity: 28, maxLean: 1.15,
+          grip: Math.min(1.5, 1.5 * tyreGrip), gravity: 48, maxLean: 1.15,
           longitudinalAcceleration: Math.min(Math.abs(longitudinalAcceleration), 8)
         });
         yaw += yawRate * dt;
@@ -1463,15 +1476,11 @@
         // Keep road-level selection anchored to the last confirmed road height.
         // The bike body can be airborne or below the road after a slow frame; using
         // its transient Y here can select the wrong deck or miss the road entirely.
-        const wheelContactFresh = wheelGroundY !== null
-          && now - wheelGroundSampleAt <= 140
-          && Math.hypot(bikeRoot.position.x - wheelGroundSampleX, bikeRoot.position.z - wheelGroundSampleZ) <= 3.0;
-        const rayGround = wheelContactFresh
-          ? wheelGroundY
-          : world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY);
+        const rayGround = world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z, groundY)
+          ?? world.getGroundHeight(bikeRoot.position.x, bikeRoot.position.z, groundY);
         // Swept landing: accept the road when descending through its contact band,
         // even if a long frame has already moved the bike below the road plane.
-        const groundedOnRoad = rayGround !== null && bikeRoot.position.y <= rayGround + 1.8;
+        const groundedOnRoad = rayGround !== null && bikeRoot.position.y <= rayGround + 1.8 + Math.abs(speed) * 0.05;
         if (groundedOnRoad) {
           groundY = fallVelocity < 0 && bikeRoot.position.y < rayGround
             ? rayGround

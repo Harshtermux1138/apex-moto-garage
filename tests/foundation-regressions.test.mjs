@@ -578,7 +578,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v94"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v95"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -634,7 +634,7 @@ test("wheel-pair midpoint supplies terrain contact and side samples are throttle
   assert.ok(html.includes("wheelGroundY = (wheelHeights.front + wheelHeights.rear) * 0.5"));
   assert.ok(html.includes("now - terrainSampleAt >= 100"));
   assert.ok(html.includes("now - terrainSideSampleAt >= 300"));
-  assert.ok(html.includes("const wheelContactFresh = wheelGroundY !== null"));
+  assert.ok(html.includes("const rayGround = world.getRoadHeight("));
 });
 
 test("non-critical riding HUD DOM updates are throttled", async () => {
