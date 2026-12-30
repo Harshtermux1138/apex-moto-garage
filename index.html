@@ -103,7 +103,8 @@
         
         
         
-        <button class="pill-btn hideable" id="steerBtn" type="button"><span id="steerLbl">BUTTONS</span></button>
+        <button class="pill-btn icon-only" id="hudBtn" type="button" aria-label="Adjust HUD">✥</button>
+      <button class="pill-btn hideable" id="steerBtn" type="button"><span id="steerLbl">BUTTONS</span></button>
         <button class="pill-btn" id="hideUiBtn" type="button">Hide UI</button>
         <button class="pill-btn active" id="stealthDriveBtn" type="button" style="display:none">Drive: ON</button>
       </div>
@@ -1149,9 +1150,10 @@
     }, true);
     addEventListener("pointercancel", (e) => extraTaps.delete(e.pointerId), true);
     let reverseWait = 0;
+    document.getElementById("hudBtn").onclick = () => { paused = true; layoutEditor.open(); };
     createHudMenu({
       toggle: document.getElementById("menuBtn"),
-      items: [["bikesRailBtn", "Garage"], ["mapRailBtn", "Map"], ["giftBtn", "Daily gift"], ["lightBtn", "Headlight"], ["gearModeBtn", "Auto / manual"], ["steerBtn", "Steering"], ["onlineHudBtn", "Online"], ["syncBtn", "Save"], ["lobbyOpenBtn", "Lobby"], ["fsBtn", "Full screen"], ["hideUiBtn", "Hide buttons"]],
+      items: [["bikesRailBtn", "Garage"], ["mapRailBtn", "Map"], ["giftBtn", "Daily gift"], ["lightBtn", "Headlight"], ["gearModeBtn", "Auto / manual"], ["steerBtn", "Steering"], ["hudBtn", "Adjust HUD"], ["onlineHudBtn", "Online"], ["syncBtn", "Save"], ["lobbyOpenBtn", "Lobby"], ["fsBtn", "Full screen"], ["hideUiBtn", "Hide buttons"]],
       extras: [document.getElementById("liveWeather")]
     });
 

@@ -10,21 +10,73 @@ export const POSES = {
   "classic-cafe-racer": { hips: [0.9, -0.34], grip: [0.9, 0.3], peg: [0.38, -0.12] }
 };
 
-// Tint the top (torso and arms, not hands or head) so it reads as a riding jacket
-function paintJacket(mesh) {
+// Colour each body part by the bone that moves it: leather jacket, riding
+// trousers, gloves and boots. The face keeps its own colours.
+const GEAR = [
+  [/Hand|Thumb|Index|Middle|Ring|Little|Pinky/, 0x17181c],
+  [/Foot|Toe/, 0x0d0e11],
+  [/Hips|UpperLeg|LowerLeg/, 0x2b2f3a],
+  [/Spine|Chest|Shoulder|UpperArm|LowerArm/, 0xd0141f]
+];
+function paintGear(mesh) {
   const { skinIndex, skinWeight } = mesh.geometry.attributes;
   if (!mesh.isSkinnedMesh || !skinIndex) return;
-  const jacket = new THREE.Color(0xd0141f), plain = new THREE.Color(0xffffff);
+  const tones = GEAR.map(([, hex]) => new THREE.Color(hex)), plain = new THREE.Color(0xffffff);
   const colors = new Float32Array(skinIndex.count * 3);
   for (let i = 0; i < skinIndex.count; i++) {
     let best = 0;
     for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
     const name = mesh.skeleton.bones[skinIndex.getComponent(i, best)].name;
-    (/Spine|Chest|UpperArm|LowerArm/.test(name) ? jacket : plain).toArray(colors, i * 3);
+    const part = GEAR.findIndex(([pattern]) => pattern.test(name));
+    (part < 0 ? plain : tones[part]).toArray(colors, i * 3);
   }
   mesh.geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   mesh.material.vertexColors = true;
   mesh.material.needsUpdate = true;
+}
+
+const gearMaterial = (color, roughness = 0.45, metalness = 0.15) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+// A full-face helmet: shell, dark visor, chin guard, centre stripe and spoiler.
+function buildHelmet() {
+  const helmet = new THREE.Group();
+  const paint = gearMaterial(0xc1121f, 0.18, 0.4), black = gearMaterial(0x101216, 0.5);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.155, 28, 20), paint);
+  shell.scale.set(1, 1.02, 1.12);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.159, 28, 12, Math.PI * 0.17, Math.PI * 0.66, Math.PI * 0.34, Math.PI * 0.27), gearMaterial(0x0b1220, 0.05, 0.9));
+  visor.scale.copy(shell.scale);
+  const chin = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.036, 10, 24, Math.PI), black);
+  chin.rotation.x = Math.PI / 2; chin.position.set(0, -0.078, 0.045);
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.157, 0.012, 8, 32, Math.PI * 1.15), gearMaterial(0xf4f5f7, 0.3));
+  stripe.rotation.y = Math.PI / 2; stripe.scale.set(1.12, 1.02, 1);
+  const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.07), black);
+  spoiler.position.set(0, 0.035, -0.175); spoiler.rotation.x = 0.35;
+  helmet.add(shell, visor, chin, stripe, spoiler);
+  return helmet;
+}
+
+// Armour pieces that sit on top of the clothing and follow one bone each.
+function buildArmour(bone) {
+  const black = gearMaterial(0x121317, 0.55), white = gearMaterial(0xe9ebef, 0.35), sole = gearMaterial(0x33363d, 0.8);
+  const pieces = [];
+  const piece = (name, geometry, material, offset) => {
+    const target = bone(name);
+    if (!target) return;
+    pieces.push({ target, mesh: new THREE.Mesh(geometry, material), offset: new THREE.Vector3(...offset) });
+  };
+  const pad = (rx, ry, rz) => new THREE.SphereGeometry(1, 16, 12).scale(rx, ry, rz);
+  for (const [side, x] of [["Left", 1], ["Right", -1]]) {
+    piece(`${side}UpperArm`, pad(0.075, 0.055, 0.075), black, [x * 0.02, 0.015, 0]);
+    piece(`${side}LowerArm`, pad(0.052, 0.052, 0.052), black, [x * 0.02, 0, -0.02]);
+    piece(`${side}LowerLeg`, pad(0.06, 0.075, 0.05), black, [0, 0, 0.055]);
+    piece(`${side}LowerLeg`, pad(0.032, 0.042, 0.022), white, [x * 0.045, 0, 0.085]);
+    piece(`${side}Foot`, new THREE.CylinderGeometry(0.062, 0.07, 0.19, 14), black, [0, 0.07, 0]);
+    piece(`${side}Foot`, new THREE.BoxGeometry(0.115, 0.075, 0.25), black, [0, -0.02, 0.06]);
+    piece(`${side}Foot`, new THREE.BoxGeometry(0.125, 0.025, 0.265), sole, [0, -0.065, 0.06]);
+  }
+  piece("Chest", pad(0.085, 0.13, 0.055), black, [0, 0.03, -0.13]);
+  piece("Chest", new THREE.BoxGeometry(0.2, 0.035, 0.02), white, [0, 0.06, -0.185]);
+  return pieces;
 }
 
 const pos = (o) => o.getWorldPosition(new THREE.Vector3());
@@ -57,14 +109,10 @@ export function createGlbRider(model) {
   const rest = bones.map((b) => b.quaternion.clone());
   let ridingPose = rest.map((q) => q.clone());
   let rideClock = 0;
-  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; paintJacket(o); } });
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; paintGear(o); } });
 
-  const helmet = new THREE.Group();
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.15, 28, 20), new THREE.MeshStandardMaterial({ color: 0xc1121f, roughness: 0.18, metalness: 0.4 }));
-  shell.scale.set(1, 1, 1.12);
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.154, 28, 12, Math.PI * 0.17, Math.PI * 0.66, Math.PI * 0.34, Math.PI * 0.27), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.05, metalness: 0.9 }));
-  visor.scale.copy(shell.scale);
-  helmet.add(shell, visor);
+  const helmet = buildHelmet();
+  const armour = buildArmour(bone);
 
   const group = new THREE.Group();
   group.add(model);
@@ -77,6 +125,7 @@ export function createGlbRider(model) {
     group.quaternion.identity();
     group.scale.setScalar(1);
     helmet.removeFromParent();
+    armour.forEach(({ mesh }) => mesh.removeFromParent());
     bones.forEach((b, i) => b.quaternion.copy(rest[i]));
     model.position.set(0, 0, 0);
     group.updateMatrixWorld(true);
@@ -108,6 +157,13 @@ export function createGlbRider(model) {
     group.add(helmet);
     group.updateMatrixWorld(true);
     head.attach(helmet);
+    for (const { target, mesh, offset } of armour) {
+      mesh.position.copy(pos(target)).add(offset);
+      mesh.quaternion.identity();
+      group.add(mesh);
+      group.updateMatrixWorld(true);
+      target.attach(mesh);
+    }
     parent?.add(group);
     ridingPose = bones.map((b) => b.quaternion.clone());
   }
