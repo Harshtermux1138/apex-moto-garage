@@ -259,7 +259,8 @@ function prepareCityMaterials(root, mapId = "") {
   });
 }
 
-const LA_SUN = { x: 230, y: 330, z: 150 };
+const LA_SUN = { x: 300, y: 240, z: -125 };
+const SUN_DIRECTION = new THREE.Vector3(LA_SUN.x, LA_SUN.y, LA_SUN.z).normalize();
 
 export function createApexWorld(scene, dirLight, options = {}) {
   const winter = options.theme === "winter";
@@ -703,23 +704,43 @@ export function createApexWorld(scene, dirLight, options = {}) {
     winterSky = nextSky;
   }
 
-  let overcastSky = null, skyReflections = null, shadowsBaked = false;
+  function createSunGlare() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const g = canvas.getContext("2d");
+    const halo = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    halo.addColorStop(0, "rgba(255,250,230,1)");
+    halo.addColorStop(0.1, "rgba(255,240,200,.7)");
+    halo.addColorStop(0.35, "rgba(255,220,160,.16)");
+    halo.addColorStop(1, "rgba(255,210,140,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 128, 128);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.AdditiveBlending
+    }));
+    sprite.scale.set(190, 190, 1);
+    scene.add(sprite);
+    return sprite;
+  }
+  let overcastSky = null, skyReflections = null, shadowsBaked = false, sunGlare = null;
   function applyTimeOfDay() {
     const now = new Date();
     currentHour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     const p = getSkyPaletteByHour(currentHour);
     const cityDaylight = selectedMapId === "procedural-mega-city" || selectedMapId === "los-angeles";
     // Slightly lower exposure so the authored city keeps its colours.
-    if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.74;
+    if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.82;
     // Snow reflects almost everything, so Northport needs less exposure to keep detail.
     if (selectedMapId === "northport" && options.renderer) options.renderer.toneMappingExposure = 0.88;
     const overcast = options.overcast !== false && !cityDaylight;
     isNight = overcast || cityDaylight ? false : p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
     if (overcast || cityDaylight) {
-      overcastSky ||= selectedMapId === "los-angeles" ? makeClearSky() : makeOvercastSky();
+      overcastSky ||= selectedMapId === "los-angeles" ? makeClearSky(LA_SUN) : makeOvercastSky();
       scene.background = overcastSky;
-      scene.backgroundIntensity = 1;
+      scene.backgroundIntensity = selectedMapId === "los-angeles" ? 1.25 : 1;
       // Glass and paint reflect the same sky the rider sees.
       if (selectedMapId === "los-angeles" && options.renderer && !skyReflections) {
         const pmrem = new THREE.PMREMGenerator(options.renderer);
@@ -733,7 +754,16 @@ export function createApexWorld(scene, dirLight, options = {}) {
       dirLight.color.setHex(cityDaylight ? 0xfff5e7 : 0xeaf0f8);
       dirLight.intensity = cityDaylight ? 1.75 : 1.3;
       // A stronger sun makes the building shadows read clearly.
-      if (selectedMapId === "los-angeles") dirLight.intensity = 2.9;
+      if (selectedMapId === "los-angeles") {
+        // Warm direct sun against cool sky light, as on a clear afternoon.
+        dirLight.intensity = 3.2;
+        dirLight.color.setHex(0xffe6bd);
+        scene.fog.color.setHex(0xcddcec);
+        scene.traverse((object) => {
+          if (object.isHemisphereLight) { object.color.setHex(0xbfd6ff); object.groundColor.setHex(0x8f7d66); }
+        });
+        sunGlare ||= createSunGlare();
+      }
       streetLamps.forEach((b) => { b.visible = false; });
       streetLampLights.forEach((light) => { light.visible = false; });
       return;
@@ -1039,7 +1069,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       // The soft filters leave this large one-off map invisible on some GPUs.
       renderer.shadowMap.type = THREE.BasicShadowMap;
       // Less fill light, so the shade reads against the sunlit walls.
-      scene.traverse((object) => { if (object.isHemisphereLight) object.intensity = 1.3; });
+      scene.traverse((object) => { if (object.isHemisphereLight) object.intensity = 1.55; });
       dirLight.intensity = 2.9;
       shadow.autoUpdate = false; shadow.needsUpdate = true;
       // Materials built while shadows were off must be rebuilt to receive them.
@@ -1069,6 +1099,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
       if (dirLight) {
         // Los Angeles keeps one afternoon sun, matching its baked building shadows.
         const sun = selectedMapId === "los-angeles" ? LA_SUN : getSunPosition(currentHour);
+        // Far enough that buildings hide the sun when they stand in front of it.
+        sunGlare?.position.set(pos.x, pos.y, pos.z).addScaledVector(SUN_DIRECTION, 800);
         dirLight.position.set(pos.x + sun.x, sun.y, pos.z + sun.z);
         dirLight.target.position.copy(pos);
         dirLight.target.updateMatrixWorld();

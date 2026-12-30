@@ -189,38 +189,57 @@ export function addWinterScenery(group) {
   addOverpass(group, -300);
 }
 
-// Static clear-day sky: deep blue overhead, warm haze and a soft sun at the horizon.
-export function makeClearSky() {
-  const tex = canvasTexture(1024, 512, (g, w, h) => {
-    const grad = g.createLinearGradient(0, 0, 0, h / 2);
-    grad.addColorStop(0, "#3f78c4");
-    grad.addColorStop(0.65, "#86b6e8");
-    grad.addColorStop(1, "#dcebf6");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, w, h);
-    // Below the horizon is ground, so reflections and the city edge do not glow.
-    const land = g.createLinearGradient(0, h * 0.5, 0, h * 0.62);
-    land.addColorStop(0, "#c3cbd0");
-    land.addColorStop(1, "#77736a");
-    g.fillStyle = land;
-    g.fillRect(0, h / 2, w, h / 2);
-    const sun = g.createRadialGradient(w * 0.68, h * 0.24, 4, w * 0.68, h * 0.24, 110);
-    sun.addColorStop(0, "rgba(255,252,235,1)");
-    sun.addColorStop(0.12, "rgba(255,244,205,.75)");
-    sun.addColorStop(1, "rgba(255,244,205,0)");
-    g.fillStyle = sun;
-    g.fillRect(0, 0, w, h / 2);
-    for (let i = 0; i < 60; i++) {
-      const cx = (i * 197) % w, cy = h * 0.2 + ((i * 83) % (h * 0.24)), r = 12 + (i % 7) * 5;
-      for (let j = 0; j < 8; j++) {
-        const x = cx + ((j * 37) % 11 - 5) * r * 0.3, y = cy + ((j * 53) % 7 - 3) * r * 0.08;
-        const puff = g.createRadialGradient(x, y, 0, x, y, r);
-        puff.addColorStop(0, "rgba(255,255,255,.2)");
-        puff.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = puff;
-        g.fillRect(x - r, y - r, r * 2, r * 2);
+// Static clear-day sky: deep blue overhead, warm haze, broken cloud and a sun
+// drawn where the sunlight comes from. Each pixel is worked out from its view
+// direction, so the clouds have no seam or pinch.
+export function makeClearSky(sunDirection = { x: 0.74, y: 0.59, z: -0.31 }) {
+  const length = Math.hypot(sunDirection.x, sunDirection.y, sunDirection.z) || 1;
+  const sun = [sunDirection.x / length, sunDirection.y / length, sunDirection.z / length];
+  const tex = canvasTexture(2048, 1024, (g, w, h) => {
+    const image = g.createImageData(w, h);
+    const data = image.data;
+    const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+    const noise = (x, y) => {
+      const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      const top = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * u;
+      const low = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * u;
+      return top + (low - top) * v;
+    };
+    const fbm = (x, y) => noise(x, y) * 0.5 + noise(x * 2.1, y * 2.1) * 0.27 + noise(x * 4.3, y * 4.3) * 0.15 + noise(x * 8.9, y * 8.9) * 0.08;
+    const mix = (a, b, t) => a + (b - a) * t;
+    const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const zenith = [46, 101, 183], middle = [112, 164, 224], horizon = [208, 224, 240], ground = [119, 115, 106];
+    for (let py = 0; py < h; py++) {
+      const elevation = (0.5 - (py + 0.5) / h) * Math.PI;
+      const dy = Math.sin(elevation), ring = Math.cos(elevation);
+      for (let px = 0; px < w; px++) {
+        const azimuth = ((px + 0.5) / w - 0.5) * Math.PI * 2;
+        const dx = Math.cos(azimuth) * ring, dz = Math.sin(azimuth) * ring;
+        const color = [0, 0, 0];
+        if (dy < 0) {
+          const t = smooth(0, 0.6, -dy);
+          for (let c = 0; c < 3; c++) color[c] = mix(horizon[c] * 0.92, ground[c], t);
+        } else {
+          const low = smooth(0, 0.32, dy), high = smooth(0.25, 0.95, dy);
+          for (let c = 0; c < 3; c++) color[c] = mix(mix(horizon[c], middle[c], low), zenith[c], high);
+          const facing = Math.max(0, dx * sun[0] + dy * sun[1] + dz * sun[2]);
+          const haze = Math.pow(facing, 8) * 0.35 + Math.pow(facing, 120) * 0.6;
+          const x = dx / (dy + 0.12), z = dz / (dy + 0.12);
+          const density = fbm(x * 1.15 + 7.3, z * 1.15 + 2.1);
+          const cloud = smooth(0.52, 0.76, density) * smooth(0.015, 0.14, dy);
+          const shade = smooth(0.62, 0.86, density);
+          const lit = [mix(255, 205, shade), mix(251, 213, shade), mix(245, 228, shade)];
+          const glow = [255, 236, 196];
+          for (let c = 0; c < 3; c++) color[c] = mix(mix(color[c], glow[c], haze), lit[c], cloud * 0.92);
+          const disc = smooth(0.99975, 0.99992, facing) * (1 - cloud * 0.6);
+          for (let c = 0; c < 3; c++) color[c] = mix(color[c], 255, disc);
+        }
+        const at = (py * w + px) * 4;
+        data[at] = color[0]; data[at + 1] = color[1]; data[at + 2] = color[2]; data[at + 3] = 255;
       }
     }
+    g.putImageData(image, 0, 0);
   });
   tex.mapping = THREE.EquirectangularReflectionMapping;
   return tex;
