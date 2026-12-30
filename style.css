@@ -582,3 +582,37 @@ body:has(#lobby:not(.hidden)) :is(.race-offer,#raceQuit),body.hud-hidden #raceQu
 .tach-unit{font-size:9px!important}
 .assist-hud{position:relative;z-index:1}
 @media (orientation:portrait){.tach-wrap{transform:translateX(-50%) scale(.56)!important;bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important}}
+
+/* Solid, sharp-cornered buttons everywhere. */
+button,.tab,#moreMenu .more-item button{border-radius:3px!important}
+.pill-btn{background:#1f2937;border:1px solid #64748b}
+.top-bar .pill-btn.icon-only,.right-rail .r-btn,.r-btn.active,.x-enter,.rail-btn,.rail-btn.garage-rail-btn,.grip-btn.nitro,.grip-btn.brake,.grip-btn.gas,.shift-btn,.arrow-btn,.wheelie-btn,#moreMenu .more-item button,#moreMenu .more-item button.active,#exploreUi .x-actions button,.cash-plus{background:var(--fill,#334155)!important;color:#fff!important;border:2px solid #0b0f17!important;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.5)!important;filter:none}
+.arrow-btn.pressed,.wheelie-btn.pressed,.wheelie-btn.active,.grip-btn.pressed,.shift-btn.pressed{filter:brightness(1.45)}
+.arrow-btn{--fill:#2563eb}
+.arrow-btn svg{width:70%!important;height:70%!important}
+.wheelie-btn{--fill:#d97706}
+.wheelie-btn svg{width:30px!important;height:30px!important}
+.grip-btn.nitro{--fill:#ea580c;width:44px!important;height:44px!important}
+.grip-btn.nitro svg{width:28px!important;height:28px!important}
+.grip-btn.brake{--fill:#dc2626}
+.grip-btn.gas{--fill:#059669}
+.grip-btn.brake svg,.grip-btn.gas svg{max-width:88%}
+.shift-btn{--fill:#c2410c}
+#walkBtn,.cash-plus{--fill:#16a34a}
+#droneBtn,#bikesRailBtn{--fill:#0284c7}
+#resetBtn{--fill:#ca8a04}
+#camBtn,#giftBtn{--fill:#db2777}
+#menuBtn{--fill:#111827}
+#hudBtn,#steerBtn{--fill:#7c3aed}
+#mapRailBtn{--fill:#16a34a}
+#lightBtn{--fill:#a16207}
+#onlineHudBtn{--fill:#0891b2}
+#syncBtn{--fill:#2563eb}
+#lobbyOpenBtn{--fill:#ea580c}
+#hideUiBtn{--fill:#dc2626}
+
+/* Hayabusa-style instrument cluster */
+.tach-wrap{width:300px!important;height:160px!important}
+.tach-wrap canvas{width:300px!important;height:160px!important}
+.tach-readout{display:none!important}
+@media (orientation:portrait){.tach-wrap{transform:translateX(-50%) scale(.52)!important}}

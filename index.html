@@ -170,7 +170,6 @@
         <span>$<span id="cash">1,000</span></span>
         <button class="cash-plus" id="codesQuickBtn" type="button" title="Codes" aria-label="Codes">+</button>
       </div>
-      <div class="fuel-pill" id="fuelPill">FUEL <span id="fuelValue">18.0 L</span> <button id="addFuelBtn" type="button" aria-label="Add fuel" title="Add fuel"></button> <button id="refuelBtn" type="button" hidden>REFUEL</button></div>
       <div class="lvl-box">
         <small>LVL</small>
         <b id="lvlVal">1</b><span class="xp-bar"><i id="xpFill"></i></span>
@@ -188,7 +187,7 @@
 
     <div class="tach-wrap hideable">
       <div id="assistHud" class="assist-hud">ABS READY · TC READY</div>
-      <canvas id="tachCanvas" width="380" height="360"></canvas>
+      <canvas id="tachCanvas" width="600" height="320"></canvas>
       <div class="tach-readout">
         <span class="tach-gear" id="gear">N</span>
         <span class="tach-spd" id="spd">0</span>
@@ -264,7 +263,6 @@
     import { getTyreGrip, TYRE_COMPOUNDS } from "./game/tyres.mjs";
     import { sanitizeSaveData } from "./game/save-sanitizer.mjs";
     import { shouldUseHeadlights } from "./game/day-night.mjs";
-    import { stepFuel, litresNeeded } from "./game/fuel-system.mjs";
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
@@ -392,6 +390,7 @@
     state.cityMap = "los-angeles";
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
+    state.fuel = FUEL_CAPACITY; // fuel is unlimited
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
     state.handling = cleanHandling(state.handling);
     state.gearing = cleanGearing(state.gearing);
@@ -638,39 +637,6 @@
     });
     world.setWeather(liveWeather.state);
     const { traffic, track } = world;
-    const fuelStations = world.fuelStations;
-    const fuelPill = document.getElementById("fuelPill"), fuelValue = document.getElementById("fuelValue"), refuelBtn = document.getElementById("refuelBtn");
-    function nearestFuelStation() {
-      let nearest = null, distance = Infinity;
-      for (const station of fuelStations) {
-        const d = Math.hypot(bikeRoot.position.x - station.x, bikeRoot.position.z - station.z);
-        if (d < station.radius && d < distance) { nearest = station; distance = d; }
-      }
-      return nearest;
-    }
-    document.getElementById("addFuelBtn").onclick = () => {
-      if (Math.abs(speed) > 0.8) return showToast("STOP BEFORE ADDING FUEL", "#f87171");
-      const needed = litresNeeded(state.fuel, FUEL_CAPACITY);
-      if (needed <= 0.05) return showToast("TANK IS FULL", "#4ade80");
-      let litres = Math.min(needed, Math.floor(state.cash / FUEL_PRICE_PER_LITRE));
-      const cost = Math.ceil(litres * FUEL_PRICE_PER_LITRE);
-      if (litres > 0) { state.cash -= cost; state.fuel += litres; }
-      else if (state.fuel < 1) state.fuel = 3; // never leave a broke rider stranded
-      else return showToast(`NEED $${FUEL_PRICE_PER_LITRE} FOR 1 L`, "#f87171");
-      saveLocal(); showToast(litres > 0 ? `FUEL ADDED · $${cost}` : "3 L FREE EMERGENCY FUEL", "#4ade80");
-    };
-    refuelBtn.onclick = () => {
-      const station = nearestFuelStation();
-      if (!lobby.classList.contains("hidden")) return showToast("ENTER THE WORLD TO REFUEL", "#f87171");
-      if (Math.abs(speed) > 0.8) return showToast("STOP BEFORE REFUELLING", "#f87171");
-      if (!station) return showToast("MOVE CLOSER TO THE FUEL PUMP", "#f87171");
-      const litres = litresNeeded(state.fuel, FUEL_CAPACITY);
-      if (litres <= 0.01) return showToast("TANK IS FULL", "#38bdf8");
-      const cost = Math.ceil(litres * FUEL_PRICE_PER_LITRE);
-      if (state.cash < cost) return showToast(`NEED $${cost} TO REFUEL`, "#f87171");
-      state.cash -= cost; state.fuel = FUEL_CAPACITY; saveLocal();
-      showToast(`${station.label.toUpperCase()} · FUEL FULL`, "#4ade80");
-    };
     const TRACK_CX = track.cx, TRACK_CZ = track.cz, TRACK_R = track.r;
 
     const raceHud = document.getElementById("raceHud"), comboHud = document.getElementById("comboHud"), gpsHud = document.getElementById("gpsHud");
@@ -1169,29 +1135,46 @@
     });
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
+    let engineTemp = 0.3;
     function drawTach(rpmRatio, kmh) {
-      const cx = 95, cy = 92, r = 74, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
       const rpm = Math.max(0, Math.min(1, rpmRatio));
-      const arc = (from, to, color, width) => {
-        tctx.strokeStyle = color; tctx.lineWidth = width;
-        tctx.beginPath(); tctx.arc(cx, cy, r, a0 + from * sweep, a0 + to * sweep); tctx.stroke();
-      };
+      const gearText = speed < -0.5 ? "R" : kmh < 3 ? "N" : gearIdx;
+      engineTemp += (0.45 + rpm * 0.15 - engineTemp) * 0.004;
       tctx.setTransform(2, 0, 0, 2, 0, 0);
-      tctx.clearRect(0, 0, 190, 180);
-      tctx.fillStyle = "rgba(10,13,20,.92)"; tctx.beginPath(); tctx.arc(cx, cy, r + 10, 0, Math.PI * 2); tctx.fill();
-      tctx.lineCap = "butt";
-      arc(0, 1, "#2a303c", 11);
-      arc(0.8, 1, "#7f1d1d", 11);
-      if (rpm > 0.005) arc(0, rpm, rpm >= 0.8 ? "#ff3b3b" : "#22d3ee", 11);
-      tctx.font = "800 10px system-ui"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
-      for (let i = 0; i <= 8; i++) {
-        const t = i / 8, angle = a0 + t * sweep, x = Math.cos(angle), y = Math.sin(angle);
-        tctx.strokeStyle = "#0a0d14"; tctx.lineWidth = 2;
-        tctx.beginPath(); tctx.moveTo(cx + x * (r - 6), cy + y * (r - 6)); tctx.lineTo(cx + x * (r + 6), cy + y * (r + 6)); tctx.stroke();
-        tctx.fillStyle = t >= 0.8 ? "#ff6b6b" : "#cbd5e1";
-        tctx.fillText(i * 2, cx + x * (r - 17), cy + y * (r - 17));
-      }
-      document.getElementById("spd").textContent = kmh; document.getElementById("gear").textContent = speed < -0.5 ? "R" : kmh < 3 ? "N" : gearIdx;
+      tctx.clearRect(0, 0, 300, 160);
+      tctx.textAlign = "center"; tctx.textBaseline = "middle";
+      const text = (value, x, y, size, color) => { tctx.font = `italic 800 ${size}px system-ui`; tctx.fillStyle = color; tctx.fillText(value, x, y); };
+      const dial = (cx, cy, r, { from, sweep, labels, red, value, size }) => {
+        const at = (t, rad) => [cx + Math.cos(from + t * sweep) * rad, cy + Math.sin(from + t * sweep) * rad];
+        const face = tctx.createRadialGradient(cx, cy - r * 0.4, 2, cx, cy, r);
+        face.addColorStop(0, "#252a33"); face.addColorStop(1, "#05070a");
+        tctx.fillStyle = face; tctx.beginPath(); tctx.arc(cx, cy, r, 0, Math.PI * 2); tctx.fill();
+        tctx.strokeStyle = "#cfd6df"; tctx.lineWidth = 3; tctx.stroke();
+        if (red) { tctx.strokeStyle = "#e11d2e"; tctx.lineWidth = 6; tctx.beginPath(); tctx.arc(cx, cy, r - 6, from + red * sweep, from + sweep); tctx.stroke(); }
+        const ticks = (labels.length - 1) * 2;
+        for (let i = 0; i <= ticks; i++) {
+          const t = i / ticks, major = i % 2 === 0;
+          tctx.strokeStyle = "#f8fafc"; tctx.lineWidth = major ? 2 : 1;
+          tctx.beginPath(); tctx.moveTo(...at(t, r - 4)); tctx.lineTo(...at(t, r - (major ? 11 : 8))); tctx.stroke();
+          if (major && labels[i / 2] !== "") text(labels[i / 2], ...at(t, r - 18), size, red && t >= red ? "#ff6b6b" : "#f8fafc");
+        }
+        const needle = Math.max(0, Math.min(1, value));
+        tctx.strokeStyle = "#ff2a2a"; tctx.lineWidth = 2.5;
+        tctx.beginPath(); tctx.moveTo(...at(needle, -8)); tctx.lineTo(...at(needle, r - 7)); tctx.stroke();
+        tctx.fillStyle = "#cfd6df"; tctx.beginPath(); tctx.arc(cx, cy, 5, 0, Math.PI * 2); tctx.fill();
+      };
+      dial(48, 108, 44, { from: Math.PI * 0.8, sweep: Math.PI * 1.4, labels: ["C", "", "H"], value: engineTemp, size: 9 });
+      text("TEMP", 48, 130, 8, "#94a3b8");
+      dial(238, 98, 60, { from: Math.PI * 0.75, sweep: Math.PI * 1.5, labels: [0, 60, 120, 180, 240, 300, 360], value: kmh / 360, size: 8 });
+      dial(136, 80, 77, { from: Math.PI * 0.75, sweep: Math.PI * 1.5, labels: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], red: 11 / 13, value: rpm * 12.5 / 13, size: 9 });
+      text("x1000r/min", 136, 56, 7, "#94a3b8");
+      // Digital gear and speed windows
+      tctx.fillStyle = "#0f2b1f"; tctx.fillRect(122, 101, 28, 30); tctx.fillRect(214, 123, 48, 24);
+      text(gearText, 136, 117, 24, "#7dffb2");
+      text(kmh, 238, 135, 17, "#7dffb2");
+      text("km/h", 238, 154, 7, "#cbd5e1");
+      text(document.getElementById("gearModeLbl").textContent, 136, 141, 7, "#94a3b8");
+      document.getElementById("spd").textContent = kmh; document.getElementById("gear").textContent = gearText;
     }
 
     addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -1376,15 +1359,7 @@
 
         flameMat.opacity = nitro ? 0.85 : 0;
         const riding = lobby.classList.contains("hidden");
-        if (riding) state.fuel = stepFuel(state.fuel, { dt, speed, throttle: (input.gas || input.nitro) && state.fuel > 0, rpmRatio: smoothedRpm, capacity: FUEL_CAPACITY });
-        const fuelStation = nearestFuelStation();
-        if (now - hudUpdateAt >= 100) {
-          fuelValue.textContent = `${state.fuel.toFixed(1)} L`;
-          fuelPill.dataset.low = state.fuel <= 2 ? "true" : "false";
-          refuelBtn.hidden = !riding || !fuelStation || Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY - 0.01;
-          refuelBtn.textContent = fuelStation ? `REFUEL · ${Math.ceil(litresNeeded(state.fuel, FUEL_CAPACITY) * FUEL_PRICE_PER_LITRE)}` : "REFUEL";
-          hudUpdateAt = now;
-        }
+        if (now - hudUpdateAt >= 100) hudUpdateAt = now;
         const steer = explore.active ? 0 : state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
         const steerResponse = (2.8 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 4 + 0.35) * steerScale(state.handling, speed);
         const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
@@ -1454,6 +1429,13 @@
         // into the unbounded world. Rescue uses the most recent validated surface checkpoint.
         if (riding && mapSpawnReady && !world.isInsideMapBounds(bikeRoot.position.x, bikeRoot.position.z)) {
           resetBike();
+        }
+
+        const ahead = Math.sign(speed) * 1.2;
+        if (world.isOffMap(bikeRoot.position.x - Math.sin(yaw) * ahead, bikeRoot.position.z - Math.cos(yaw) * ahead)) {
+          bikeRoot.position.x = previousBikeX; bikeRoot.position.z = previousBikeZ;
+          speed *= 0.3;
+          if (hitCD <= 0) { hitCD = 0.7; showToast("END OF MAP", "#f87171"); buzz(55); }
         }
 
         if (world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {

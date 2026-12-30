@@ -1,3 +1,4 @@
+import { createMapEdge, buildEdgeFence } from "./game/map-edge.mjs";
 import * as THREE from "three";
 import { sweptCircleAabbFirstHit, isCityBuildingObstacle, sweptPostHit } from "./game/city-collision.mjs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -408,40 +409,13 @@ export function createApexWorld(scene, dirLight, options = {}) {
   mapAssetGroup.name = "apex-real-city-world";
   scene.add(mapAssetGroup);
 
-  const fuelStations = [];
-  function addFuelStation(x, z, label) {
-    const station = new THREE.Group();
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, metalness: 0.22 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.48 });
-    const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.34, metalness: 0.18 });
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(12, 0.45, 8), canopyMat);
-    canopy.position.y = 4.4; canopy.castShadow = true; station.add(canopy);
-    for (const px of [-5.2, 5.2]) for (const pz of [-3.2, 3.2]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.2, 0.24), trimMat);
-      post.position.set(px, 2.1, pz); post.castShadow = true; station.add(post);
-    }
-    for (const px of [-2.4, 2.4]) {
-      const pump = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.45, 0.7), pumpMat);
-      pump.position.set(px, 0.95, 0); pump.castShadow = true; station.add(pump);
-    }
-    station.position.set(x, 0, z);
-    mapAssetGroup.add(station);
-    fuelStations.push({ x, z, label, radius: 19 });
-    return station;
-  }
   const cityMaps = {
     "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Downtown Los Angeles" },
     "procedural-mega-city": { url: null, label: "Ring Interchange City" }
   };
   const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles";
   const selectedMap = cityMaps[selectedMapId];
-  let parkStation = null;
-  if (selectedMapId === "los-angeles") {
-    // On the park lawn; lifted onto the hill once the city has loaded.
-    parkStation = addFuelStation(132, 126, "Downtown Park Fuel");
-  } else if (selectedMapId === "procedural-mega-city") {
-    addFuelStation(-570, 100, selectedMap.label + " Fuel");
-  }
+  let mapEdge = null;
   // Exactly one city is resident for this session; switching maps reloads
   // the game so the previous GLB and its GPU resources are released.
   const districts = [
@@ -669,7 +643,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
       district.retryAt = 0;
       lastGroundSampleAt = 0;
       loadedDistrictBounds.set(district.id, district.bounds);
-      if (parkStation) parkStation.position.y = castGroundAt(132, 126, null) ?? 0;
+      if (authored) {
+        mapEdge = createMapEdge(THREE, district.drivable);
+        if (mapEdge) mapAssetGroup.add(buildEdgeFence(THREE, mapEdge.walls));
+      }
       options.onDistrictState?.(district.id, "loaded", { meshes: district.grounds.length });
       options.onDistrictLoaded?.(district.id, district.bounds);
       options.onMapLoaded?.(root, district.bounds, district.id);
@@ -1009,7 +986,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
   return {
     track,
     traffic,
-    fuelStations,
+    // True past the edge of the city, where there is no ground to ride on.
+    isOffMap: (x, z) => mapEdge?.outside(x, z) ?? false,
     isCustomMapLoaded,
     // True only while the bike remains inside the authored map's horizontal bounds.
     isInsideMapBounds(x, z) {

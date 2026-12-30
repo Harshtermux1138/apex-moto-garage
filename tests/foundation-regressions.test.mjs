@@ -134,17 +134,10 @@ test("selected city district invokes the map-loaded callback with its map id", a
   assert.ok(world.includes("ring <= 16"));
 });
 
-test("fuel HUD updates its value without removing the refuel button", async () => {
+test("fuel is unlimited", async () => {
   const html = await read("../index.html");
-  assert.ok(html.includes('<span id="fuelValue">18.0 L</span>'));
-  assert.ok(html.includes('fuelValue.textContent = `${state.fuel.toFixed(1)} L`'));
-  assert.ok(!html.includes('fuelPill.textContent = `FUEL'));
-});
-
-test("refuelling requires the rider to be stopped at a station", async () => {
-  const html = await read("../index.html");
-  assert.ok(html.includes('if (Math.abs(speed) > 0.8) return showToast("STOP BEFORE REFUELLING"'));
-  assert.ok(html.includes('Math.abs(speed) > 0.8 || state.fuel >= FUEL_CAPACITY'));
+  assert.ok(html.includes("state.fuel = FUEL_CAPACITY; // fuel is unlimited"));
+  assert.ok(!html.includes('id="fuelPill"') && !html.includes("stepFuel("));
 });
 
 test("remote motorcycles animate lean and wheel rotation from server snapshots", async () => {
@@ -578,7 +571,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v95"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v96"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));

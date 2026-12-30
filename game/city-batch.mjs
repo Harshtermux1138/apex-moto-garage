@@ -40,6 +40,8 @@ export function batchAuthoredCity(THREE, source, { propTile = 250, groundTile = 
       else if (PROP.test(node.name)) kind = "Prop";
       node = node.parent;
     }
+    // The Metal street props are the lamp posts and signal poles: leave them out.
+    if (kind === "Prop" && mesh.material?.name === "Metal") return;
     if (!kind || Array.isArray(mesh.material)) { keep.push(mesh); return; }
     const geometry = mesh.geometry;
     const names = ATTRS.filter((name) => geometry.attributes[name]);

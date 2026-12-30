@@ -49,7 +49,7 @@ test("real assets replace placeholder towers and spherical tree meshes after loa
 test("road network gains crosswalks and manhole details without changing ride-state HUD", () => {
   assert.match(city, /Zebra crossings/);
   assert.match(city, /Manhole_Covers/);
-  for (const id of ["cash", "fuelValue", "lvlVal", "assistHud", "tachCanvas", "menuBtn", "resetBtn", "camBtn", "left", "right", "wheelie"]) {
+  for (const id of ["cash", "lvlVal", "assistHud", "tachCanvas", "menuBtn", "resetBtn", "camBtn", "left", "right", "wheelie"]) {
     assert.ok(html.includes('id="' + id + '"'), "preserved HUD/control: " + id);
   }
 });
