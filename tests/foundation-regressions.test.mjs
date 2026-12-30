@@ -17,18 +17,18 @@ test("weather never calls Color.set on a texture background", async () => {
   assert.ok(weather.includes("if (scene.background?.isColor) scene.background.setHex(next.fog);"));
 });
 
-test("Downtown Los Angeles is primary and Northport remains the alternate map", async () => {
+test("Downtown Los Angeles is the only city map", async () => {
   const html = await read("../index.html");
   const world = await read("../world.js");
   const city = await read("../game/procedural-city.mjs");
   assert.ok(html.includes('cityMap: "los-angeles"'));
-  assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
+  assert.ok(html.includes('state.cityMap = "los-angeles";'));
   assert.ok(html.includes('{ id: "los-angeles", name: "Downtown Los Angeles", file: "glbs/downtown-los-angeles.glb" }'));
-  assert.ok(html.includes("Northport Winter Metropolis"));
+  assert.ok(!html.includes("Northport Winter Metropolis"));
   assert.ok(!html.includes("Ring Interchange City"));
-  assert.ok(html.includes('cityQuickBtn.addEventListener("click", () => {'));
+  assert.ok(!html.includes("cityQuickBtn"));
   assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
-  assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
+  assert.ok(!world.includes("northport-winter-loop.glb"));
   assert.ok(world.includes("buildProceduralCity(THREE, roadMat)"));
   assert.ok(world.includes('district.id !== "procedural-mega-city"'));
   assert.ok(city.includes("InstancedMesh"));
@@ -129,7 +129,7 @@ test("selected city district invokes the map-loaded callback with its map id", a
   const world = await read("../world.js");
   assert.ok(world.includes("options.onMapLoaded?.(root, district.bounds, district.id)"));
   assert.ok(world.includes('Object.hasOwn(cityMaps, options.cityMap)'));
-  assert.ok(world.includes('"northport": { url: "./glbs/northport-winter-loop.glb"'));
+  assert.ok(!world.includes("northport-winter-loop.glb"));
   assert.ok(world.includes('"procedural-mega-city": { url: null, label: "Ring Interchange City" }'));
   assert.ok(world.includes("ring <= 16"));
 });
@@ -306,7 +306,7 @@ test("saved winter world theme is preserved after save sanitization", async () =
   const html = await read("../index.html");
   const sanitizer = await read("../game/save-sanitizer.mjs");
   assert.ok(sanitizer.includes('state.map = ["winter", "city"].includes(source.map)'));
-  assert.ok(sanitizer.includes('state.cityMap = ["los-angeles", "northport"].includes(source.cityMap)'));
+  assert.ok(sanitizer.includes('state.cityMap = ["los-angeles"].includes(source.cityMap)'));
   assert.ok(!html.includes('if (state.map === "winter") state.map = "city"'));
   assert.ok(html.includes('isWinter: state.map !== "city"'));
 });
@@ -323,7 +323,7 @@ test("Procedural map spawn uses a verified road hit and never guesses a stale wo
   const html = await read("../index.html");
   const world = await read("../world.js");
   assert.ok(!html.includes("SPAWNS[0]"));
-  assert.ok(html.includes('state.cityMap = ["los-angeles", "northport"].includes(state.cityMap)'));
+  assert.ok(html.includes('state.cityMap = "los-angeles";'));
   assert.ok(html.includes("bikeRoot.visible = false"));
   assert.ok(html.includes("MAP LOADED · LOCATING A SAFE ROAD SPAWN"));
   assert.ok(html.includes("SAFE ROAD SPAWN FOUND"));
@@ -578,7 +578,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v91"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v92"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));

@@ -18,4 +18,4 @@
 
 ## To confirm before publishing
 
-No author or licence is recorded in these files: `northport-winter-loop.glb`, `northport-kit/`, `classic-snowman.glb`, `canopy-spruce-mature-near.glb`, `rebuild-tree-restored.glb`. Add their source and licence here, or replace them.
+No author or licence is recorded in these files: `northport-kit/`, `classic-snowman.glb`, `canopy-spruce-mature-near.glb`, `rebuild-tree-restored.glb`. Add their source and licence here, or replace them.

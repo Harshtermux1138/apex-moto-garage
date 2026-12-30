@@ -161,7 +161,6 @@
     <div id="joyWrap"><div id="joyKnob"></div></div>
 
     <button id="restoreUiBtn" type="button" aria-label="Show game controls" title="Show controls">☰ SHOW CONTROLS</button>
-    <button id="cityQuickBtn" type="button" aria-label="Choose city map" style="position:fixed;z-index:80;top:calc(env(safe-area-inset-top, 0px) + 54px);left:12px;padding:9px 12px;border:1px solid rgba(96,165,250,.55);border-radius:10px;background:rgba(5,12,24,.88);color:#eaf4ff;font:800 11px system-ui;letter-spacing:.5px;box-shadow:0 3px 14px #0008">CITY · RING INTERCHANGE</button>
 
     <div class="wallet-row hideable">
       <div class="cash-pill">
@@ -387,7 +386,7 @@
     // This build uses one validated city map only. Override legacy local/cloud
     // saves so no rider can be sent back to the unusable previous road maps.
     state.map = "city";
-    state.cityMap = ["los-angeles", "northport"].includes(state.cityMap) ? state.cityMap : "los-angeles";
+    state.cityMap = "los-angeles";
     const FUEL_CAPACITY = 18, FUEL_PRICE_PER_LITRE = 40;
     state.fuel = Number.isFinite(Number(state.fuel)) ? THREE.MathUtils.clamp(Number(state.fuel), 0, FUEL_CAPACITY) : FUEL_CAPACITY;
     if (!DNA_PROFILES[state.dna]) state.dna = "apex";
@@ -428,8 +427,7 @@
     // Keep one authored world resident at a time for mobile memory and GPU safety.
     // Optional on-device performance HUD: append ?perf=1 to the game URL.
     const CITY_MAPS = [
-      { id: "los-angeles", name: "Downtown Los Angeles", file: "glbs/downtown-los-angeles.glb" },
-      { id: "northport", name: "Northport Winter Metropolis", file: "glbs/northport-winter-loop.glb" }
+      { id: "los-angeles", name: "Downtown Los Angeles", file: "glbs/downtown-los-angeles.glb" }
     ];
     const selectedCity = CITY_MAPS.find((city) => city.id === state.cityMap) || CITY_MAPS[0];
     const mapHud = (() => {
@@ -499,6 +497,10 @@
     // Turn first, then tilt along the bike: otherwise hill slopes push a wheel into the road.
     bikeRoot.rotation.order = "YXZ";
     bikeRoot.add(createContactShadow(1.1, 2.5));
+    // The city shadows are baked, so the moving bike gets its own long one.
+    const sunShadow = createContactShadow(1.0, 4.6);
+    sunShadow.rotation.order = "YXZ";
+    scene.add(sunShadow);
     bikePitchGroup.add(bikeHolder);
     let crash = null;
     const riderGroup = new THREE.Group(), simpleRider = buildRider();
@@ -586,7 +588,7 @@
     const rescue = createRescue();
     let rescueClock = 0;
     let mapSpawnBounds = null, mapSpawnRetryAt = 0, mapSpawnReady = state.map !== "city";
-    const overcast = safeLocalStorageGet("apex_sky") !== "live";
+    const overcast = true;
     const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, clearSky: state.cityMap === "los-angeles", onCondition: (condition) => world?.setWeather(condition) });
 
     world = createApexWorld(scene, dirLight, {
@@ -808,7 +810,7 @@
         const weatherKind = liveWeather.state.kind;
         const tyreGrip = getTyreGrip({ compound: state.tyreCompound, weather: weatherKind, precipitation: liveWeather.state.precipitation });
         const surfaceGrip = THREE.MathUtils.lerp(1, tyreGrip, Math.min(1, Math.abs(speed) / 18));
-        const turnRate = (2.15 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
+        const turnRate = (2.8 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 4 + 0.35) * steerScale(state.handling, speed);
         return {
           x: bikeRoot.position.x, z: bikeRoot.position.z, yaw,
           yOffset: bikeRoot.position.y - groundY, pitch,
@@ -1025,18 +1027,6 @@
       document.getElementById("dynoRead").textContent = `${Math.round(last.rpm * 13000)} RPM · TORQUE ${last.torque.toFixed(1)} · POWER ${last.power.toFixed(1)}`;
     }
     function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); modal.dataset.section = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab) ? "garage" : tab; dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); renderTab(); }
-    const cityQuickBtn = document.getElementById("cityQuickBtn");
-    if (cityQuickBtn) {
-      cityQuickBtn.textContent = "CITY · " + (selectedCity.id === "northport" ? "NORTHPORT" : "LOS ANGELES");
-      cityQuickBtn.addEventListener("click", () => {
-        const nextCity = CITY_MAPS.find((city) => city.id !== state.cityMap) || CITY_MAPS[0];
-        state.cityMap = nextCity.id;
-        saveLocal();
-        cityQuickBtn.disabled = true;
-        cityQuickBtn.textContent = "LOADING · " + (nextCity.id === "northport" ? "NORTHPORT" : "LOS ANGELES");
-        location.reload();
-      });
-    }
     function renderTab() {
       if (activeTab === "dna") {
         tabBody.innerHTML = `<div class="dna-grid">${Object.entries(DNA_PROFILES).map(([k, p]) => `<button class="dna-card ${state.dna === k ? "active" : ""}" data-dna="${k}" type="button"><b>${p.name}</b><small>${p.desc}</small></button>`).join("")}</div>`;
@@ -1082,7 +1072,7 @@
       } else if (activeTab === "records") {
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
-        tabBody.innerHTML = `<div class="item"><div><b>Graphics Quality</b><small>Balanced protects mobile FPS · High adds real-time shadows · Ultra raises render detail</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Sky</b><small>Snowy overcast, or your real weather and time</small></div><button class="pill-btn" id="bSky">${safeLocalStorageGet("apex_sky") === "live" ? "Live" : "Overcast"}</button></div><div class="garage-section-label">YOUR DATA</div><div class="item"><div><b>Privacy Policy</b><small>What the game saves and why</small></div><a class="pill-btn" href="./privacy.html" target="_blank" rel="noopener">OPEN</a></div><div class="item"><div><b>Delete My Data</b><small>Removes your progress and Rider ID</small></div><button class="pill-btn" id="bErase">DELETE</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>${selectedCity.id === "northport" ? "Snowy winter city with highways and plazas" : "Hilly downtown streets, towers, palm trees and street lamps"}</small></div><span class="reward">ACTIVE</span></div>`;
+        tabBody.innerHTML = `<div class="item"><div><b>Graphics Quality</b><small>Balanced protects mobile FPS · High adds real-time shadows · Ultra raises render detail</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="garage-section-label">YOUR DATA</div><div class="item"><div><b>Privacy Policy</b><small>What the game saves and why</small></div><a class="pill-btn" href="./privacy.html" target="_blank" rel="noopener">OPEN</a></div><div class="item"><div><b>Delete My Data</b><small>Removes your progress and Rider ID</small></div><button class="pill-btn" id="bErase">DELETE</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>${selectedCity.id === "northport" ? "Snowy winter city with highways and plazas" : "Hilly downtown streets, towers, palm trees and street lamps"}</small></div><span class="reward">ACTIVE</span></div>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>"Downtown Los Angeles" by vinish.dev, CC BY 4.0 (map data: USGS, US Census Bureau) · Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
         document.getElementById("bErase").onclick = async () => {
           if (!confirm("Delete your progress and Rider ID? This cannot be undone.")) return;
@@ -1093,7 +1083,6 @@
           try { for (const key of Object.keys(localStorage)) if (/^(apex_|sb-)/.test(key)) localStorage.removeItem(key); } catch {}
           location.reload();
         };
-        document.getElementById("bSky").onclick = () => { safeLocalStorageSet("apex_sky", safeLocalStorageGet("apex_sky") === "live" ? "overcast" : "live"); saveLocal(); location.reload(); };
         document.getElementById("bQuality").onclick = () => {
           const modes = ["balanced", "high", "ultra"];
           selectedQuality = modes[(modes.indexOf(selectedQuality) + 1) % modes.length];
@@ -1148,7 +1137,7 @@
     createHudMenu({
       toggle: document.getElementById("menuBtn"),
       items: [["bikesRailBtn", "Garage"], ["mapRailBtn", "Map"], ["giftBtn", "Daily gift"], ["lightBtn", "Headlight"], ["gearModeBtn", "Auto / manual"], ["steerBtn", "Steering"], ["onlineHudBtn", "Online"], ["syncBtn", "Save"], ["lobbyOpenBtn", "Lobby"], ["fsBtn", "Full screen"], ["hideUiBtn", "Hide buttons"]],
-      extras: [document.getElementById("cityQuickBtn"), document.getElementById("liveWeather")]
+      extras: [document.getElementById("liveWeather")]
     });
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
@@ -1367,13 +1356,13 @@
           hudUpdateAt = now;
         }
         const steer = explore.active ? 0 : state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
-        const steerResponse = (2.15 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 6 + 0.25) * steerScale(state.handling, speed);
+        const steerResponse = (2.8 + state.dmp * 0.12) * dna.turnMult * surfaceGrip * Math.min(1, Math.abs(speed) / 4 + 0.35) * steerScale(state.handling, speed);
         const requestedYawRate = steer * steerResponse * (speed >= -0.5 ? 1 : -1);
         const yawRate = limitCorneringYawRate({
           speed, yawRate: requestedYawRate,
           // Arcade cornering: far more bite than a road tyre so the bike really
           // turns, still less in rain or snow and a little less under braking.
-          grip: Math.min(1.5, 1.5 * tyreGrip), gravity: 18, maxLean: 1.15,
+          grip: Math.min(1.5, 1.5 * tyreGrip), gravity: 28, maxLean: 1.15,
           longitudinalAcceleration: Math.min(Math.abs(longitudinalAcceleration), 8)
         });
         yaw += yawRate * dt;
@@ -1536,6 +1525,10 @@
         const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active);
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
         world?.bakeShadows?.(cam);
+        // Points from the sun across the bike, matching the building shadows.
+        sunShadow.rotation.y = Math.atan2(0.616, -0.788);
+        sunShadow.position.set(bikeRoot.position.x + 0.616 * 1.9, bikeRoot.position.y + 0.035, bikeRoot.position.z - 0.788 * 1.9);
+        sunShadow.visible = !explore.active;
         const gpsState = phoneGps.update(explore.active ? explore.position : bikeRoot.position, explore.active ? explore.heading : yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
 
         if (!world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {

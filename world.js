@@ -260,7 +260,9 @@ function prepareCityMaterials(root, mapId = "") {
   });
 }
 
-const LA_SUN = { x: 250, y: 270, z: -235 };
+// Afternoon sun from behind the spawn avenue: it lights the road and the
+// buildings ahead, and shows in the sky when the rider turns round.
+const LA_SUN = { x: -185, y: 205, z: 236 };
 const SUN_DIRECTION = new THREE.Vector3(LA_SUN.x, LA_SUN.y, LA_SUN.z).normalize();
 
 export function createApexWorld(scene, dirLight, options = {}) {
@@ -429,8 +431,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
   }
   const cityMaps = {
     "los-angeles": { url: "./glbs/downtown-los-angeles.glb", label: "Downtown Los Angeles" },
-    "procedural-mega-city": { url: null, label: "Ring Interchange City" },
-    "northport": { url: "./glbs/northport-winter-loop.glb", label: "Northport Winter Metropolis" }
+    "procedural-mega-city": { url: null, label: "Ring Interchange City" }
   };
   const selectedMapId = Object.hasOwn(cityMaps, options.cityMap) ? options.cityMap : "los-angeles";
   const selectedMap = cityMaps[selectedMapId];
@@ -438,11 +439,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
   if (selectedMapId === "los-angeles") {
     // On the park lawn; lifted onto the hill once the city has loaded.
     parkStation = addFuelStation(132, 126, "Downtown Park Fuel");
-  } else if (selectedMapId === "northport") {
-    // The authored GLB gas-plaza nodes are at (238, 60) and (34, 196).
-    // The city loader recentres the source Z bounds by +15 metres.
-    addFuelStation(238, 75, "Northport East Fuel");
-    addFuelStation(34, 211, "Northport South Fuel");
   } else if (selectedMapId === "procedural-mega-city") {
     addFuelStation(-570, 100, selectedMap.label + " Fuel");
   }
@@ -740,8 +736,6 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const cityDaylight = selectedMapId === "procedural-mega-city" || selectedMapId === "los-angeles";
     // Slightly lower exposure so the authored city keeps its colours.
     if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.94;
-    // Snow reflects almost everything, so Northport needs less exposure to keep detail.
-    if (selectedMapId === "northport" && options.renderer) options.renderer.toneMappingExposure = 0.88;
     const overcast = options.overcast !== false && !cityDaylight;
     isNight = overcast || cityDaylight ? false : p.isNight;
     environment.setWetness(!winter && isRaining ? 1 : 0);
@@ -764,8 +758,8 @@ export function createApexWorld(scene, dirLight, options = {}) {
       // A stronger sun makes the building shadows read clearly.
       if (selectedMapId === "los-angeles") {
         // Warm direct sun against cool sky light, as on a clear afternoon.
-        dirLight.intensity = 3.2;
-        dirLight.color.setHex(0xffe6bd);
+        dirLight.intensity = 4.4;
+        dirLight.color.setHex(0xffcf8a);
         scene.fog.color.setHex(0xcddcec);
         scene.traverse((object) => {
           if (object.isHemisphereLight) { object.color.setHex(0xd6e4ff); object.groundColor.setHex(0xa8937a); }
