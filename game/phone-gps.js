@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 let cityPicture = null;
 
-export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega-city", places = null, groundHeight = () => null }) {
+export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega-city", places = null, groundHeight = () => null, onMapWindow = () => {} }) {
   const waypoints = places ? places.map((p) => ({ label: p.label, pos: new THREE.Vector3(p.x, 0.5, p.z) })) : [
     { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
     { label: "CIRCUIT", pos: new THREE.Vector3(track.cx, 0.5, track.cz) },
@@ -31,24 +31,46 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   mapCanvas.setAttribute("aria-label", "Live minimap showing nearby roads and rider direction");
   document.body.appendChild(mapCanvas);
   const ctx = mapCanvas.getContext("2d");
-  let mapVisible = true, mapExpanded = false, lastDrawAt = 0, lastPosition = null, lastYaw = 0;
+  const mapExpanded = false;
+  let mapVisible = true, lastDrawAt = 0, lastPosition = null, lastYaw = 0;
 
-  mapCanvas.title = "Tap to expand or shrink the live map";
-  mapCanvas.addEventListener("click", () => {
-    mapExpanded = !mapExpanded;
-    const size = mapExpanded ? 640 : 240;
-    mapCanvas.width = size; mapCanvas.height = mapExpanded ? 720 : 280;
-    Object.assign(mapCanvas.style, mapExpanded ? {
-      width: "min(82vw, 620px)", height: "min(92vw, 700px)",
-      top: "50%", right: "auto", left: "50%", transform: "translate(-50%, -50%)",
-      zIndex: "120", border: "3px solid rgba(125,211,252,.95)", borderRadius: "24px"
-    } : {
-      width: "112px", height: "130px", top: "54px", right: "56px",
-      left: "auto", transform: "none", zIndex: "11",
-      border: "2px solid rgba(125,211,252,.85)", borderRadius: "20px"
+  mapCanvas.title = "Tap to open the full map";
+  const big = document.createElement("div");
+  big.id = "bigMap"; big.hidden = true;
+  big.innerHTML = `<header><b>CITY MAP</b><span>Tap a place to set GPS</span><button type="button" aria-label="Close map">✕</button></header><canvas width="1000" height="1000"></canvas>`;
+  document.body.appendChild(big);
+  const bigCanvas = big.querySelector("canvas"), bigCtx = bigCanvas.getContext("2d");
+  const toBig = (x, z) => [(x + 500), (z + 500)];
+  function drawBigMap() {
+    bigCtx.clearRect(0, 0, 1000, 1000);
+    cityPicture ||= Object.assign(new Image(), { src: `./glbs/${mapId}-minimap.png` });
+    if (cityPicture.complete) bigCtx.drawImage(cityPicture, 0, 0, 1000, 1000);
+    else cityPicture.addEventListener("load", drawBigMap, { once: true });
+    bigCtx.font = "bold 22px system-ui"; bigCtx.textAlign = "center";
+    waypoints.forEach((wp, i) => {
+      const [x, y] = toBig(wp.pos.x, wp.pos.z);
+      bigCtx.fillStyle = i === activeIdx ? "#34d399" : "#38bdf8"; bigCtx.strokeStyle = "#fff"; bigCtx.lineWidth = 4;
+      bigCtx.beginPath(); bigCtx.arc(x, y, 14, 0, Math.PI * 2); bigCtx.fill(); bigCtx.stroke();
+      bigCtx.lineWidth = 5; bigCtx.strokeStyle = "#06101c"; bigCtx.strokeText(wp.label, x, y - 22);
+      bigCtx.fillStyle = "#fff"; bigCtx.fillText(wp.label, x, y - 22);
     });
-    lastDrawAt = 0;
-    if (lastPosition) drawMinimap(lastPosition, lastYaw, performance.now());
+    if (!lastPosition) return;
+    const [x, y] = toBig(lastPosition.x, lastPosition.z);
+    bigCtx.save(); bigCtx.translate(x, y); bigCtx.rotate(-lastYaw);
+    bigCtx.fillStyle = "#f97316"; bigCtx.strokeStyle = "#fff"; bigCtx.lineWidth = 4;
+    bigCtx.beginPath(); bigCtx.moveTo(0, -24); bigCtx.lineTo(-16, 18); bigCtx.lineTo(0, 9); bigCtx.lineTo(16, 18); bigCtx.closePath(); bigCtx.fill(); bigCtx.stroke();
+    bigCtx.restore();
+  }
+  function setBigMap(open) { big.hidden = !open; if (open) drawBigMap(); onMapWindow(open); }
+  mapCanvas.addEventListener("click", () => setBigMap(true));
+  big.querySelector("button").addEventListener("click", () => setBigMap(false));
+  bigCanvas.addEventListener("click", (event) => {
+    const box = bigCanvas.getBoundingClientRect();
+    const px = (event.clientX - box.left) * 1000 / box.width, py = (event.clientY - box.top) * 1000 / box.height;
+    const hit = waypoints.findIndex((wp) => { const [x, y] = toBig(wp.pos.x, wp.pos.z); return Math.hypot(x - px, y - py) < 40; });
+    if (hit < 0) return;
+    selectWaypoint(hit);
+    drawBigMap();
   });
 
   function drawMinimap(pos, yaw = 0, now = performance.now()) {
@@ -184,11 +206,14 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     ctx.fillStyle="#7dd3fc";ctx.font="bold 9px system-ui";ctx.fillText("LIVE GPS  •  NORTH UP",size*0.075,height*0.895);
     ctx.fillStyle="#f8fafc";ctx.font="bold 11px system-ui";ctx.fillText(mapId==="procedural-mega-city"?(mapExpanded?"RING INTERCHANGE CITY • 2 LEVELS":"MEGA CITY"):mapId==="los-angeles"?"LOS ANGELES":"NORTHPORT",size*0.075,height*0.945);
   }
-  function cycleWaypoint() {
-    activeIdx = (activeIdx + 1) % (waypoints.length + 1);
-    if (activeIdx === waypoints.length) { activeIdx = -1; beacon.visible = false; onToast("GPS OFF", "#94a3b8"); return null; }
+  function selectWaypoint(index) {
+    activeIdx = index;
     const wp = waypoints[activeIdx]; beacon.visible = true; beacon.position.set(wp.pos.x, (groundHeight(wp.pos.x, wp.pos.z, 1000) ?? 0) + 12, wp.pos.z);
     onToast(`GPS: ${wp.label}`, "#34d399"); return wp;
+  }
+  function cycleWaypoint() {
+    if (activeIdx + 1 >= waypoints.length) { activeIdx = -1; beacon.visible = false; onToast("GPS OFF", "#94a3b8"); return null; }
+    return selectWaypoint(activeIdx + 1);
   }
   function toggleMap() { mapVisible = !mapVisible; mapCanvas.style.display = mapVisible ? "block" : "none"; return mapVisible; }
   function update(pos, yaw = 0) {

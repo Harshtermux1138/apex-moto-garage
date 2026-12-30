@@ -571,7 +571,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v97"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v98"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -744,13 +744,10 @@ test("city has two grade-separated expressways with four gradual ramps", async (
   assert.ok(gps.includes('stroke([[-1800,0],[-1400,0],[1400,0],[1800,0]]'));
 });
 
-test("minimap is circular and can be tapped to expand and shrink", async () => {
+test("minimap is circular and tapping it opens a full-screen map", async () => {
   const gps = await read("../game/phone-gps.js");
-  assert.ok(gps.includes('mapCanvas.addEventListener("click"'));
-  assert.ok(gps.includes('mapExpanded = !mapExpanded'));
-  assert.ok(gps.includes('width: "min(82vw, 620px)"'));
-  assert.ok(gps.includes('borderRadius: "20px"'));
-  assert.ok(gps.includes('right: "56px"'));
+  assert.ok(gps.includes('mapCanvas.addEventListener("click", () => setBigMap(true))'));
+  assert.ok(gps.includes('big.id = "bigMap"'));
   assert.ok(gps.includes('ctx.arc(cx, cy, size * 0.455'));
 });
 
