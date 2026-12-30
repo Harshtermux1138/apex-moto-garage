@@ -42,3 +42,16 @@ export function sweptCircleAabbFirstHit(x, z, dx, dz, radius, box) {
   }
   return enter >= 0 && enter <= 1 ? enter : null;
 }
+
+// How far along a move (0 to 1) a circle first touches a post, or null. A circle
+// already touching the post may still move away from it.
+export function sweptPostHit(x, z, dx, dz, radius, post) {
+  const ox = x - post.x, oz = z - post.z;
+  const a = dx * dx + dz * dz, b = ox * dx + oz * dz, c = ox * ox + oz * oz - radius * radius;
+  if (a < 1e-12 || b >= 0) return null;
+  if (c <= 0) return 0;
+  const disc = b * b - a * c;
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) / a;
+  return t <= 1 ? Math.max(0, t) : null;
+}

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sweptCircleAabbFirstHit, isCityBuildingObstacle } from "./game/city-collision.mjs";
+import { sweptCircleAabbFirstHit, isCityBuildingObstacle, sweptPostHit } from "./game/city-collision.mjs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { batchAuthoredCity } from "./game/city-batch.mjs";
 import { buildCar } from "./game/models.js";
@@ -571,6 +571,11 @@ export function createApexWorld(scene, dirLight, options = {}) {
       const authored = selectedMapId === "los-angeles";
       const root = authored ? batchAuthoredCity(THREE, gltf.scene) : gltf.scene;
       root.updateMatrixWorld(true);
+      for (const post of root.userData.poles || []) {
+        const key = groundCellKey(Math.floor(post.x / 8), Math.floor(post.z / 8));
+        if (!posts.has(key)) posts.set(key, []);
+        posts.get(key).push(post);
+      }
       const sourceBounds = new THREE.Box3().setFromObject(root);
       if (sourceBounds.isEmpty()) {
         failDistrict(district, new Error("The GLB contains no visible mesh bounds"));
@@ -862,7 +867,25 @@ export function createApexWorld(scene, dirLight, options = {}) {
     return Math.abs(nearest.point.y - currentY) <= 9.0 ? nearest.point.y : null;
   }
 
+  const posts = new Map();
+  function resolvePostCollision(x, z, previousX, previousZ, radius, bikeY) {
+    const dx = x - previousX, dz = z - previousZ, reach = radius + 0.14;
+    const cellX = Math.floor(x / 8), cellZ = Math.floor(z / 8);
+    let nearest = null;
+    for (let i = cellX - 1; i <= cellX + 1; i++) for (let j = cellZ - 1; j <= cellZ + 1; j++) {
+      for (const post of posts.get(groundCellKey(i, j)) || []) {
+        // Only posts that stand at the rider's own height count.
+        if (post.y0 > bikeY + 1.2 || post.y1 < bikeY + 0.5) continue;
+        const t = sweptPostHit(previousX, previousZ, dx, dz, reach, post);
+        if (t !== null && (nearest === null || t < nearest)) nearest = t;
+      }
+    }
+    return nearest === null ? null : { x: previousX + dx * nearest, z: previousZ + dz * nearest, collided: true };
+  }
+
   function resolveCityCollision(x, z, previousX = x, previousZ = z, radius = 0.48, bikeY = 0) {
+    const post = resolvePostCollision(x, z, previousX, previousZ, radius, bikeY);
+    if (post) return post;
     const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
     if (distance < 0.055) return { x, z, collided: false };
     const sweepMinX = Math.min(previousX, x) - radius - 0.2;

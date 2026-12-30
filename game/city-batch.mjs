@@ -5,12 +5,31 @@ const ATTRS = ["position", "normal", "uv", "color"];
 const VEHICLE = /^(Suv|Sedan|Van|Truck|Taxi|Bus)(_|$)/i;
 const PROP = /^(Street)(_|$)/i;
 
+// Lamp posts and tree trunks are merged into large street meshes, so note where
+// the tall, narrow triangles stand. Those spots are solid to the bike.
+function notePole(poles, [a, b, c]) {
+  const y0 = Math.min(a.y, b.y, c.y), y1 = Math.max(a.y, b.y, c.y);
+  if (y1 - y0 < 1.5) return;
+  if (Math.max(a.x, b.x, c.x) - Math.min(a.x, b.x, c.x) > 0.8) return;
+  if (Math.max(a.z, b.z, c.z) - Math.min(a.z, b.z, c.z) > 0.8) return;
+  const x = (a.x + b.x + c.x) / 3, z = (a.z + b.z + c.z) / 3;
+  const key = `${Math.round(x)}|${Math.round(z)}`;
+  const pole = poles.get(key);
+  if (!pole) poles.set(key, { x, z, y0, y1, n: 1 });
+  else {
+    pole.n++;
+    pole.x += (x - pole.x) / pole.n; pole.z += (z - pole.z) / pole.n;
+    pole.y0 = Math.min(pole.y0, y0); pole.y1 = Math.max(pole.y1, y1);
+  }
+}
+
 export function batchAuthoredCity(THREE, source, { propTile = 250, groundTile = 60 } = {}) {
   source.updateMatrixWorld(true);
   const out = new THREE.Group();
   const buckets = new Map();
   const keep = [];
   const v = new THREE.Vector3();
+  const poles = new Map();
   source.traverse((mesh) => {
     if (!mesh.isMesh) return;
     // Parked vehicles are left out: they blocked the riding lanes.
@@ -34,6 +53,7 @@ export function batchAuthoredCity(THREE, source, { propTile = 250, groundTile = 
       ids.forEach((id, k) => corner[k].fromBufferAttribute(geometry.attributes.position, id).applyMatrix4(mesh.matrixWorld));
       const tx = Math.floor((corner[0].x + corner[1].x + corner[2].x) / 3 / size);
       const tz = Math.floor((corner[0].z + corner[1].z + corner[2].z) / 3 / size);
+      if (kind === "Prop") notePole(poles, corner);
       const key = `${kind}|${mesh.material.uuid}|${names.join()}|${tx}|${tz}`;
       let bucket = buckets.get(key);
       if (!bucket) {
@@ -65,5 +85,6 @@ export function batchAuthoredCity(THREE, source, { propTile = 250, groundTile = 
     mesh.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale);
     out.add(mesh);
   }
+  out.userData.poles = [...poles.values()];
   return out;
 }
