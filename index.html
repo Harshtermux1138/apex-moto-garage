@@ -79,15 +79,23 @@
   <div id="gpsHud"></div>
 
   <div id="lobby">
-    <div class="lobby-top">
+    <button class="pill-btn" id="lobbyMuteBtn" type="button">Audio On</button>
+    <div class="lobby-panel">
       <div class="event-pill">LIVE MULTIPLAYER WORLD</div>
-      <button class="pill-btn" id="lobbyMuteBtn" type="button">Audio On</button>
-    </div>
-    <div class="lobby-center">
-      <div class="logo-title">Apex Moto</div>
-      <button class="play-btn" id="playBtn" type="button">RIDE NOW</button>
-      <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button">ONLINE LOBBY</button>
-      <button class="shop-lobby-btn" id="lobbyShopBtn" type="button">Garage &amp; DNA</button>
+      <div>
+        <div class="logo-title">Apex<br>Moto</div>
+        <div class="logo-sub">MOTORCYCLE RACING SIMULATOR</div>
+      </div>
+      <div class="lobby-center">
+        <button class="play-btn" id="playBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg>RIDE NOW</button>
+        <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.3.8 3.5 2.6 3.5 5.5"/></svg>ONLINE LOBBY</button>
+        <button class="shop-lobby-btn" id="lobbyShopBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7a4 4 0 0 1 5-4l-2.5 3 1.5 2.5 3-1a4 4 0 0 1-5 5L8 20.5a2 2 0 0 1-3-3L13 10a4 4 0 0 1 1-3z"/></svg>GARAGE &amp; DNA</button>
+      </div>
+      <div class="lobby-links">
+        <button type="button" data-lobby-tab="quests">CAREER</button>
+        <button type="button" data-lobby-tab="records">RECORDS</button>
+        <button type="button" data-lobby-tab="settings">SETTINGS</button>
+      </div>
     </div>
     <div class="lobby-ver"><span id="zoneLobbyTag">DOWNTOWN</span> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:inherit">PRIVACY</a></div>
   </div>
@@ -1120,6 +1128,7 @@
     document.getElementById("gClose").onclick = () => { modal.classList.remove("open"); paused = false; saveLocal(); };
     document.getElementById("bikesRailBtn").onclick = () => openModal("bikes");
     document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("bikes"); };
+    document.querySelectorAll("[data-lobby-tab]").forEach((b) => (b.onclick = () => { lobby.classList.add("hidden"); openModal(b.dataset.lobbyTab); }));
     document.getElementById("codesQuickBtn").onclick = () => openModal("codes");
     document.getElementById("resetBtn").onclick = () => resetBike();
     const explore = createExplore({
