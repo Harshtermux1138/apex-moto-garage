@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { sweptCircleAabbFirstHit, isCityBuildingObstacle, sweptPostHit } from "./game/city-collision.mjs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { batchAuthoredCity } from "./game/city-batch.mjs";
 import { buildCar } from "./game/models.js";
 import { addTrackAssets } from "./game/track-assets.js";
@@ -259,7 +260,7 @@ function prepareCityMaterials(root, mapId = "") {
   });
 }
 
-const LA_SUN = { x: 300, y: 240, z: -125 };
+const LA_SUN = { x: 250, y: 270, z: -235 };
 const SUN_DIRECTION = new THREE.Vector3(LA_SUN.x, LA_SUN.y, LA_SUN.z).normalize();
 
 export function createApexWorld(scene, dirLight, options = {}) {
@@ -450,7 +451,9 @@ export function createApexWorld(scene, dirLight, options = {}) {
   const districts = [
     { id: selectedMapId, url: selectedMap.url, centerX: 0, state: "idle", root: null, bounds: null, grounds: [], meshes: [], collisionMeshes: [], fallbackGrounds: [], drivable: [], failures: 0, retryAt: 0 }
   ];
+  // The city model is stored compressed to roughly halve the first download.
   const districtLoader = new GLTFLoader();
+  districtLoader.setMeshoptDecoder(MeshoptDecoder);
   const maxAnisotropy = Math.min(options.renderer?.capabilities?.getMaxAnisotropy?.() || 1, options.isMobile ? 8 : 16);
   let currentQuality = "high";
 
@@ -736,7 +739,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     const p = getSkyPaletteByHour(currentHour);
     const cityDaylight = selectedMapId === "procedural-mega-city" || selectedMapId === "los-angeles";
     // Slightly lower exposure so the authored city keeps its colours.
-    if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.82;
+    if (selectedMapId === "los-angeles" && options.renderer) options.renderer.toneMappingExposure = 0.94;
     // Snow reflects almost everything, so Northport needs less exposure to keep detail.
     if (selectedMapId === "northport" && options.renderer) options.renderer.toneMappingExposure = 0.88;
     const overcast = options.overcast !== false && !cityDaylight;
@@ -765,7 +768,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
         dirLight.color.setHex(0xffe6bd);
         scene.fog.color.setHex(0xcddcec);
         scene.traverse((object) => {
-          if (object.isHemisphereLight) { object.color.setHex(0xbfd6ff); object.groundColor.setHex(0x8f7d66); }
+          if (object.isHemisphereLight) { object.color.setHex(0xd6e4ff); object.groundColor.setHex(0xa8937a); }
         });
         sunGlare ||= createSunGlare();
       }
@@ -1092,7 +1095,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
       // The soft filters leave this large one-off map invisible on some GPUs.
       renderer.shadowMap.type = THREE.BasicShadowMap;
       // Less fill light, so the shade reads against the sunlit walls.
-      scene.traverse((object) => { if (object.isHemisphereLight) object.intensity = 1.55; });
+      scene.traverse((object) => { if (object.isHemisphereLight) object.intensity = 1.9; });
       dirLight.intensity = 2.9;
       shadow.autoUpdate = false; shadow.needsUpdate = true;
       // Materials built while shadows were off must be rebuilt to receive them.

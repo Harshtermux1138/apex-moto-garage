@@ -12,4 +12,4 @@ The following city scenes are used by APEX MOTO GARAGE:
 - Midtown Manhattan — https://vinish.dev/free-3d-models/real-us-cities/real-midtown-manhattan
 - Downtown Seattle — https://vinish.dev/free-3d-models/real-us-cities/real-downtown-seattle
 
-Created by Vinish.dev. Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). Attribution is required. The original GLB files are retained without modification.
+Created by Vinish.dev. Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). Attribution is required. The GLB files are unmodified, except Downtown Los Angeles, which is stored with meshopt compression (same content, smaller download).
