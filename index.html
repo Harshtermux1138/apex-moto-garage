@@ -73,11 +73,11 @@
   <div id="raceHud"></div>
   <div id="raceOffer" class="race-offer" hidden><span></span><button type="button" data-act="start">START</button><button type="button" data-act="no" aria-label="Not now">✕</button></div>
   <button type="button" id="raceQuit" hidden>QUIT RACE</button>
-  <div id="xpPop"></div>
   <div id="riderTag"></div>
   <div id="comboHud"></div>
   <div id="gpsHud"></div>
 
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><linearGradient id="steel64" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0.1" stop-color="#ffffff"/><stop offset="0.45" stop-color="#d5dce6"/><stop offset="0.55" stop-color="#8b96a6"/><stop offset="0.9" stop-color="#eef2f7"/></linearGradient><linearGradient id="steel24" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24"><stop offset="0.1" stop-color="#ffffff"/><stop offset="0.45" stop-color="#d5dce6"/><stop offset="0.55" stop-color="#8b96a6"/><stop offset="0.9" stop-color="#eef2f7"/></linearGradient><linearGradient id="red64" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#ff8a8a"/><stop offset="0.3" stop-color="#e11d2e"/><stop offset="0.6" stop-color="#8f0f1a"/></linearGradient><linearGradient id="blue64" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0.2" stop-color="#9ad4ff"/><stop offset="0.55" stop-color="#1d7fe0"/><stop offset="0.85" stop-color="#0b4f96"/></linearGradient></defs></svg>
   <div id="lobby">
     <button class="pill-btn" id="lobbyMuteBtn" type="button">Audio On</button>
     <div class="lobby-panel">
@@ -184,7 +184,7 @@
       </div>
       <div class="lvl-box">
         <small>LVL</small>
-        <b id="lvlVal">1</b><span class="xp-bar"><i id="xpFill"></i></span>
+        <b id="lvlVal">1</b><span class="xp-bar"><i id="xpFill"></i></span><span id="xpPop"></span>
       </div>
     </div>
 
