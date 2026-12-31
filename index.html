@@ -282,6 +282,7 @@
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
     import { createGarageRoom } from "./game/garage-room.mjs";
     import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
+    import { fitBike } from "./game/bike-fit.mjs";
     import { createRescue } from "./game/rescue.mjs";
     import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
@@ -294,7 +295,22 @@
       { id: 1, name: "Vortex Street", model: "street-motorcycle", baseHz: 44, price: 4500, maxSpd: 44, accel: 21 },
       { id: 2, name: "Phantom Tourer", model: "grand-touring-bike", baseHz: 52, price: 14000, maxSpd: 52, accel: 25 },
       { id: 3, name: "Retro Cafe", model: "cafe-racer", baseHz: 40, price: 8000, maxSpd: 40, accel: 20 },
-      { id: 4, name: "Classic Cafe", model: "classic-cafe-racer", baseHz: 42, price: 11000, maxSpd: 42, accel: 22 }
+      { id: 4, name: "Classic Cafe", model: "classic-cafe-racer", baseHz: 42, price: 11000, maxSpd: 42, accel: 22 },
+      { id: 5, name: "Apex Dirt 250", model: "orange-dirt-bike", base: "street-motorcycle", baseHz: 42, price: 3000, maxSpd: 37, accel: 20 },
+      { id: 6, name: "Metro Naked", model: "naked-street-motorcycle", base: "street-motorcycle", baseHz: 42, price: 6000, maxSpd: 39, accel: 19 },
+      { id: 7, name: "Bobber 900", model: "bobber-motorcycle", base: "grand-touring-bike", baseHz: 38, price: 7000, maxSpd: 40, accel: 19 },
+      { id: 8, name: "Scrambler X", model: "scrambler-motorcycle", base: "street-motorcycle", baseHz: 41, price: 9500, maxSpd: 42, accel: 21 },
+      { id: 9, name: "Motocross Pro", model: "green-motocross-bike", base: "street-motorcycle", baseHz: 46, price: 10000, maxSpd: 41, accel: 24 },
+      { id: 10, name: "Night Cruiser", model: "black-cruiser-motorcycle", base: "grand-touring-bike", baseHz: 34, price: 12000, maxSpd: 43, accel: 20 },
+      { id: 11, name: "Vintage 500", model: "vintage-classic-motorcycle", base: "street-motorcycle", baseHz: 39, price: 13000, maxSpd: 43, accel: 21 },
+      { id: 12, name: "Road Chopper", model: "chopper-motorcycle", base: "grand-touring-bike", baseHz: 33, price: 15000, maxSpd: 45, accel: 21 },
+      { id: 13, name: "Iron Cafe", model: "cafe-racer-motorcycle", base: "street-motorcycle", baseHz: 43, price: 16500, maxSpd: 46, accel: 23 },
+      { id: 14, name: "Volt E1", model: "electric-motorcycle", base: "street-motorcycle", baseHz: 60, price: 18000, maxSpd: 46, accel: 28 },
+      { id: 15, name: "Interceptor", model: "police-motorcycle", base: "grand-touring-bike", baseHz: 48, price: 20000, maxSpd: 47, accel: 24 },
+      { id: 16, name: "Trail Explorer", model: "adventure-touring-motorcycle", base: "grand-touring-bike", baseHz: 45, price: 22000, maxSpd: 48, accel: 24 },
+      { id: 17, name: "Grand Voyager", model: "touring-motorcycle", base: "grand-touring-bike", baseHz: 44, price: 24000, maxSpd: 50, accel: 23 },
+      { id: 18, name: "Blue Falcon RR", model: "blue-sport-bike-motorcycle", base: "race-sport-bike", baseHz: 54, price: 30000, maxSpd: 54, accel: 28 },
+      { id: 19, name: "Red Phantom RR", model: "red-sport-bike-motorcycle", base: "race-sport-bike", baseHz: 56, price: 40000, maxSpd: 58, accel: 30 }
     ];
     const DNA_PROFILES = {
       apex: { name: "Track Apex", desc: "+Top Speed · Crisp Lean", spdMult: 1.09, accMult: 0.98, turnMult: 1.12, hzOffset: 5 },
@@ -685,7 +701,7 @@
       if (!trackMode?.active) return;
       trackMode.leave();
       jumpTo(cityHome, "BACK IN THE CITY");
-    }, getBikeModel: () => (BIKES[state.bike] || BIKES[0]).model, onToast: showToast, onFinish: ({ id, time, medal, reward, position }) => {
+    }, getBikeModel: () => riderModel(), onToast: showToast, onFinish: ({ id, time, medal, reward, position }) => {
       const best = state.records[id], isBest = !best || time < best.time;
       if (isBest) state.records[id] = { time, medal };
       const pay = reward * stuntSystem.getBoostMultiplier();
@@ -706,15 +722,19 @@
     let wheelParts = [];
     const loader = new GLTFLoader(), bikeCache = new Map();
     const BIKE_SCALE = 1.1;
+    let shownBike = null;
+    const missingBikes = new Set();
     function seatRider(model) {
       if (!glbRider) return;
       glbRider.setPose(POSES[model]);
       glbRider.group.rotation.y = Math.PI;
       glbRider.group.scale.setScalar(BIKE_SCALE);
     }
+    function riderModel() { const spec = BIKES[state.bike] || BIKES[0]; return spec.base || spec.model; }
     function equipBike(id) {
       crash?.end();
       const spec = BIKES[id] || BIKES[0];
+      shownBike = spec.id;
       const mount = (tpl, isGlb) => {
         bikeHolder.clear(); const c = tpl.clone(true);
         wheelParts = [];
@@ -768,18 +788,24 @@
           }
         });
         bikeHolder.add(c);
-        if (isGlb) seatRider(spec.model);
+        if (isGlb) seatRider(spec.base || spec.model);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
       mount(buildBike(state.paint ?? state.color), false);
-      loader.load(`./glbs/${spec.model}.glb`, (gltf) => {
+      // A bike whose own file is not uploaded yet shows its stand-in model.
+      const load = (name) => loader.load(`./glbs/${name}.glb`, (gltf) => {
         const drop = [];
         gltf.scene.traverse((ch) => { if (/_LOD[1-9]|^Puff|^Side_Stand/.test(ch.name)) drop.push(ch); });
         drop.forEach((ch) => ch.removeFromParent());
-        gltf.scene.scale.setScalar(BIKE_SCALE);
-        gltf.scene.rotation.y = Math.PI;
-        bikeCache.set(id, gltf.scene); if (state.bike === id) mount(gltf.scene, true);
-      }, undefined, () => showToast("BIKE MODEL FAILED TO LOAD", "#f87171"));
+        const model = spec.base && name === spec.model ? fitBike(THREE, gltf.scene) : gltf.scene;
+        model.scale.setScalar(BIKE_SCALE);
+        model.rotation.y = Math.PI;
+        bikeCache.set(id, model); if (shownBike === id) mount(model, true);
+      }, undefined, () => {
+        if (spec.base && name === spec.model) { missingBikes.add(name); load(spec.base); }
+        else showToast("BIKE MODEL FAILED TO LOAD", "#f87171");
+      });
+      load(missingBikes.has(spec.model) ? spec.base : spec.model);
     }
     loader.load("./glbs/mint-animated-realistic-human.glb", (gltf) => {
       glbRider = createGlbRider(gltf.scene);
@@ -787,7 +813,7 @@
       riderGroup.clear(); riderGroup.add(glbRider.group);
       headPivot = glbRider.head;
       glbRider.setGear(state.look.jacket, state.look.helmet);
-      seatRider((BIKES[state.bike] || BIKES[0]).model);
+      seatRider(riderModel());
     });
     equipBike(state.bike);
 
@@ -1067,7 +1093,10 @@
     function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab)); modal.dataset.section = ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab) ? "garage" : tab; dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab[data-tab]").forEach((t) => { const isGarage = ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab)); renderTab(); }
     document.getElementById("testRideBtn").onclick = () => { document.getElementById("gClose").click(); showToast("TEST RIDE · ENJOY", "#4ade80"); };
     const layoutEditor = createLayoutEditor({ onClose: () => { paused = false; } });
+    // Leaving the showroom puts the rider's own bike back on the stand.
+    function endPreview() { if (shownBike !== state.bike) equipBike(state.bike); }
     function renderTab() {
+      if (activeTab !== "bikes") endPreview();
       if (activeTab === "dna") {
         tabBody.innerHTML = `<div class="dna-grid">${Object.entries(DNA_PROFILES).map(([k, p]) => `<button class="dna-card ${state.dna === k ? "active" : ""}" data-dna="${k}" type="button"><b>${p.name}</b><small>${p.desc}</small></button>`).join("")}</div>`;
         tabBody.querySelectorAll("[data-dna]").forEach((b) => (b.onclick = () => { state.dna = b.dataset.dna; saveLocal(); showToast(`DNA: ${DNA_PROFILES[state.dna].name}`, "#38bdf8"); renderTab(); }));
@@ -1101,12 +1130,14 @@
         document.getElementById("r_gearing").oninput = (e) => { state.gearing = cleanGearing(e.target.value); document.getElementById("v_gearing").textContent = state.gearing; };
         tabBody.querySelectorAll("input[type=range]").forEach((r) => (r.onchange = () => { saveLocal(); renderTab(); }));
       } else if (activeTab === "bikes") {
-        const currentBike = BIKES[state.bike] || BIKES[0];
+        const currentBike = BIKES[shownBike ?? state.bike] || BIKES[0];
         const currentDna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const selectedTopSpeed = Math.round((currentBike.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * currentDna.spdMult * 3.6);
         const selectedAcceleration = Math.round((currentBike.accel + (state.eng - 1) * 2 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * currentDna.accMult);
-        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">CURRENT MOTORCYCLE</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round((b.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * (DNA_PROFILES[state.dna] || DNA_PROFILES.apex).spdMult * 3.6 * gearingScale(state.gearing).speed); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div><button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
-        tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); renderTab(); }; });
+        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">${currentBike.id === state.bike ? "CURRENT MOTORCYCLE" : "PREVIEW · NOT BOUGHT YET"}</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round((b.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * (DNA_PROFILES[state.dna] || DNA_PROFILES.apex).spdMult * 3.6 * gearingScale(state.gearing).speed); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : shownBike === b.id ? "PREVIEW" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div>${owned ? "" : `<button class="garage-action view" data-view="${b.id}" type="button">${shownBike === b.id ? "VIEWING" : "VIEW BIKE"}</button>`}<button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
+        const redraw = () => { const top = tabBody.scrollTop; renderTab(); tabBody.scrollTop = top; };
+        tabBody.querySelectorAll("[data-view]").forEach((btn) => { btn.onclick = () => { equipBike(Number(btn.dataset.view)); redraw(); }; });
+        tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); redraw(); }; });
       } else if (activeTab === "paint") {
         tabBody.innerHTML = `<div class="swatches">${PAINTS.map((c) => `<div class="sw" data-col="${c}" style="background:#${c.toString(16).padStart(6,"0")}"></div>`).join("")}</div><button class="pill-btn" id="factoryPaint">FACTORY PAINT</button><label class="setup-row"><span><b>Number plate</b></span><input type="text" id="plateInput" class="code-in" maxlength="8" value="${state.look.plate}"></label>${[["flame", "Exhaust flame"], ["headlight", "Headlight"], ["glow", "Underglow"]].map(([key, title]) => `<div class="garage-section-label">${title.toUpperCase()}</div><div class="swatches">${LIGHT_COLOURS[key].map((c) => `<button type="button" class="sw ${state.look[key] === c ? "picked" : ""}" data-look="${key}" data-val="${c}" style="background:${key === "glow" && !c ? "transparent" : "#" + c.toString(16).padStart(6, "0")}">${key === "glow" && !c ? "✕" : ""}</button>`).join("")}</div>`).join("")}`;
         tabBody.querySelectorAll("[data-look]").forEach((b) => { b.onclick = () => { state.look[b.dataset.look] = Number(b.dataset.val); applyLook(); saveLocal(); renderTab(); }; });
@@ -1150,7 +1181,7 @@
       }
     }
     document.querySelectorAll(".tab[data-tab]").forEach((t) => (t.onclick = () => openModal(t.dataset.tab)));
-    document.getElementById("gClose").onclick = () => { modal.classList.remove("open"); paused = false; saveLocal(); };
+    document.getElementById("gClose").onclick = () => { modal.classList.remove("open"); paused = false; endPreview(); saveLocal(); };
     document.getElementById("bikesRailBtn").onclick = () => openModal("bikes");
     document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("bikes"); };
     document.querySelectorAll("[data-lobby-tab]").forEach((b) => (b.onclick = () => { lobby.classList.add("hidden"); openModal(b.dataset.lobbyTab); }));
@@ -1264,7 +1295,7 @@
       scene, bikeRoot, bikePitchGroup, riderGroup, cam,
       ground: (p) => world.getGroundHeight(p.x, p.z, p.y) ?? groundY,
       getRider: () => glbRider,
-      reseat: () => seatRider((BIKES[state.bike] || BIKES[0]).model)
+      reseat: () => seatRider(riderModel())
     });
     let last = performance.now(), bonusCD = 0, hitCD = 0, safeTime = 0, hitCar = null;
     let terrainSampleAt = 0, terrainSideSampleAt = 0, terrainPitch = 0, terrainRoll = 0;
