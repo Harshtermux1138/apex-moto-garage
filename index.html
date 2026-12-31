@@ -283,6 +283,7 @@
     import { createGarageRoom } from "./game/garage-room.mjs";
     import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
     import { createRescue } from "./game/rescue.mjs";
+    import { createTrackMode } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
     import { createOnlineSystem } from "./game/online-system.mjs";
     import { createRiderAccount } from "./game/rider-account.mjs";
@@ -675,7 +676,16 @@
     };
     raceQuit.onclick = () => { raceSystem.cancelRoute(); raceQuit.hidden = true; };
     const groundHeight = (x, z, fromY) => world?.getRoadHeight(x, z, fromY) ?? null;
-    const raceSystem = createRaceSystem(scene, { track, mapId: state.cityMap, groundHeight, getBikeModel: () => (BIKES[state.bike] || BIKES[0]).model, onToast: showToast, onFinish: ({ id, time, medal, reward, position }) => {
+    let trackMode = null, cityHome = null;
+    const raceSystem = createRaceSystem(scene, { track, mapId: state.cityMap, groundHeight, onEnter: (id) => {
+      trackMode ||= createTrackMode(THREE, scene, world, bikeRoot);
+      cityHome = { x: bikeRoot.position.x, y: groundY, z: bikeRoot.position.z, yaw };
+      jumpTo(trackMode.enter(id, bikeRoot.position), "RACE TRACK");
+    }, onLeave: () => {
+      if (!trackMode?.active) return;
+      trackMode.leave();
+      jumpTo(cityHome, "BACK IN THE CITY");
+    }, getBikeModel: () => (BIKES[state.bike] || BIKES[0]).model, onToast: showToast, onFinish: ({ id, time, medal, reward, position }) => {
       const best = state.records[id], isBest = !best || time < best.time;
       if (isBest) state.records[id] = { time, medal };
       const pay = reward * stuntSystem.getBoostMultiplier();
@@ -1103,7 +1113,7 @@
       } else if (activeTab === "quests") {
         tabBody.innerHTML = quests.list().map((q) => `<div class="item"><div><b>${q.name} · Lv.${q.tier}</b><small>${q.progress} / ${q.target} ${q.unit}</small></div><span class="reward">$${q.cash.toLocaleString()}</span></div>`).join("");
       } else if (activeTab === "records") {
-        tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.id]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
+        tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.record]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
         tabBody.innerHTML = `<div class="item"><div><b>Graphics Quality</b><small>Balanced protects mobile FPS · High sharpens the picture · Ultra raises render detail</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="garage-section-label">CONTROLS</div><div class="item"><div><b>Customise Controls</b><small>Move and resize the buttons</small></div><button class="pill-btn" id="bLayout">ADJUST</button></div><div class="garage-section-label">YOUR DATA</div><div class="item"><div><b>Privacy Policy</b><small>What the game saves and why</small></div><a class="pill-btn" href="./privacy.html" target="_blank" rel="noopener">OPEN</a></div><div class="item"><div><b>Delete My Data</b><small>Removes your progress and Rider ID</small></div><button class="pill-btn" id="bErase">DELETE</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>${selectedCity.id === "northport" ? "Snowy winter city with highways and plazas" : "Hilly downtown streets, towers, palm trees and street lamps"}</small></div><span class="reward">ACTIVE</span></div>`;
         tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>"Downtown Los Angeles" by vinish.dev, CC BY 4.0 (map data: USGS, US Census Bureau) · Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
@@ -1150,6 +1160,7 @@
     });
     const leaveBike = (action) => {
       if (Math.abs(speed) > 1.5 || crash.active) { showToast("STOP THE BIKE FIRST", "#fbbf24"); return; }
+      if (trackMode?.active) { showToast("FINISH OR QUIT THE RACE FIRST", "#fbbf24"); return; }
       explore[action]();
     };
     document.getElementById("walkBtn").onclick = () => leaveBike("walk");
@@ -1283,7 +1294,13 @@
       showToast(message, "#4ade80");
       return true;
     }
+    function jumpTo(spot, message) {
+      placeAtSafeSpot(spot, message);
+      lookYaw = 0;
+      cam.position.set(spot.x + Math.sin(yaw) * 4.2, spot.y + 2.4, spot.z + Math.cos(yaw) * 4.2);
+    }
     function resetBike() {
+      if (trackMode?.active) { placeAtSafeSpot(trackMode.safeSpot(bikeRoot.position)); return; }
       let spot = rescue.take({ x: bikeRoot.position.x, y: bikeRoot.position.y, z: bikeRoot.position.z });
       // A fresh install can have no recorded checkpoint yet. Rebuild a safe
       // fallback from the current validated road, then from the map's spawn area.
@@ -1457,12 +1474,20 @@
         bikeRoot.rotation.x = THREE.MathUtils.lerp(bikeRoot.rotation.x, terrainPitch, 1 - Math.exp(-12 * dt));
         glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, steer, braking: input.brake, wheelie: pitch, longitudinalAcceleration, dt });
         const previousBikeX = bikeRoot.position.x, previousBikeZ = bikeRoot.position.z;
-        bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x - Math.sin(yaw) * speed * dt, -1500, 2400);
-        bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z - Math.cos(yaw) * speed * dt, -1500, 1500);
+        const racing = Boolean(trackMode?.active);
+        bikeRoot.position.x -= Math.sin(yaw) * speed * dt;
+        bikeRoot.position.z -= Math.cos(yaw) * speed * dt;
+        if (!racing) {
+          bikeRoot.position.x = THREE.MathUtils.clamp(bikeRoot.position.x, -1500, 2400);
+          bikeRoot.position.z = THREE.MathUtils.clamp(bikeRoot.position.z, -1500, 1500);
+        } else if (trackMode.confine(bikeRoot.position)) {
+          speed *= Math.exp(-0.9 * dt);
+          if (hitCD <= 0) { hitCD = 0.7; showToast("BARRIER", "#f87171"); buzz(40); }
+        }
 
         // This phone owns its own bike. The server's copy lags behind and knows
         // nothing about city walls, so it follows us; it never pulls our steering.
-        if (serverSnapshot && now - serverSnapshot.receivedAt < 500) {
+        if (!racing && serverSnapshot && now - serverSnapshot.receivedAt < 500) {
           const drift = Math.hypot(serverSnapshot.x - bikeRoot.position.x, serverSnapshot.z - bikeRoot.position.z);
           const turned = Math.abs(Math.atan2(Math.sin(serverSnapshot.yaw - yaw), Math.cos(serverSnapshot.yaw - yaw)));
           if ((drift > 4 || turned > 0.35) && now - serverResyncAt > 500) {
@@ -1496,7 +1521,7 @@
         }
 
         rescueClock += dt;
-        if (riding && state.map === "city" && mapSpawnReady && rescueClock >= 0.25) {
+        if (!racing && riding && state.map === "city" && mapSpawnReady && rescueClock >= 0.25) {
           const trapped = rescue.update(rescueClock, { x: bikeRoot.position.x, z: bikeRoot.position.z, y: bikeRoot.position.y, yaw: world.streetYaw(yaw), speed, street: world.isStreet(bikeRoot.position.x, bikeRoot.position.z), roadY: world.getRoadHeight(bikeRoot.position.x, bikeRoot.position.z, bikeRoot.position.y) });
           rescueClock = 0;
           if (trapped) resetBike();
@@ -1576,9 +1601,10 @@
         world.setQuality(realismController.quality);
       world.update(bikeRoot.position, dt);
         syncHeadlights();
-        const raceState = raceSystem.update(dt, bikeRoot.position); raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active); showRaceControls(raceState);
+        const raceState = raceSystem.update(dt, bikeRoot.position); if (raceState.counting) speed = 0; raceHud.textContent = raceState.hudText; raceHud.classList.toggle("show", raceState.active); showRaceControls(raceState);
         const stuntState = stuntSystem.update(dt, { pitch, speed, paused }); comboHud.textContent = stuntState.hudText; comboHud.classList.toggle("show", stuntState.active);
-        const gpsState = phoneGps.update(explore.active ? explore.position : bikeRoot.position, explore.active ? explore.heading : yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active);
+        const gpsState = phoneGps.update(explore.active ? explore.position : bikeRoot.position, explore.active ? explore.heading : yaw); gpsHud.textContent = gpsState.hudText; gpsHud.classList.toggle("show", gpsState.active && !trackMode?.active);
+        document.body.classList.toggle("on-track", Boolean(trackMode?.active));
 
         if (!world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)) {
           stepTraffic(traffic, dt, { player: { x: bikeRoot.position.x, z: bikeRoot.position.z, speed } });

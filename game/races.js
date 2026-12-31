@@ -3,6 +3,7 @@ import { buildBike, buildRider } from "./models.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { calculateLeanAngle } from "./motorcycle-dynamics.mjs";
 import { getRacePosition, getRivalTimes } from "./race-ai.mjs";
+import { buildCourse, courseMedals } from "./race-tracks.mjs";
 
 // Los Angeles streets sit on a grid turned from the map axes. `t` runs up the
 // spawn street and `u` across it, both in metres from the spawn point.
@@ -38,15 +39,19 @@ function routesFor(mapId, track) {
   ];
 }
 
-export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel = () => "race-sport-bike", mapId = "procedural-mega-city", groundHeight = () => null }) {
-  const ROUTES = routesFor(mapId, track);
+export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel = () => "race-sport-bike", mapId = "procedural-mega-city", groundHeight = () => null, onEnter = () => {}, onLeave = () => {} }) {
+  // The map gate keeps its place; the race itself runs on that route's own track.
+  const ROUTES = routesFor(mapId, track).map((r) => {
+    const course = buildCourse(r.id);
+    return { ...r, record: `${r.id}-track`, track: course.title, medals: courseMedals(course) };
+  });
   const ringGeo = new THREE.TorusGeometry(9, 0.65, 12, 32);
   function ring(color, opacity) {
     const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity }));
     m.rotation.x = Math.PI / 2; scene.add(m); return m;
   }
   const gates = ROUTES.map((r) => { const g = ring(r.color, 0.45); g.position.set(r.start.x, 0.4, r.start.z); return g; });
-  const marker = ring(0xfde047, 1); marker.visible = false;
+  const marker = ring(0xfde047, 1); marker.visible = false; marker.userData.keepInTrack = true;
   let gatesPlaced = false, placeTimer = 0;
   const heightAt = (x, z, fromY = 1000) => groundHeight(x, z, fromY) ?? 0;
   // The city model loads after this system is created, so gates settle onto the
@@ -107,20 +112,21 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
     const root = new THREE.Group(), bikeHolder = new THREE.Group();
     const bike = buildBike(color), rider = buildRider().rider, wheels = [];
     bike.traverse((node) => { if (node.userData.spin) wheels.push(node); });
-    bikeHolder.add(bike); root.add(bikeHolder, rider); scene.add(root);
+    bikeHolder.add(bike); root.add(bikeHolder, rider); root.userData.keepInTrack = true; scene.add(root);
     const racer = { root, bikeHolder, wheels, rider, offset, modelName: "", usingTemplate: false, targetYaw: 0, previousYaw: 0, lean: 0, speed: 0, finishTime: 0, progress: 0 };
     requestBike(racer);
     return racer;
   }
 
   function startRivals(selectedRoute) {
-    const points = [selectedRoute.start.clone(), ...selectedRoute.cps.map((p) => p.clone())];
-    // Street routes are straight legs, so rivals cannot swing into buildings.
-    if (selectedRoute.id === "circuit" && mapId !== "los-angeles") path = new THREE.CatmullRomCurve3(points, false, "centripetal");
-    else {
-      path = new THREE.CurvePath();
-      for (let i = 1; i < points.length; i++) path.add(new THREE.LineCurve3(points[i - 1], points[i]));
-    }
+    const course = buildCourse(selectedRoute.id);
+    const vector = (p) => new THREE.Vector3(p.x, 0, p.z);
+    // Rivals follow the centre line, lap after lap.
+    path = {
+      getLength: () => course.total - 14,
+      getPointAt: (u) => vector(course.at(14 + u * (course.total - 14))),
+      getTangentAt: (u) => { const p = course.at(14 + u * (course.total - 14)); return new THREE.Vector3(p.tx, 0, p.tz); }
+    };
     rivalTimes = getRivalTimes(selectedRoute.medals);
     rivals = rivalTimes.map((time, i) => {
       const racer = makeRival(rivalColors[i], (i - 1) * 2.5);
@@ -131,11 +137,11 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
   function updateRivals(dt) {
     if (!path) return;
     for (const racer of rivals) {
-      racer.progress = clamp(elapsed / racer.finishTime, 0, 1);
+      racer.progress = clamp(Math.max(0, elapsed) / racer.finishTime, 0, 1);
       const point = path.getPointAt(racer.progress), tangent = path.getTangentAt(racer.progress);
       const nextYaw = Math.atan2(-tangent.x, -tangent.z);
       const yawRate = dt > 0 ? Math.atan2(Math.sin(nextYaw - racer.previousYaw), Math.cos(nextYaw - racer.previousYaw)) / dt : 0;
-      racer.speed = path.getLength() / racer.finishTime;
+      racer.speed = elapsed < 0 ? 0 : path.getLength() / racer.finishTime;
       const x = point.x - tangent.z * racer.offset, z = point.z + tangent.x * racer.offset;
       // Start the height probe just above the rival so it stays on its own deck.
       racer.y = heightAt(x, z, racer.y === undefined ? 1000 : racer.y + 2);
@@ -155,7 +161,8 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
   }
 
   function end() {
-    route = null; armed = false; marker.visible = false; gates.forEach((g) => (g.visible = true));
+    route = null; armed = false; marker.visible = false;
+    onLeave(); gates.forEach((g) => (g.visible = true));
     for (const racer of rivals) {
       if (!racer.usingTemplate) disposeMeshes(racer.bikeHolder);
       disposeMeshes(racer.rider);
@@ -169,9 +176,12 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
   function start(id) {
     const chosen = ROUTES.find((r) => r.id === id);
     if (route || !chosen) return false;
-    route = chosen; offered = null; idx = 0; elapsed = 0; marker.visible = true;
-    showMarker(route.cps[0]); gates.forEach((g) => (g.visible = false));
-    startRivals(route); onToast(`${route.name} · 3 RIVALS GO!`, "#38bdf8");
+    const course = buildCourse(chosen.id);
+    route = { ...chosen, start: new THREE.Vector3(course.at(14).x, 0.5, course.at(14).z), cps: course.checkpoints.map((p) => new THREE.Vector3(p.x, 0.5, p.z)) };
+    offered = null; idx = 0; elapsed = -3; marker.visible = true;
+    gates.forEach((g) => (g.visible = false));
+    onEnter(chosen.id); showMarker(route.cps[0]);
+    startRivals(route); onToast(`${course.title} · GET READY`, "#38bdf8");
     return true;
   }
   // "Not now" stays quiet until the player has left every gate.
@@ -184,7 +194,10 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
       else if (armed) offered = ROUTES.find((r) => flat(pos, r.start) < 9) || offered;
       return { active: false, hudText: "", offer: offered && { id: offered.id, name: offered.name } };
     }
+    const waiting = elapsed < 0;
     elapsed += dt; marker.rotation.z += dt * 1.8; updateRivals(dt);
+    if (elapsed < 0) return { active: true, counting: true, hudText: `${route.track} · START IN ${Math.ceil(-elapsed)}` };
+    if (waiting) onToast("GO!", "#4ade80");
     let dist = flat(pos, route.cps[idx]);
     if (dist < 14) {
       idx += 1;
@@ -192,7 +205,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
         const done = route, time = elapsed, position = getRacePosition(1, elapsed, rivalTimes);
         end();
         const medalIndex = done.medals.findIndex((t) => time <= t);
-        onFinish({ id: done.id, name: done.name, time, position, medal: ["GOLD", "SILVER", "BRONZE"][medalIndex] || null, reward: Math.round(done.reward * [1.5, 1.25, 1.1, 1].at(medalIndex)) });
+        onFinish({ id: done.record, name: done.name, time, position, medal: ["GOLD", "SILVER", "BRONZE"][medalIndex] || null, reward: Math.round(done.reward * [1.5, 1.25, 1.1, 1].at(medalIndex)) });
         return { active: false, hudText: "" };
       }
       onToast(`CP ${idx}/${route.cps.length}`, "#38bdf8");

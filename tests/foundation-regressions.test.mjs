@@ -158,7 +158,7 @@ test("multiplayer uses shared motorcycle physics and reconciles local server sna
   assert.ok(server.includes("state.speed = stepBikeSpeed"));
   assert.ok(client.includes("acceleration: Math.max(0, Math.min(80"));
   assert.ok(online.includes("onLocalSnapshot({ ...player, receivedAt: performance.now() })"));
-  assert.ok(html.includes("if (serverSnapshot && now - serverSnapshot.receivedAt < 500)"));
+  assert.ok(html.includes("if (!racing && serverSnapshot && now - serverSnapshot.receivedAt < 500)"));
 });
 
 test("Render realtime Docker context includes the shared server physics module", async () => {
@@ -571,7 +571,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v103"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v104"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
