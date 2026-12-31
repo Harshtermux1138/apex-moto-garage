@@ -682,3 +682,4 @@ body:has(#lobby:not(.hidden)) #hud{z-index:31}
   #modal.garage .garage-subtabs .tab{padding:3px 2px;gap:0}
   #modal.garage .garage-subtabs .tab i{font-size:13px}
 }
+body.on-track #minimap { display: none !important; }
