@@ -198,10 +198,10 @@ test("garage groups motorcycles and bike upgrades separately from general settin
   const html = await read("../index.html");
   assert.ok(html.includes('class="tabs primary-tabs"'));
   assert.ok(html.includes('data-tab="bikes">Garage</div>'));
-  assert.ok(html.includes('data-tab="tune">Performance</div>'));
+  assert.ok(html.includes('data-tab="tune"><i aria-hidden="true">🔧</i>Upgrades</div>'));
   assert.ok(html.includes("CURRENT MOTORCYCLE"));
   assert.ok(html.includes("TOP SPEED"));
-  assert.ok(html.includes('id="bTyre"'));
+  assert.ok(html.includes('data-tyre="${key}"'));
   const settings = html.slice(html.indexOf('} else if (activeTab === "settings")'), html.indexOf('\n      } else {', html.indexOf('} else if (activeTab === "settings")')));
   assert.ok(!settings.includes("Tyre Compound"));
 });
@@ -571,7 +571,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v102"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v103"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));
@@ -679,7 +679,7 @@ test("hide UI toggles off and restore control toggles it back on", async () => {
 test("Garage opens as its own full-screen workspace", async () => {
   const html = await read("../index.html");
   const css = await read("../style.css");
-  assert.ok(html.includes('modal.dataset.section = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab) ? "garage" : tab'));
+  assert.ok(html.includes('modal.dataset.section = ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab) ? "garage" : tab'));
   assert.ok(css.includes("#modal.garage .primary-tabs{display:none}"));
   assert.ok(css.includes("#modal.garage .garage-subtabs{display:grid!important"));
   assert.ok(css.includes("#modal.garage .card{width:min(100%,1040px)"));

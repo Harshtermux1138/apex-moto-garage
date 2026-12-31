@@ -658,3 +658,27 @@ body:has(#lobby:not(.hidden)) #hud{z-index:31}
 .top-bar .pill-btn.icon-only,.right-rail .r-btn,.x-enter,.grip-btn.nitro,.grip-btn.brake,.grip-btn.gas,.arrow-btn,.wheelie-btn,.shift-btn,#moreMenu .more-item button{
   filter:drop-shadow(0 1px 0 #6b7483) drop-shadow(0 1px 0 #4a515e) drop-shadow(0 1px 0 #2b303a) drop-shadow(0 4px 4px rgba(0,0,0,.65))!important}
 .arrow-btn.pressed,.wheelie-btn.pressed,.wheelie-btn.active,.grip-btn.pressed,.shift-btn.pressed{filter:drop-shadow(0 1px 0 #1d4ed8) drop-shadow(0 0 8px #38bdf8)!important;transform:translateY(2px) scale(.94)}
+
+/* Workshop panel: brushed steel with a hazard stripe and tool-drawer tabs */
+#modal.garage .card{background:linear-gradient(180deg,rgba(38,42,50,.96),rgba(16,18,23,.97));border:2px solid #4b515c;border-radius:14px;border-top:8px solid transparent;border-image:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.6)}
+#modal.garage .card h2{font-style:italic;position:relative;padding-top:8px}
+#modal.garage .card h2::before{content:"";position:absolute;left:0;right:0;top:-6px;height:6px;border-radius:3px;background:repeating-linear-gradient(135deg,#facc15 0 12px,#111317 12px 24px)}
+#modal.garage .garage-subtabs{grid-template-columns:repeat(4,minmax(0,1fr))!important;flex:none}
+#modal.garage .garage-subtabs .tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:8px!important;background:linear-gradient(#3b414c,#232730);border:1px solid #565d6a;color:#e2e8f0;font:800 9px system-ui,sans-serif;text-transform:uppercase}
+#modal.garage .garage-subtabs .tab i{font-style:normal;font-size:16px;line-height:1.2}
+#modal.garage .garage-subtabs .tab.active{background:linear-gradient(#ef4444,#991b1b);border-color:#fca5a5;color:#fff}
+#modal.garage .garage-subtabs .test-ride{background:linear-gradient(#22c55e,#15803d);border-color:#86efac}
+.upgrade em{font-style:normal;color:#fbbf24;font-size:10px}
+.levels{display:flex;gap:2px;margin-top:5px}
+.levels u{width:11px;height:6px;border-radius:1px;background:#374151;text-decoration:none}
+.levels u.on{background:#f97316}
+.grip{display:grid;grid-template-columns:58px 1fr;align-items:center;gap:6px;margin-top:4px}
+.grip i{height:6px;background:#374151;border-radius:3px;overflow:hidden}
+.grip u{display:block;height:100%;background:#22c55e}
+.garage-note{color:#94a3b8;font-size:11px;margin:8px 0 0}
+#modal.garage .dna-card{border-radius:12px!important}
+@media (max-height:520px) and (orientation:landscape){
+  #modal.garage .card{padding:8px 10px;gap:6px}
+  #modal.garage .garage-subtabs .tab{padding:3px 2px;gap:0}
+  #modal.garage .garage-subtabs .tab i{font-size:13px}
+}

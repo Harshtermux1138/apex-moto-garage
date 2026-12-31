@@ -18,10 +18,10 @@ const GEAR = [
   [/Hips|UpperLeg|LowerLeg/, 0x2b2f3a],
   [/Spine|Chest|Shoulder|UpperArm|LowerArm/, 0xd0141f]
 ];
-function paintGear(mesh) {
+function paintGear(mesh, jacket = GEAR[3][1]) {
   const { skinIndex, skinWeight } = mesh.geometry.attributes;
   if (!mesh.isSkinnedMesh || !skinIndex) return;
-  const tones = GEAR.map(([, hex]) => new THREE.Color(hex)), plain = new THREE.Color(0xffffff);
+  const tones = GEAR.map(([, hex], i) => new THREE.Color(i === 3 ? jacket : hex)), plain = new THREE.Color(0xffffff);
   const colors = new Float32Array(skinIndex.count * 3);
   for (let i = 0; i < skinIndex.count; i++) {
     let best = 0;
@@ -52,6 +52,7 @@ function buildHelmet() {
   const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.07), black);
   spoiler.position.set(0, 0.035, -0.175); spoiler.rotation.x = 0.35;
   helmet.add(shell, visor, chin, stripe, spoiler);
+  helmet.userData.paint = paint;
   return helmet;
 }
 
@@ -228,5 +229,10 @@ export function createGlbRider(model) {
     });
   }
 
-  return { group, head: bones[4], setPose, updateRide, flail };
+  // Recolour the jacket and helmet to the rider's choice.
+  const setGear = (jacket, helmetColour) => {
+    model.traverse((o) => { if (o.isMesh && o.isSkinnedMesh) paintGear(o, jacket); });
+    helmet.userData.paint.color.setHex(helmetColour);
+  };
+  return { group, head: bones[4], setGear, setPose, updateRide, flail };
 }

@@ -89,7 +89,7 @@
       <div class="lobby-center">
         <button class="play-btn" id="playBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg>RIDE NOW</button>
         <button class="shop-lobby-btn" id="onlineLobbyBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.3.8 3.5 2.6 3.5 5.5"/></svg>ONLINE LOBBY</button>
-        <button class="shop-lobby-btn" id="lobbyShopBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7a4 4 0 0 1 5-4l-2.5 3 1.5 2.5 3-1a4 4 0 0 1-5 5L8 20.5a2 2 0 0 1-3-3L13 10a4 4 0 0 1 1-3z"/></svg>GARAGE &amp; DNA</button>
+        <button class="shop-lobby-btn" id="lobbyShopBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7a4 4 0 0 1 5-4l-2.5 3 1.5 2.5 3-1a4 4 0 0 1-5 5L8 20.5a2 2 0 0 1-3-3L13 10a4 4 0 0 1 1-3z"/></svg>GARAGE</button>
       </div>
       <div class="lobby-links">
         <button type="button" data-lobby-tab="quests">CAREER</button>
@@ -225,7 +225,7 @@
   <div id="modal">
     <div class="card">
       <h2>
-        <span id="modalTitle">Garage &amp; DNA</span>
+        <span id="modalTitle">Apex Workshop</span>
         <button class="pill-btn" id="gClose" type="button">Resume</button>
       </h2>
       <div class="tabs primary-tabs">
@@ -236,12 +236,14 @@
         <div class="tab" data-tab="settings">Settings</div>
       </div>
       <div class="tabs garage-subtabs" aria-label="Garage sections">
-        <div class="tab" data-tab="bikes">Bikes</div>
-        <div class="tab" data-tab="tune">Performance</div>
-        <div class="tab" data-tab="setup">Handling</div>
-        <div class="tab" data-tab="dna">Riding DNA</div>
-        <div class="tab" data-tab="paint">Style</div>
-        <div class="tab" data-tab="dyno">Dyno</div>
+        <div class="tab" data-tab="bikes"><i aria-hidden="true">🏍️</i>Showroom</div>
+        <div class="tab" data-tab="tune"><i aria-hidden="true">🔧</i>Upgrades</div>
+        <div class="tab" data-tab="tyres"><i aria-hidden="true">🛞</i>Tyres</div>
+        <div class="tab" data-tab="setup"><i aria-hidden="true">⚙️</i>Setup</div>
+        <div class="tab" data-tab="paint"><i aria-hidden="true">🎨</i>Paint Shop</div>
+        <div class="tab" data-tab="gear"><i aria-hidden="true">🪖</i>Rider Gear</div>
+        <div class="tab" data-tab="dyno"><i aria-hidden="true">📈</i>Dyno</div>
+        <button class="tab test-ride" id="testRideBtn" type="button"><i aria-hidden="true">🏁</i>Test Ride</button>
       </div>
       <div id="tabBody"></div>
     </div>
@@ -407,6 +409,7 @@
     state.handling = cleanHandling(state.handling);
     state.gearing = cleanGearing(state.gearing);
     state.look = cleanLook(state.look);
+    state.dna = "apex";
     let muted = !!state.muted;
     const buzz = (ms) => navigator.vibrate?.(ms);
     const STEER_MODES = ["buttons", "joystick", "gyro"];
@@ -770,6 +773,7 @@
       if (!glbRider) return;
       riderGroup.clear(); riderGroup.add(glbRider.group);
       headPivot = glbRider.head;
+      glbRider.setGear(state.look.jacket, state.look.helmet);
       seatRider((BIKES[state.bike] || BIKES[0]).model);
     });
     equipBike(state.bike);
@@ -1024,6 +1028,7 @@
       headlightLight.color.setHex(state.look.headlight);
       glow.visible = !!state.look.glow;
       glow.material.color.setHex(state.look.glow);
+      glbRider?.setGear(state.look.jacket, state.look.helmet);
       bikeHolder.userData.lookVersion = (bikeHolder.userData.lookVersion || 0) + 1;
     }
     applyLook();
@@ -1046,22 +1051,29 @@
       const last = shown.at(-1);
       document.getElementById("dynoRead").textContent = `${Math.round(last.rpm * 13000)} RPM · TORQUE ${last.torque.toFixed(1)} · POWER ${last.power.toFixed(1)}`;
     }
-    function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); modal.dataset.section = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab) ? "garage" : tab; dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab").forEach((t) => { const isGarage = ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "setup", "dna", "paint", "dyno"].includes(tab)); renderTab(); }
+    function openModal(tab = "bikes") { activeTab = tab; modal.classList.toggle("garage", ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab)); modal.dataset.section = ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab) ? "garage" : tab; dynoRun = -1; paused = true; modal.classList.add("open"); stopEngineAudioHard(); document.querySelectorAll(".tab[data-tab]").forEach((t) => { const isGarage = ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab); t.classList.toggle("active", t.dataset.tab === tab || (isGarage && t.dataset.tab === "bikes" && t.closest(".primary-tabs"))); }); modal.querySelector(".garage-subtabs").classList.toggle("visible", ["bikes", "tune", "tyres", "setup", "paint", "gear", "dyno"].includes(tab)); renderTab(); }
+    document.getElementById("testRideBtn").onclick = () => { document.getElementById("gClose").click(); showToast("TEST RIDE · ENJOY", "#4ade80"); };
     const layoutEditor = createLayoutEditor({ onClose: () => { paused = false; } });
     function renderTab() {
       if (activeTab === "dna") {
         tabBody.innerHTML = `<div class="dna-grid">${Object.entries(DNA_PROFILES).map(([k, p]) => `<button class="dna-card ${state.dna === k ? "active" : ""}" data-dna="${k}" type="button"><b>${p.name}</b><small>${p.desc}</small></button>`).join("")}</div>`;
         tabBody.querySelectorAll("[data-dna]").forEach((b) => (b.onclick = () => { state.dna = b.dataset.dna; saveLocal(); showToast(`DNA: ${DNA_PROFILES[state.dna].name}`, "#38bdf8"); renderTab(); }));
       } else if (activeTab === "tune") {
-        const ec = state.eng * 500, dc = state.dmp * 400, bc = state.brk * 350;
-        const xc = state.ecu * 650, ex = state.exhaust * 550, wc = state.weight * 700;
-        tabBody.innerHTML = `<div class="item"><div><b>Engine Lv.${state.eng}</b><small>+Top speed & acceleration</small></div><button class="pill-btn" id="bEng">$ ${ec}</button></div><div class="item"><div><b>Damper Lv.${state.dmp}</b><small>Turn stability</small></div><button class="pill-btn" id="bDmp">$ ${dc}</button></div><div class="item"><div><b>Brakes Lv.${state.brk}</b><small>Stopping power</small></div><button class="pill-btn" id="bBrk">$ ${bc}</button></div><div class="item"><div><b>ECU Lv.${state.ecu}</b><small>Sharper throttle response</small></div><button class="pill-btn" id="bEcu">$ ${xc}</button></div><div class="item"><div><b>Exhaust Lv.${state.exhaust}</b><small>Power and top speed</small></div><button class="pill-btn" id="bExhaust">$ ${ex}</button></div><div class="item"><div><b>Weight reduction Lv.${state.weight}</b><small>Improved acceleration</small></div><button class="pill-btn" id="bWeight">$ ${wc}</button></div>`;
-        const upgrade = (key, cost, button) => { document.getElementById(button).onclick = () => { if (state[key] >= 10) return showToast("MAX LEVEL REACHED", "#38bdf8"); if (state.cash >= cost) { state.cash -= cost; state[key]++; saveLocal(); renderTab(); } else showToast("NOT ENOUGH CASH", "#f87171"); }; };
-        const tyreLabel = TYRE_COMPOUNDS[state.tyreCompound]?.label || TYRE_COMPOUNDS.street.label;
-        tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">TYRES &amp; ROAD GRIP</div><div class="item"><div><b>Tyre Compound</b><small>Grip adapts to dry, wet and snowy roads</small></div><button class="pill-btn" id="bTyre">${tyreLabel}</button></div>`);
-        document.getElementById("bTyre").onclick = () => { const compounds = Object.keys(TYRE_COMPOUNDS); const current = Math.max(0, compounds.indexOf(state.tyreCompound || "street")); state.tyreCompound = compounds[(current + 1) % compounds.length]; saveLocal(); renderTab(); showToast(`${TYRE_COMPOUNDS[state.tyreCompound].label.toUpperCase()} TYRES`); };
-        upgrade("eng", ec, "bEng"); upgrade("dmp", dc, "bDmp"); upgrade("brk", bc, "bBrk");
-        upgrade("ecu", xc, "bEcu"); upgrade("exhaust", ex, "bExhaust"); upgrade("weight", wc, "bWeight");
+        const UPGRADES = [["eng", "bEng", "Engine", "Top speed and acceleration", 500], ["ecu", "bEcu", "ECU tune", "Sharper throttle response", 650], ["exhaust", "bExhaust", "Exhaust", "Power and top speed", 550], ["brk", "bBrk", "Brakes", "Stopping power", 350], ["dmp", "bDmp", "Suspension", "Steadier, quicker turning", 400], ["weight", "bWeight", "Weight cut", "Quicker off the line", 700]];
+        tabBody.innerHTML = UPGRADES.map(([key, button, name, hint, price]) => `<div class="item upgrade"><div><b>${name} <em>Lv.${state[key]}/10</em></b><small>${hint}</small><span class="levels">${Array.from({ length: 10 }, (_, i) => `<u class="${i < state[key] ? "on" : ""}"></u>`).join("")}</span></div><button class="pill-btn" id="${button}" ${state[key] >= 10 ? "disabled" : ""}>${state[key] >= 10 ? "MAX" : "$ " + (state[key] * price).toLocaleString()}</button></div>`).join("");
+        for (const [key, button, name, , price] of UPGRADES) document.getElementById(button).onclick = () => {
+          const cost = state[key] * price;
+          if (state[key] >= 10) return;
+          if (state.cash < cost) return showToast("NOT ENOUGH CASH", "#f87171");
+          state.cash -= cost; state[key]++; saveLocal(); renderTab(); showToast(`${name.toUpperCase()} FITTED`, "#4ade80");
+        };
+      } else if (activeTab === "tyres") {
+        const bars = (grip) => [["Dry road", grip.dry], ["Wet road", grip.wet], ["Snow", grip.snow]].map(([label, value]) => `<span class="grip"><small>${label}</small><i><u style="width:${Math.round(value / 1.2 * 100)}%"></u></i></span>`).join("");
+        tabBody.innerHTML = `<div class="dna-grid">${Object.entries(TYRE_COMPOUNDS).map(([key, tyre]) => `<button type="button" class="dna-card ${state.tyreCompound === key ? "active" : ""}" data-tyre="${key}"><b>${tyre.label} tyres${state.tyreCompound === key ? " · FITTED" : ""}</b>${bars(tyre)}</button>`).join("")}</div>`;
+        tabBody.querySelectorAll("[data-tyre]").forEach((b) => (b.onclick = () => { state.tyreCompound = b.dataset.tyre; saveLocal(); renderTab(); showToast(`${TYRE_COMPOUNDS[state.tyreCompound].label.toUpperCase()} TYRES FITTED`); }));
+      } else if (activeTab === "gear") {
+        tabBody.innerHTML = [["jacket", "Riding jacket"], ["helmet", "Helmet"]].map(([key, title]) => `<div class="garage-section-label">${title.toUpperCase()}</div><div class="swatches">${LIGHT_COLOURS[key].map((c) => `<button type="button" class="sw ${state.look[key] === c ? "picked" : ""}" data-look="${key}" data-val="${c}" aria-label="${title} colour" style="background:#${c.toString(16).padStart(6, "0")}"></button>`).join("")}</div>`).join("") + `<p class="garage-note">Your choice shows on the stand beside the bike and on your rider.</p>`;
+        tabBody.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => { state.look[b.dataset.look] = Number(b.dataset.val); applyLook(); saveLocal(); renderTab(); }));
       } else if (activeTab === "dyno") {
         tabBody.innerHTML = `<div class="garage-section-label">DYNO · <span style="color:#2dd4bf">TORQUE</span> / <span style="color:#fbbf24">POWER</span></div><canvas id="dynoCanvas" width="600" height="300" class="dyno-canvas"></canvas><div id="dynoRead" class="dyno-read">Press run to test your bike.</div><button class="garage-action" id="dynoBtn" type="button">RUN DYNO</button>`;
         drawDyno(0);
@@ -1124,7 +1136,7 @@
         document.getElementById("codeBtn").onclick = () => { const r = stuntSystem.redeemCode(document.getElementById("codeInput").value); renderTab(); document.getElementById("codeMsg").textContent = r.msg; };
       }
     }
-    document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => openModal(t.dataset.tab)));
+    document.querySelectorAll(".tab[data-tab]").forEach((t) => (t.onclick = () => openModal(t.dataset.tab)));
     document.getElementById("gClose").onclick = () => { modal.classList.remove("open"); paused = false; saveLocal(); };
     document.getElementById("bikesRailBtn").onclick = () => openModal("bikes");
     document.getElementById("lobbyShopBtn").onclick = () => { lobby.classList.add("hidden"); openModal("bikes"); };
@@ -1637,7 +1649,7 @@
       // adjusts resolution/shadows instead of imposing a 30 FPS mobile cap.
       if (modal.classList.contains("open") && modal.classList.contains("garage")) {
         if (dynoRun >= 0 && dynoRun < 1) { dynoRun = Math.min(1, dynoRun + dt / 4); drawDyno(dynoRun); }
-        garageRoom.render(renderer, bikeHolder, plate, dt, { spin: dynoRun >= 0 && dynoRun < 1 ? 8 + dynoRun * 30 : 0 });
+        garageRoom.render(renderer, bikeHolder, plate, dt, { gear: state.look, spin: dynoRun >= 0 && dynoRun < 1 ? 8 + dynoRun * 30 : 0 });
       } else renderer.render(scene, cam);
       if (perfHud) {
         perfHudFrames++;
