@@ -283,7 +283,7 @@
     import { createGarageRoom } from "./game/garage-room.mjs";
     import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
     import { createRescue } from "./game/rescue.mjs";
-    import { createTrackMode } from "./game/race-tracks.mjs";
+    import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
     import { createOnlineSystem } from "./game/online-system.mjs";
     import { createRiderAccount } from "./game/rider-account.mjs";
@@ -694,7 +694,10 @@
     } });
     const gpsPlaces = state.cityMap === "procedural-mega-city" ? null
       : raceSystem.routes.map((r) => ({ label: r.name.toUpperCase(), x: r.start.x, z: r.start.z }));
-    const phoneGps = createPhoneGps(scene, { track, onToast: showToast, mapId: state.cityMap, places: gpsPlaces, groundHeight, onMapWindow: (open) => { paused = open; releaseAllControls(); } });
+    const phoneGps = createPhoneGps(scene, { track, onToast: showToast, mapId: state.cityMap, places: gpsPlaces, groundHeight, onMapWindow: (open) => { paused = open; releaseAllControls(); }, onTeleport: (x, z, race) => teleportTo(x, z, race), races: () => raceSystem.routes.map((r) => {
+      const best = state.records[r.record];
+      return { name: r.name, x: r.start.x, z: r.start.z, info: `${(buildCourse(r.id).total / 1000).toFixed(1)} km · ${best ? `Best ${best.time.toFixed(1)}s` : `Gold ${r.medals[0]}s`}` };
+    }) });
 
     const colliders = [];
     for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) if (gx) colliders.push({ x: gx * 82, z: gz * 82, halfX: 17.5, halfZ: 17.5 });
@@ -1298,6 +1301,35 @@
       placeAtSafeSpot(spot, message);
       lookYaw = 0;
       cam.position.set(spot.x + Math.sin(yaw) * 4.2, spot.y + 2.4, spot.z + Math.cos(yaw) * 4.2);
+    }
+    // Of the four street directions, face the one with the most road ahead.
+    function openHeading(x, z) {
+      let best = world.streetYaw(yaw), bestRun = -1;
+      for (let turn = 0; turn < 4; turn++) {
+        const heading = world.streetYaw(yaw) + turn * Math.PI / 2;
+        let run = 0;
+        while (run < 60 && world.isStreet(x - Math.sin(heading) * (run + 6), z - Math.cos(heading) * (run + 6)) && !world.isOffMap(x - Math.sin(heading) * (run + 6), z - Math.cos(heading) * (run + 6))) run += 6;
+        if (run > bestRun) { best = heading; bestRun = run; }
+      }
+      return best;
+    }
+    // Lands on the nearest street to the tapped point; race starts are exact.
+    function teleportTo(x, z, race) {
+      if (crash.active || explore.active) { showToast("GET BACK ON THE BIKE FIRST", "#fbbf24"); return false; }
+      if (trackMode?.active || !world || !mapSpawnReady) return false;
+      for (let radius = 0; radius <= (race ? 0 : 80); radius += 4) {
+        for (let i = 0; i < (radius ? 24 : 1); i++) {
+          const px = x + Math.cos(i * Math.PI / 12) * radius, pz = z + Math.sin(i * Math.PI / 12) * radius;
+          if (!race && (world.isOffMap(px, pz) || !world.isStreet(px, pz))) continue;
+          const y = world.getRoadHeight(px, pz, null);
+          if (!Number.isFinite(y)) continue;
+          jumpTo({ x: px, y, z: pz, yaw: openHeading(px, pz) }, race ? race.name.toUpperCase() : "TELEPORTED");
+          raceSystem.rearm();
+          return true;
+        }
+      }
+      showToast("NO ROAD THERE · TAP A STREET", "#f87171");
+      return false;
     }
     function resetBike() {
       if (trackMode?.active) { placeAtSafeSpot(trackMode.safeSpot(bikeRoot.position)); return; }

@@ -216,5 +216,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
     const position = getRacePosition(progress, elapsed, rivalTimes);
     return { active: true, hudText: `${route.name} ${idx + 1}/${route.cps.length} · ${Math.round(dist)}m · ${elapsed.toFixed(1)}s · POS ${position}/4` };
   }
-  return { update, start, dismiss, cancelRoute, routes: ROUTES };
+  // After a teleport the start offer should show again at once.
+  function rearm() { offered = null; armed = true; }
+  return { update, start, dismiss, cancelRoute, rearm, routes: ROUTES };
 }

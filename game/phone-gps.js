@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 let cityPicture = null;
 
-export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega-city", places = null, groundHeight = () => null, onMapWindow = () => {} }) {
+export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega-city", places = null, groundHeight = () => null, onMapWindow = () => {}, onTeleport = () => false, races = () => [] }) {
   const waypoints = places ? places.map((p) => ({ label: p.label, pos: new THREE.Vector3(p.x, 0.5, p.z) })) : [
     { label: "HIGHWAY", pos: new THREE.Vector3(0, 0.5, -360) },
     { label: "CIRCUIT", pos: new THREE.Vector3(track.cx, 0.5, track.cz) },
@@ -37,7 +37,7 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
   mapCanvas.title = "Tap to open the full map";
   const big = document.createElement("div");
   big.id = "bigMap"; big.hidden = true;
-  big.innerHTML = `<header><b>CITY MAP</b><span>Tap a place to set GPS</span><button type="button" data-zoom="0.667" aria-label="Zoom out">−</button><button type="button" data-zoom="1.5" aria-label="Zoom in">+</button><button type="button" data-close aria-label="Close map">✕</button></header><canvas width="1000" height="1000"></canvas>`;
+  big.innerHTML = `<header><b>CITY MAP</b><span data-hint>Tap a place to set GPS</span><button type="button" data-teleport aria-pressed="false">TELEPORT</button><button type="button" data-zoom="0.667" aria-label="Zoom out">−</button><button type="button" data-zoom="1.5" aria-label="Zoom in">+</button><button type="button" data-close aria-label="Close map">✕</button></header><nav aria-label="Suggested races"></nav><canvas width="1000" height="1000"></canvas>`;
   document.body.appendChild(big);
   const bigCanvas = big.querySelector("canvas"), bigCtx = bigCanvas.getContext("2d");
   const view = { zoom: 1, x: 500, y: 500 }; // zoom level and the map point in the middle
@@ -67,7 +67,23 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     bigCtx.beginPath(); bigCtx.moveTo(0, -24); bigCtx.lineTo(-16, 18); bigCtx.lineTo(0, 9); bigCtx.lineTo(16, 18); bigCtx.closePath(); bigCtx.fill(); bigCtx.stroke();
     bigCtx.restore();
   }
-  function setBigMap(open) { big.hidden = !open; if (open) drawBigMap(); onMapWindow(open); }
+  const teleportButton = big.querySelector("[data-teleport]"), hint = big.querySelector("[data-hint]"), raceList = big.querySelector("nav");
+  let teleporting = false;
+  function setTeleport(on) {
+    teleporting = on; teleportButton.setAttribute("aria-pressed", String(on));
+    hint.textContent = on ? "Tap anywhere to teleport" : "Tap a place to set GPS";
+  }
+  teleportButton.addEventListener("click", () => setTeleport(!teleporting));
+  // Every race is listed; tapping one takes the rider to its start.
+  function listRaces() {
+    raceList.replaceChildren(...races().map((race) => {
+      const button = document.createElement("button"), name = document.createElement("b"), info = document.createElement("small");
+      button.type = "button"; name.textContent = race.name; info.textContent = race.info; button.append(name, info);
+      button.addEventListener("click", () => { if (onTeleport(race.x, race.z, race)) setBigMap(false); });
+      return button;
+    }));
+  }
+  function setBigMap(open) { big.hidden = !open; if (open) { setTeleport(false); listRaces(); drawBigMap(); } onMapWindow(open); }
   mapCanvas.addEventListener("click", () => setBigMap(true));
   big.querySelector("[data-close]").addEventListener("click", () => setBigMap(false));
   big.querySelectorAll("[data-zoom]").forEach((button) => button.addEventListener("click", () => {
@@ -89,6 +105,11 @@ export function createPhoneGps(scene, { track, onToast, mapId = "procedural-mega
     if (dragged) return;
     const box = bigCanvas.getBoundingClientRect();
     const px = (event.clientX - box.left) * 1000 / box.width, py = (event.clientY - box.top) * 1000 / box.height;
+    if (teleporting) {
+      // The map picture is 1000 m square and centred on the city origin.
+      if (onTeleport((px - 500) / view.zoom + view.x - 500, (py - 500) / view.zoom + view.y - 500)) setBigMap(false);
+      return;
+    }
     const hit = waypoints.findIndex((wp) => { const [x, y] = toBig(wp.pos.x, wp.pos.z); return Math.hypot(x - px, y - py) < 40; });
     if (hit < 0) return;
     selectWaypoint(hit);
