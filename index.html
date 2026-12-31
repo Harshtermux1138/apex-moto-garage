@@ -282,6 +282,7 @@
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
     import { createGarageRoom } from "./game/garage-room.mjs";
     import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
+    import { BIKES, BIKE_CATEGORIES, bikesIn } from "./game/bike-list.mjs";
     import { fitBike } from "./game/bike-fit.mjs";
     import { createRescue } from "./game/rescue.mjs";
     import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
@@ -290,28 +291,6 @@
     import { createRiderAccount } from "./game/rider-account.mjs";
 
     const BUCKET_BASE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/models` : "";
-    const BIKES = [
-      { id: 0, name: "Apex 400R", model: "race-sport-bike", baseHz: 36, price: 0, maxSpd: 36, accel: 17 },
-      { id: 1, name: "Vortex Street", model: "street-motorcycle", baseHz: 44, price: 4500, maxSpd: 44, accel: 21 },
-      { id: 2, name: "Phantom Tourer", model: "grand-touring-bike", baseHz: 52, price: 14000, maxSpd: 52, accel: 25 },
-      { id: 3, name: "Retro Cafe", model: "cafe-racer", baseHz: 40, price: 8000, maxSpd: 40, accel: 20 },
-      { id: 4, name: "Classic Cafe", model: "classic-cafe-racer", baseHz: 42, price: 11000, maxSpd: 42, accel: 22 },
-      { id: 5, name: "City Moped", model: "moped", base: "street-motorcycle", baseHz: 44, price: 2500, maxSpd: 34, accel: 16 },
-      { id: 6, name: "Metro Scooter", model: "scooter", base: "street-motorcycle", baseHz: 46, price: 3500, maxSpd: 36, accel: 17 },
-      { id: 7, name: "City Glide", model: "city-scooter", base: "street-motorcycle", baseHz: 48, price: 5500, maxSpd: 38, accel: 19 },
-      { id: 8, name: "Apex Dirt 250", model: "enduro-motorcycle", base: "street-motorcycle", baseHz: 42, price: 6500, maxSpd: 40, accel: 21 },
-      { id: 9, name: "Vintage 500", model: "vintage-motorcycle", base: "street-motorcycle", baseHz: 39, price: 7000, maxSpd: 41, accel: 20 },
-      { id: 10, name: "Night Cruiser", model: "cruiser-motorcycle", base: "grand-touring-bike", baseHz: 34, price: 9500, maxSpd: 42, accel: 20 },
-      { id: 11, name: "Road Chopper", model: "chopper", base: "grand-touring-bike", baseHz: 33, price: 10000, maxSpd: 43, accel: 21 },
-      { id: 12, name: "Low Rider", model: "long-low-chopper", base: "grand-touring-bike", baseHz: 32, price: 12500, maxSpd: 44, accel: 21 },
-      { id: 13, name: "Motocross Pro", model: "jump-dirt-bike", base: "street-motorcycle", baseHz: 46, price: 13000, maxSpd: 44, accel: 25 },
-      { id: 14, name: "Trail Explorer", model: "adventure-motorcycle", base: "grand-touring-bike", baseHz: 45, price: 17000, maxSpd: 47, accel: 23 },
-      { id: 15, name: "Grand Voyager", model: "touring-motorcycle", base: "grand-touring-bike", baseHz: 44, price: 19000, maxSpd: 49, accel: 23 },
-      { id: 16, name: "Interceptor", model: "police-motorcycle", base: "grand-touring-bike", baseHz: 48, price: 22000, maxSpd: 50, accel: 25 },
-      { id: 17, name: "Highway Patrol", model: "patrol-bike", base: "grand-touring-bike", baseHz: 47, price: 24000, maxSpd: 51, accel: 25 },
-      { id: 18, name: "Apex Sport 600", model: "sport-motorcycle", base: "race-sport-bike", baseHz: 54, price: 30000, maxSpd: 54, accel: 28 },
-      { id: 19, name: "Future X", model: "future-canopy-bike", base: "race-sport-bike", baseHz: 60, price: 40000, maxSpd: 58, accel: 30 }
-    ];
     const DNA_PROFILES = {
       apex: { name: "Track Apex", desc: "+Top Speed · Crisp Lean", spdMult: 1.09, accMult: 0.98, turnMult: 1.12, hzOffset: 5 },
       torque: { name: "Street Torque", desc: "+Launch · Punchy Exhaust", spdMult: 0.98, accMult: 1.18, turnMult: 1.02, hzOffset: -3 },
@@ -722,15 +701,16 @@
     let wheelParts = [];
     const loader = new GLTFLoader(), bikeCache = new Map();
     const BIKE_SCALE = 1.1;
-    let shownBike = null;
-    const missingBikes = new Set();
+    let shownBike = null, bikeCategory = "All";
     function seatRider(model) {
       if (!glbRider) return;
       glbRider.setPose(POSES[model]);
       glbRider.group.rotation.y = Math.PI;
       glbRider.group.scale.setScalar(BIKE_SCALE);
     }
-    function riderModel() { const spec = BIKES[state.bike] || BIKES[0]; return spec.base || spec.model; }
+    // Rivals need turning wheels, so a fitted download borrows the sport bike.
+    function riderModel() { const spec = BIKES[state.bike] || BIKES[0]; return spec.fit ? "race-sport-bike" : spec.model; }
+    function riderPose() { return (BIKES[state.bike] || BIKES[0]).pose; }
     function equipBike(id) {
       crash?.end();
       const spec = BIKES[id] || BIKES[0];
@@ -788,24 +768,19 @@
           }
         });
         bikeHolder.add(c);
-        if (isGlb) seatRider(spec.base || spec.model);
+        if (isGlb) seatRider(spec.pose);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
       mount(buildBike(state.paint ?? state.color), false);
-      // A bike whose own file is not uploaded yet shows its stand-in model.
-      const load = (name) => loader.load(`./glbs/${name}.glb`, (gltf) => {
+      loader.load(`./glbs/${spec.model}.glb`, (gltf) => {
         const drop = [];
         gltf.scene.traverse((ch) => { if (/_LOD[1-9]|^Puff|^Side_Stand/.test(ch.name)) drop.push(ch); });
         drop.forEach((ch) => ch.removeFromParent());
-        const model = spec.base && name === spec.model ? fitBike(THREE, gltf.scene) : gltf.scene;
+        const model = spec.fit ? fitBike(THREE, gltf.scene) : gltf.scene;
         model.scale.setScalar(BIKE_SCALE);
         model.rotation.y = Math.PI;
         bikeCache.set(id, model); if (shownBike === id) mount(model, true);
-      }, undefined, () => {
-        if (spec.base && name === spec.model) { missingBikes.add(name); load(spec.base); }
-        else showToast("BIKE MODEL FAILED TO LOAD", "#f87171");
-      });
-      load(missingBikes.has(spec.model) ? spec.base : spec.model);
+      }, undefined, () => showToast("BIKE MODEL FAILED TO LOAD", "#f87171"));
     }
     loader.load("./glbs/mint-animated-realistic-human.glb", (gltf) => {
       glbRider = createGlbRider(gltf.scene);
@@ -813,7 +788,7 @@
       riderGroup.clear(); riderGroup.add(glbRider.group);
       headPivot = glbRider.head;
       glbRider.setGear(state.look.jacket, state.look.helmet);
-      seatRider(riderModel());
+      seatRider(riderPose());
     });
     equipBike(state.bike);
 
@@ -1134,8 +1109,9 @@
         const currentDna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;
         const selectedTopSpeed = Math.round((currentBike.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * currentDna.spdMult * 3.6);
         const selectedAcceleration = Math.round((currentBike.accel + (state.eng - 1) * 2 + (state.ecu - 1) * 0.9 + (state.weight - 1) * 0.45) * currentDna.accMult);
-        tabBody.innerHTML = `<section class="garage-feature"><div class="garage-eyebrow">${currentBike.id === state.bike ? "CURRENT MOTORCYCLE" : "PREVIEW · NOT BOUGHT YET"}</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>Upgrade performance and switch motorcycles from your collection below.</p></section><div class="garage-bike-grid">${BIKES.map((b) => { const owned = state.owned.includes(b.id); const top = Math.round((b.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * (DNA_PROFILES[state.dna] || DNA_PROFILES.apex).spdMult * 3.6 * gearingScale(state.gearing).speed); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>APEX MOTORCYCLES · #${String(b.id + 1).padStart(2, "0")}</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : shownBike === b.id ? "PREVIEW" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span></div>${owned ? "" : `<button class="garage-action view" data-view="${b.id}" type="button">${shownBike === b.id ? "VIEWING" : "VIEW BIKE"}</button>`}<button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
+        tabBody.innerHTML = `<div class="garage-cats">${BIKE_CATEGORIES.map((c) => `<button type="button" data-cat="${c}" class="${c === bikeCategory ? "on" : ""}">${c} <small>${bikesIn(c).length}</small></button>`).join("")}</div><section class="garage-feature"><div class="garage-eyebrow">${currentBike.id === state.bike ? "CURRENT MOTORCYCLE" : "PREVIEW · NOT BOUGHT YET"}</div><h3>${currentBike.name}</h3>${[["TOP SPEED", Math.round(selectedTopSpeed * gearingScale(state.gearing).speed), " km/h", 320], ["ACCELERATION", Math.round(selectedAcceleration * gearingScale(state.gearing).accel), "", 55], ["BRAKING", 38 + (state.brk - 1) * 7, "", 101], ["CORNERING", Math.round((1.68 + state.dmp * 0.12) * currentDna.turnMult * steerScale(state.handling) * 30), "", 120]].map(([label, value, unit, max]) => `<div class="stat-row"><span>${label}</span><b>${value}${unit}</b><i><u style="width:${Math.min(100, Math.round(value / max * 100))}%"></u></i></div>`).join("")}<p>${currentBike.type} · ${currentBike.cc} cc · ${currentBike.hp} hp · ${currentBike.kg} kg</p></section><div class="garage-bike-grid">${bikesIn(bikeCategory).map((b) => { const owned = state.owned.includes(b.id); const top = Math.round((b.maxSpd + (state.eng - 1) * 3.2 + (state.exhaust - 1) * 0.85) * (DNA_PROFILES[state.dna] || DNA_PROFILES.apex).spdMult * 3.6 * gearingScale(state.gearing).speed); return `<article class="garage-bike-card ${state.bike === b.id ? "selected" : ""}"><div class="garage-bike-top"><div><small>${b.type.toUpperCase()} · ${b.cc} CC</small><h3>${b.name}</h3></div><span class="garage-owned">${state.bike === b.id ? "EQUIPPED" : owned ? "OWNED" : shownBike === b.id ? "PREVIEW" : "LOCKED"}</span></div><div class="garage-bike-stats"><span><b>${top}</b> km/h</span><span><b>${b.accel}</b> accel</span><span><b>${b.hp}</b> hp</span><span><b>${b.kg}</b> kg</span></div>${owned ? "" : `<button class="garage-action view" data-view="${b.id}" type="button">${shownBike === b.id ? "VIEWING" : "VIEW BIKE"}</button>`}<button class="garage-action" data-bike="${b.id}" type="button">${state.bike === b.id ? "CURRENT BIKE" : owned ? "SELECT BIKE" : "BUY · $" + b.price.toLocaleString()}</button></article>`; }).join("")}</div>`;
         const redraw = () => { const top = tabBody.scrollTop; renderTab(); tabBody.scrollTop = top; };
+        tabBody.querySelectorAll("[data-cat]").forEach((btn) => { btn.onclick = () => { bikeCategory = btn.dataset.cat; redraw(); }; });
         tabBody.querySelectorAll("[data-view]").forEach((btn) => { btn.onclick = () => { equipBike(Number(btn.dataset.view)); redraw(); }; });
         tabBody.querySelectorAll("[data-bike]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.bike), b = BIKES[id]; if (state.owned.includes(id)) { state.bike = id; equipBike(id); } else if (state.cash >= b.price) { state.cash -= b.price; state.owned.push(id); state.bike = id; equipBike(id); } else showToast("NOT ENOUGH CASH", "#f87171"); saveLocal(); redraw(); }; });
       } else if (activeTab === "paint") {
@@ -1150,7 +1126,7 @@
         tabBody.innerHTML = raceSystem.routes.map((r) => { const rec = state.records[r.record]; return `<div class="item"><div><b>${r.name}</b><small>Gold ${r.medals[0]}s · Silver ${r.medals[1]}s · Bronze ${r.medals[2]}s</small></div><span class="reward">${rec ? `${rec.time.toFixed(1)}s ${rec.medal || ""}` : "No time"}</span></div>`; }).join("") + `<div class="item"><div><b>Top Speed</b></div><span class="reward">${state.bestKmh} km/h</span></div>`;
       } else if (activeTab === "settings") {
         tabBody.innerHTML = `<div class="item"><div><b>Graphics Quality</b><small>Balanced protects mobile FPS · High sharpens the picture · Ultra raises render detail</small></div><button class="pill-btn" id="bQuality">${selectedQuality.toUpperCase()}</button></div><div class="item"><div><b>Engine Sound</b><small>Recorded engines or computer-made sound</small></div><button class="pill-btn" id="bSound">${state.engineMode === "synth" ? "Synth" : "Recorded"}</button></div><div class="item"><div><b>Anti-lock Brakes (ABS)</b><small>Prevents the brake model from exceeding tyre grip</small></div><button class="pill-btn" id="bAbs">${absEnabled ? "ON" : "OFF"}</button></div><div class="item"><div><b>Traction Control (TC)</b><small>Limits drive force when tyre grip is exceeded</small></div><button class="pill-btn" id="bTc">${tractionControlEnabled ? "ON" : "OFF"}</button></div><div class="garage-section-label">CONTROLS</div><div class="item"><div><b>Customise Controls</b><small>Move and resize the buttons</small></div><button class="pill-btn" id="bLayout">ADJUST</button></div><div class="garage-section-label">YOUR DATA</div><div class="item"><div><b>Privacy Policy</b><small>What the game saves and why</small></div><a class="pill-btn" href="./privacy.html" target="_blank" rel="noopener">OPEN</a></div><div class="item"><div><b>Delete My Data</b><small>Removes your progress and Rider ID</small></div><button class="pill-btn" id="bErase">DELETE</button></div><div class="garage-section-label">ACTIVE RACE WORLD</div><div class="item"><div><b>${selectedCity.name}</b><small>${selectedCity.id === "northport" ? "Snowy winter city with highways and plazas" : "Hilly downtown streets, towers, palm trees and street lamps"}</small></div><span class="reward">ACTIVE</span></div>`;
-        tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>"Downtown Los Angeles" by vinish.dev, CC BY 4.0 (map data: USGS, US Census Bureau) · Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0).</small></div></div>`);
+        tabBody.insertAdjacentHTML("beforeend", `<div class="garage-section-label">ABOUT THIS GAME</div><div class="item"><div><b>3D Model Credits</b><small>"Downtown Los Angeles" by vinish.dev, CC BY 4.0 (map data: USGS, US Census Bureau) · Bikes and guardrail by vinish.dev (CC BY 4.0), scaled and repainted. Engine loops "Motorbike - V-Twin Idle" and "Sport Bike Revs" by vinish.dev (CC BY 4.0). Effects from Mixkit. Rider by Mint, mint.gg (CC0). More motorcycles by vinish.dev (CC BY 4.0) and Mint (CC0). Commuter 125 from "125cc Naked Motorcycle" by drydoctoregg, Hyperion 1300 from "Generic_Bike_3DS" by Giimann, Heritage Custom from "Motorcycle" by Asim-ali (sketchfab.com, CC BY 4.0), all resized for this game.</small></div></div>`);
         document.getElementById("bLayout").onclick = () => { modal.classList.remove("open"); paused = true; layoutEditor.open(); };
         document.getElementById("bErase").onclick = async () => {
           if (!confirm("Delete your progress and Rider ID? This cannot be undone.")) return;
@@ -1295,7 +1271,7 @@
       scene, bikeRoot, bikePitchGroup, riderGroup, cam,
       ground: (p) => world.getGroundHeight(p.x, p.z, p.y) ?? groundY,
       getRider: () => glbRider,
-      reseat: () => seatRider(riderModel())
+      reseat: () => seatRider(riderPose())
     });
     let last = performance.now(), bonusCD = 0, hitCD = 0, safeTime = 0, hitCar = null;
     let terrainSampleAt = 0, terrainSideSampleAt = 0, terrainPitch = 0, terrainRoll = 0;

@@ -689,3 +689,8 @@ body.on-track #minimap { display: none !important; }
 #bigMap nav button{flex:1;width:auto;height:auto;padding:6px 4px;border-radius:10px;background:#1e293b;display:flex;flex-direction:column;gap:2px;font:700 12px system-ui}
 #bigMap nav small{color:#94a3b8;font-size:10px}
 .garage-bike-card .garage-action.view{background:#334155;margin-bottom:6px}
+.garage-cats{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;flex-shrink:0}
+.garage-cats button{flex:0 0 auto;border:1px solid #475569;background:#1e293b;color:#e2e8f0;border-radius:999px;padding:8px 12px;font:800 11px system-ui}
+.garage-cats button.on{background:#dc2626;border-color:#f87171}
+.garage-cats small{opacity:.7}
+.garage-bike-stats{flex-wrap:wrap;gap:4px 10px}

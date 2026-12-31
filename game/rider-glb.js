@@ -7,7 +7,11 @@ export const POSES = {
   "street-motorcycle": { hips: [0.93, -0.28], grip: [1.02, 0.36], peg: [0.42, -0.08] },
   "grand-touring-bike": { hips: [0.84, -0.24], grip: [0.98, 0.34], peg: [0.36, 0.06] },
   "cafe-racer": { hips: [0.92, -0.3], grip: [0.95, 0.42], peg: [0.4, -0.08] },
-  "classic-cafe-racer": { hips: [0.9, -0.34], grip: [0.9, 0.3], peg: [0.38, -0.12] }
+  "classic-cafe-racer": { hips: [0.9, -0.34], grip: [0.9, 0.3], peg: [0.38, -0.12] },
+  cruiser: { hips: [0.76, -0.34], grip: [1.05, 0.24], peg: [0.36, 0.42] },
+  chopper: { hips: [0.72, -0.5], grip: [1.14, 0.16], peg: [0.36, 0.66] },
+  dirt: { hips: [1.02, -0.24], grip: [1.18, 0.34], peg: [0.45, -0.05] },
+  scooter: { hips: [0.86, -0.3], grip: [1.04, 0.3], peg: [0.36, 0.16] }
 };
 
 // Colour each body part by the bone that moves it: leather jacket, riding
