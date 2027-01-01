@@ -47,8 +47,29 @@ test("desktop: game loads, starts and responds to riding controls", async ({ pag
   await expect(page.locator("#playBtn")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("01-desktop-lobby.png"), fullPage: true });
 
+  // The game attaches this handler after its module startup. Wait for that
+  // real readiness signal instead of racing the asynchronous initialization.
+  const startHandlerReady = await page.waitForFunction(
+    () => typeof document.querySelector("#playBtn")?.onclick === "function",
+    null,
+    { timeout: 30_000 }
+  ).then(() => true).catch(() => false);
+
   await page.locator("#playBtn").click();
-  await expect(page.locator("#lobby")).toBeHidden({ timeout: 20_000 });
+  await page.waitForTimeout(300);
+  const startState = await page.evaluate(() => ({
+    handlerReady: typeof document.querySelector("#playBtn")?.onclick === "function",
+    lobbyClasses: document.querySelector("#lobby")?.className ?? null,
+    lobbyDisplay: getComputedStyle(document.querySelector("#lobby")).display,
+    bootError: document.querySelector("#apex-boot-error")?.innerText ?? null
+  }));
+  await testInfo.attach("game-start-state.json", {
+    body: Buffer.from(JSON.stringify({ startHandlerReady, ...startState }, null, 2)),
+    contentType: "application/json"
+  });
+  await attachDiagnostics(testInfo, diagnostics);
+  expect(startHandlerReady, "game startup should register the RIDE NOW handler").toBe(true);
+  await expect(page.locator("#lobby")).toBeHidden({ timeout: 5_000 });
   await expect(page.locator("#c")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("02-desktop-riding.png"), fullPage: true });
 
@@ -80,8 +101,29 @@ test("mobile: game lobby and riding screen fit a phone-sized viewport", async ({
   await expect(page.locator("#playBtn")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("04-mobile-lobby.png"), fullPage: true });
 
+  // Match the desktop readiness check so slow phone-sized startup is not
+  // mistaken for a broken Play button.
+  const startHandlerReady = await page.waitForFunction(
+    () => typeof document.querySelector("#playBtn")?.onclick === "function",
+    null,
+    { timeout: 30_000 }
+  ).then(() => true).catch(() => false);
+
   await page.locator("#playBtn").click();
-  await expect(page.locator("#lobby")).toBeHidden({ timeout: 20_000 });
+  await page.waitForTimeout(300);
+  const startState = await page.evaluate(() => ({
+    handlerReady: typeof document.querySelector("#playBtn")?.onclick === "function",
+    lobbyClasses: document.querySelector("#lobby")?.className ?? null,
+    lobbyDisplay: getComputedStyle(document.querySelector("#lobby")).display,
+    bootError: document.querySelector("#apex-boot-error")?.innerText ?? null
+  }));
+  await testInfo.attach("game-start-state.json", {
+    body: Buffer.from(JSON.stringify({ startHandlerReady, ...startState }, null, 2)),
+    contentType: "application/json"
+  });
+  await attachDiagnostics(testInfo, diagnostics);
+  expect(startHandlerReady, "game startup should register the RIDE NOW handler").toBe(true);
+  await expect(page.locator("#lobby")).toBeHidden({ timeout: 5_000 });
   await expect(page.locator("#c")).toBeVisible();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: testInfo.outputPath("05-mobile-riding.png"), fullPage: true });
