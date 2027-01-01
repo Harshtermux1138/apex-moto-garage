@@ -285,6 +285,7 @@
     import { BIKES, BIKE_CATEGORIES, bikesIn } from "./game/bike-list.mjs";
     import { fitBike } from "./game/bike-fit.mjs";
     import { createSkidMarks } from "./game/skid-marks.mjs";
+    import { createViewDetail } from "./game/view-detail.mjs";
     import { createRescue } from "./game/rescue.mjs";
     import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
@@ -555,6 +556,7 @@
     scene.add(tireDust);
     let dustCursor = 0, dustClock = 0;
     const skidMarks = createSkidMarks(THREE, scene);
+    const viewDetail = createViewDetail(THREE, scene);
     function updateTireDust(dt, braking, input, speed) {
       // Rubber goes down on a hard stop or a wheelspin launch.
       const skidding = lobby.classList.contains("hidden") && !crash.active && Math.abs(pitch) < 0.05 && ((input.brake && speed > 8) || (input.gas && speed > 0.5 && speed < 9));
@@ -1729,7 +1731,10 @@
       if (modal.classList.contains("open") && modal.classList.contains("garage")) {
         if (dynoRun >= 0 && dynoRun < 1) { dynoRun = Math.min(1, dynoRun + dt / 4); drawDyno(dynoRun); }
         garageRoom.render(renderer, bikeHolder, plate, dt, { gear: state.look, spin: dynoRun >= 0 && dynoRun < 1 ? 8 + dynoRun * 30 : 0 });
-      } else renderer.render(scene, cam);
+      } else {
+        viewDetail.update(dt, cam, realismController.quality);
+        renderer.render(scene, cam);
+      }
       if (perfHud) {
         perfHudFrames++;
         if (now - perfHudLast >= 500) {
