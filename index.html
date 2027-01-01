@@ -263,7 +263,7 @@
     import { buildBike, buildRider } from "./game/models.js";
     import { createEngineSound } from "./game/sound.js";
     import { createCrash } from "./game/crash.js";
-    import { createGlbRider, POSES } from "./game/rider-glb.js?v=20270101-5";
+    import { createGlbRider, POSES } from "./game/rider-glb.js?v=20270101-6";
     import { createWeatherSystem } from "./game/weather.js";
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
@@ -523,6 +523,47 @@
     riderGroup.add(simpleRider.rider);
     bikePitchGroup.add(riderGroup);
     let headPivot = simpleRider.head, glbRider = null;
+
+    // Independent first-person forearms and gloves. These stay separate from
+    // riderGroup so the bike remains unobstructed when the body is hidden.
+    const firstPersonHands = new THREE.Group();
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x242832, roughness: 0.82 });
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.72 });
+    const knuckleMat = new THREE.MeshStandardMaterial({ color: 0x555d68, roughness: 0.5, metalness: 0.12 });
+    const addArmSegment = (a, b, radius, material) => {
+      const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+      const delta = end.clone().sub(start);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, delta.length(), 12), material);
+      mesh.position.copy(start).add(end).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+      mesh.castShadow = true;
+      firstPersonHands.add(mesh);
+      return mesh;
+    };
+    for (const side of [-1, 1]) {
+      const shoulder = [side * 0.22, 1.39, 0.12];
+      const elbow = [side * 0.34, 1.20, -0.19];
+      const wrist = [side * 0.32, 1.045, -0.43];
+      const palm = [side * 0.32, 1.025, -0.515];
+      addArmSegment(shoulder, elbow, 0.075, sleeveMat);
+      addArmSegment(elbow, wrist, 0.061, sleeveMat);
+      addArmSegment(wrist, palm, 0.052, gloveMat);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), gloveMat);
+      hand.position.set(...palm);
+      hand.scale.set(0.085, 0.052, 0.105);
+      hand.castShadow = true;
+      firstPersonHands.add(hand);
+      const knuckle = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.022, 0.055), knuckleMat);
+      knuckle.position.set(side * 0.32, 1.064, -0.535);
+      firstPersonHands.add(knuckle);
+      // Four short curled fingers wrap toward the grip.
+      for (let finger = 0; finger < 4; finger++) {
+        const x = side * (0.285 + finger * 0.023);
+        addArmSegment([x, 1.018, -0.55], [x, 0.985, -0.595], 0.012, gloveMat);
+      }
+    }
+    firstPersonHands.visible = false;
+    bikePitchGroup.add(firstPersonHands);
 
     const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 17, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.035, depthWrite: false, side: THREE.DoubleSide }));
     beamMesh.rotation.x = Math.PI / 2; beamMesh.position.set(0, 0.82, -9.2);
@@ -1708,6 +1749,7 @@
           // complete rig blocks the cockpit and bike. Separate first-person
           // hands need their own dedicated meshes before they can be shown.
           riderGroup.visible = false;
+          firstPersonHands.visible = true;
           if (cam.view?.enabled) cam.clearViewOffset();
           const headBack = 0.18;
           cam.position.set(
@@ -1723,6 +1765,7 @@
           );
         } else {
           riderGroup.visible = true;
+          firstPersonHands.visible = false;
           if (cam.view?.enabled) cam.clearViewOffset();
           // The camera swings round smoothly instead of jumping to a new angle.
           chaseYaw += Math.atan2(Math.sin(totalYaw - chaseYaw), Math.cos(totalYaw - chaseYaw)) * (1 - Math.exp(-7 * dt));
