@@ -27,6 +27,7 @@ jobs:
           node --check game/wheel-dynamics.mjs
           node --check game/crash-dynamics.mjs
           node --check game/input-state.mjs
+          node --check game/control-bindings.mjs
           node --check tests/ride-controls-integration.test.mjs
           node --check game/suspension.mjs
           node --check game/motorcycle-dynamics.mjs
