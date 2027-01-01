@@ -19,8 +19,8 @@ export const POSES = {
 const GEAR = [
   [/Hand|Thumb|Index|Middle|Ring|Little|Pinky/, 0x17181c],
   [/Foot|Toe/, 0x0d0e11],
-  [/Hips|UpperLeg|LowerLeg/, 0x2b2f3a],
-  [/Spine|Chest|Shoulder|UpperArm|LowerArm/, 0xd0141f]
+  [/UpperLeg|LowerLeg/, 0x2b2f3a],
+  [/Hips|Spine|Chest|Shoulder|UpperArm|LowerArm/, 0xd0141f]
 ];
 function paintGear(mesh, jacket = GEAR[3][1]) {
   const { skinIndex, skinWeight } = mesh.geometry.attributes;
