@@ -798,7 +798,7 @@
         bikeCache.set(id, model); if (shownBike === id) mount(model, true);
       }, undefined, () => showToast("BIKE MODEL FAILED TO LOAD", "#f87171"));
     }
-    loader.load("./glbs/mint-animated-realistic-human.glb", (gltf) => {
+    loader.load("./glbs/mint-animated-motorcycle-racer-character.glb", (gltf) => {
       glbRider = createGlbRider(gltf.scene);
       if (!glbRider) return;
       riderGroup.clear(); riderGroup.add(glbRider.group);
