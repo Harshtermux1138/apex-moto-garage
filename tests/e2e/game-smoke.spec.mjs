@@ -45,7 +45,7 @@ test("desktop: game loads, starts and responds to riding controls", async ({ pag
   await page.goto("/", { waitUntil: "domcontentloaded", timeout: 90_000 });
   await expect(page.locator("#c")).toBeVisible();
   await expect(page.locator("#playBtn")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("01-desktop-lobby.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("01-desktop-lobby.png"), fullPage: false });
 
   // The game attaches this handler after its module startup. Wait for that
   // real readiness signal instead of racing the asynchronous initialization.
@@ -55,7 +55,7 @@ test("desktop: game loads, starts and responds to riding controls", async ({ pag
     { timeout: 30_000 }
   ).then(() => true).catch(() => false);
 
-  await page.locator("#playBtn").click();
+  await page.locator("#playBtn").click({ noWaitAfter: true });
   await page.waitForTimeout(300);
   const startState = await page.evaluate(() => ({
     handlerReady: typeof document.querySelector("#playBtn")?.onclick === "function",
@@ -71,7 +71,7 @@ test("desktop: game loads, starts and responds to riding controls", async ({ pag
   expect(startHandlerReady, "game startup should register the RIDE NOW handler").toBe(true);
   await expect(page.locator("#lobby")).toBeHidden({ timeout: 5_000 });
   await expect(page.locator("#c")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("02-desktop-riding.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("02-desktop-riding.png"), fullPage: false });
 
   // Hold throttle briefly, then brake and steer. This tests real touch-button handlers.
   for (const selector of ["#gas", "#brake", "#left", "#right"]) {
@@ -87,7 +87,7 @@ test("desktop: game loads, starts and responds to riding controls", async ({ pag
 
   await page.locator("#camBtn").click();
   await page.waitForTimeout(500);
-  await page.screenshot({ path: testInfo.outputPath("03-desktop-controls-camera.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("03-desktop-controls-camera.png"), fullPage: false });
 
   await attachDiagnostics(testInfo, diagnostics);
 });
@@ -99,7 +99,7 @@ test("mobile: game lobby and riding screen fit a phone-sized viewport", async ({
   await page.goto("/", { waitUntil: "domcontentloaded", timeout: 90_000 });
   await expect(page.locator("#c")).toBeVisible();
   await expect(page.locator("#playBtn")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("04-mobile-lobby.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("04-mobile-lobby.png"), fullPage: false });
 
   // Match the desktop readiness check so slow phone-sized startup is not
   // mistaken for a broken Play button.
@@ -109,7 +109,7 @@ test("mobile: game lobby and riding screen fit a phone-sized viewport", async ({
     { timeout: 30_000 }
   ).then(() => true).catch(() => false);
 
-  await page.locator("#playBtn").click();
+  await page.locator("#playBtn").click({ noWaitAfter: true });
   await page.waitForTimeout(300);
   const startState = await page.evaluate(() => ({
     handlerReady: typeof document.querySelector("#playBtn")?.onclick === "function",
@@ -126,7 +126,7 @@ test("mobile: game lobby and riding screen fit a phone-sized viewport", async ({
   await expect(page.locator("#lobby")).toBeHidden({ timeout: 5_000 });
   await expect(page.locator("#c")).toBeVisible();
   await page.waitForTimeout(1200);
-  await page.screenshot({ path: testInfo.outputPath("05-mobile-riding.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("05-mobile-riding.png"), fullPage: false });
 
   // Check that core touch controls exist and are not accidentally removed from the DOM.
   for (const selector of ["#gas", "#brake", "#left", "#right", "#camBtn", "#resetBtn"]) {
