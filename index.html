@@ -263,7 +263,7 @@
     import { buildBike, buildRider } from "./game/models.js";
     import { createEngineSound } from "./game/sound.js";
     import { createCrash } from "./game/crash.js";
-    import { createGlbRider, POSES } from "./game/rider-glb.js?v=20270101-3";
+    import { createGlbRider, POSES } from "./game/rider-glb.js?v=20270101-4";
     import { createWeatherSystem } from "./game/weather.js";
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
@@ -1704,11 +1704,12 @@
         } else if (!lobby.classList.contains("hidden")) {
           const a = now * 0.00025; cam.position.set(bikeRoot.position.x + Math.sin(a) * 6.5, bikeRoot.position.y + 2.2, bikeRoot.position.z + Math.cos(a) * 6.5); cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.1, bikeRoot.position.z);
         } else if (camMode === "helmet") {
-          // True helmet POV: mount the camera at the rider's head position and
-          // hide the rider mesh so the helmet/body cannot obstruct the view.
-          riderGroup.visible = false;
+          // First-person riding POV: keep the rider rig rendered so the
+          // animated arms and gloves remain visible on the handlebars. Move
+          // the camera forward of the helmet to avoid clipping into the head.
+          riderGroup.visible = true;
           if (cam.view?.enabled) cam.clearViewOffset();
-          const headBack = 0.18;
+          const headBack = 0.48;
           cam.position.set(
             bikeRoot.position.x - Math.sin(totalYaw) * headBack,
             bikeRoot.position.y + 1.56 + Math.max(0, pitch) * 0.25,
