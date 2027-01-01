@@ -263,7 +263,7 @@
     import { buildBike, buildRider } from "./game/models.js";
     import { createEngineSound } from "./game/sound.js";
     import { createCrash } from "./game/crash.js";
-    import { createGlbRider, POSES } from "./game/rider-glb.js?v=20270101-7";
+    import { createGlbRider, POSES } from "./game/rider-glb.js?v=20270101-8";
     import { createWeatherSystem } from "./game/weather.js";
     import { createRealismController } from "./game/realism.js";
     import { stepBikeSpeed } from "./game/bike-physics.mjs";
@@ -632,7 +632,11 @@
 
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.35, 8), flameMat);
-    flame.rotation.x = Math.PI / 2; flame.position.set(0, 0.65, 1.5);
+    flame.rotation.x = Math.PI / 2;
+    // Rear-right exhaust outlet zone (forward is -Z); keep boost flame away
+    // from the tyres and wheels. This is the shared fallback exhaust location.
+    flame.position.set(0.24, 0.58, 0.98);
+    flame.scale.set(0.42, 0.72, 0.42);
     bikePitchGroup.add(flame);
     bikeRoot.add(bikePitchGroup); scene.add(bikeRoot);
 
@@ -1811,12 +1815,12 @@
           if (cam.view?.enabled) cam.clearViewOffset();
           // Cockpit POV: pull back and lower the camera so the fuel tank,
           // instrument cluster and both handlebars stay in the frame.
-          const cockpitBack = 0.64;
-          const cockpitPitch = THREE.MathUtils.clamp(lookPitch - 0.27, -0.62, 0.28);
+          const cockpitBack = 0.46;
+          const cockpitPitch = THREE.MathUtils.clamp(lookPitch - 0.43, -0.72, 0.18);
           cam.position.set(
-            bikeRoot.position.x - Math.sin(totalYaw) * cockpitBack,
-            bikeRoot.position.y + 1.34 + Math.max(0, pitch) * 0.18,
-            bikeRoot.position.z - Math.cos(totalYaw) * cockpitBack
+            bikeRoot.position.x + Math.sin(totalYaw) * cockpitBack,
+            bikeRoot.position.y + 1.48 + Math.max(0, pitch) * 0.12,
+            bikeRoot.position.z + Math.cos(totalYaw) * cockpitBack
           );
           cam.lookAt(
             cam.position.x - Math.sin(totalYaw) * 5,
