@@ -79,12 +79,7 @@ function buildArmour(bone) {
     piece(`${side}Foot`, new THREE.BoxGeometry(0.115, 0.075, 0.25), black, [0, -0.02, 0.06]);
     piece(`${side}Foot`, new THREE.BoxGeometry(0.125, 0.025, 0.265), sole, [0, -0.065, 0.06]);
   }
-  // Low-profile vertical back protector: replaces the oversized round pad
-  // and white bar that looked like a hole/attachment on the jacket.
-  const backPlate = gearMaterial(0x171d28, 0.72, 0.08);
-  const backAccent = gearMaterial(0x245a91, 0.48, 0.18);
-  piece("Chest", new THREE.CapsuleGeometry(0.047, 0.19, 4, 12), backPlate, [0, 0.025, -0.155]);
-  piece("Chest", new THREE.CapsuleGeometry(0.009, 0.14, 3, 8), backAccent, [0, 0.025, -0.204]);
+  // No added back pad: keep the rider's original jacket back unobstructed.
   return pieces;
 }
 
