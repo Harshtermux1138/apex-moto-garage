@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createInputState } from "../game/input-state.mjs";
 import { stepBikeSpeed } from "../game/bike-physics.mjs";
 import { stepBrakeSystem } from "../game/braking.mjs";
+import { controlForKey, steeringInput } from "../game/control-bindings.mjs";
 
 const dt = 1 / 60;
 
@@ -49,16 +50,38 @@ test("production input state drives braking and prevents reverse acceleration", 
   assert.equal(controls.values.brake, false, "pointer release should release the brake");
 });
 
-test("left and right production controls produce opposite steering inputs", () => {
+test("production keyboard bindings map throttle, brake and both steering directions", () => {
   const controls = createInputState(["gas", "brake", "left", "right"]);
-  const steer = () => Number(controls.values.left) - Number(controls.values.right);
-  controls.setKey("a", true);
-  assert.equal(steer(), 0, "unknown control names must not affect steering");
-  controls.setKey("left", true);
-  assert.equal(steer(), 1);
-  controls.setKey("left", false);
-  controls.pressPointer(42, "right");
-  assert.equal(steer(), -1);
+  for (const code of ["KeyW", "ArrowUp"]) {
+    const name = controlForKey(code);
+    assert.equal(name, "gas");
+    controls.setKey(name, true);
+    assert.equal(controls.values.gas, true);
+    controls.setKey(name, false);
+  }
+  for (const code of ["KeyS", "ArrowDown"]) {
+    const name = controlForKey(code);
+    assert.equal(name, "brake");
+    controls.setKey(name, true);
+    assert.equal(controls.values.brake, true);
+    controls.setKey(name, false);
+  }
+  controls.setKey(controlForKey("KeyA"), true);
+  assert.equal(steeringInput(controls.values), 1, "A should steer left");
+  controls.setKey(controlForKey("KeyA"), false);
+  controls.setKey(controlForKey("KeyD"), true);
+  assert.equal(steeringInput(controls.values), -1, "D should steer right");
+  controls.setKey(controlForKey("KeyD"), false);
+  assert.equal(steeringInput(controls.values), 0, "released steering controls should return to neutral");
+});
+
+test("touch steering pointers can switch direction without leaving a stuck input", () => {
+  const controls = createInputState(["left", "right"]);
+  controls.pressPointer(42, "left");
+  assert.equal(steeringInput(controls.values), 1);
   controls.releasePointer(42);
-  assert.equal(steer(), 0);
+  controls.pressPointer(42, "right");
+  assert.equal(steeringInput(controls.values), -1);
+  controls.releasePointer(42);
+  assert.equal(steeringInput(controls.values), 0);
 });
