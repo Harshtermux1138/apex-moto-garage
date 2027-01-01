@@ -436,8 +436,9 @@
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     const realismController = createRealismController(renderer);
-    const savedQuality = safeLocalStorageGet("apex_quality");
-    let selectedQuality = savedQuality === "ultra" ? "ultra" : savedQuality === "high" ? "high" : "balanced";
+    // A new key, so everyone starts on High once and their later choice is kept.
+    const savedQuality = safeLocalStorageGet("apex_graphics");
+    let selectedQuality = savedQuality === "ultra" ? "ultra" : savedQuality === "balanced" ? "balanced" : "high";
     const qualityPreset = { balanced: "low", high: "high", ultra: "ultra" };
     realismController.setQuality(qualityPreset[selectedQuality]);
     // Keep one authored world resident at a time for mobile memory and GPU safety.
@@ -1153,7 +1154,7 @@
         document.getElementById("bQuality").onclick = () => {
           const modes = ["balanced", "high", "ultra"];
           selectedQuality = modes[(modes.indexOf(selectedQuality) + 1) % modes.length];
-          safeLocalStorageSet("apex_quality", selectedQuality);
+          safeLocalStorageSet("apex_graphics", selectedQuality);
           realismController.setQuality(qualityPreset[selectedQuality]);
           renderTab();
           showToast("GRAPHICS · " + selectedQuality.toUpperCase(), "#38bdf8");
@@ -1411,7 +1412,7 @@
       }
       // Feed the real display-frame interval (not the simulation's 50 ms clamp)
       // into adaptive quality so 90/120 Hz devices are measured correctly.
-      realismController.sample(frameMs, now, !document.hidden);
+      // The rider's graphics choice stays put; it is no longer lowered automatically.
       if (!paused && !appBackgrounded && crash.active) stepCrash(dt, now);
       else if (!paused && !appBackgrounded) {
         const spec = BIKES[state.bike] || BIKES[0], dna = DNA_PROFILES[state.dna] || DNA_PROFILES.apex;

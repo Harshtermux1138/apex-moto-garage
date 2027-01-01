@@ -17,7 +17,7 @@ void main() {
   vec3 colour = texture2D(tColor, vUv).rgb;
 
   // Depth of field: only the far distance softens.
-  float soft = smoothstep(90.0, 450.0, depth) * step(depth, far * 0.98) * 1.5;
+  float soft = smoothstep(60.0, 300.0, depth) * step(depth, far * 0.98) * 2.5;
   if (soft > 0.05) {
     vec2 o = texel * soft;
     colour = (colour + texture2D(tColor, vUv + vec2(o.x, o.y)).rgb + texture2D(tColor, vUv - vec2(o.x, o.y)).rgb
@@ -50,9 +50,14 @@ void main() {
   if (depth < far * 0.98) {
     vec4 world = inverseViewProjection * vec4(vUv * 2.0 - 1.0, texture2D(tDepth, vUv).x * 2.0 - 1.0, 1.0);
     float height = max(world.y / world.w - (camY - 3.0), 0.0);
-    float amount = (1.0 - exp(-max(depth - 40.0, 0.0) * 0.0016)) * exp(-height * 0.045);
-    colour = mix(colour, haze, amount * 0.45);
+    float amount = (1.0 - exp(-max(depth - 30.0, 0.0) * 0.003)) * exp(-height * 0.045);
+    colour = mix(colour, haze, amount * 0.6);
   }
+
+  // Camera look: richer colour, warm sunlight and darker corners.
+  float luma = dot(colour, vec3(0.2126, 0.7152, 0.0722));
+  colour = max(mix(vec3(luma), colour, 1.18), 0.0) * vec3(1.06, 1.0, 0.94);
+  colour *= 1.0 - 0.35 * smoothstep(0.35, 0.8, length(vUv - 0.5));
 
   gl_FragColor = vec4(colour, 1.0);
   #include <tonemapping_fragment>
@@ -112,7 +117,11 @@ export function createEffects(THREE, renderer, scene, light) {
     });
   }
 
+  const ambient = scene.environmentIntensity;
+
   function setShadows(enabled) {
+    // Less fill light, so sunlit and shaded sides are clearly different.
+    scene.environmentIntensity = enabled ? ambient * 0.6 : ambient;
     renderer.shadowMap.enabled = enabled;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     // Materials must be rebuilt when shadows are switched on or off.
@@ -150,7 +159,7 @@ export function createEffects(THREE, renderer, scene, light) {
       u.tColor.value = target.texture; u.tDepth.value = target.depthTexture;
       u.texel.value.set(1 / size.x, 1 / size.y);
       u.near.value = camera.near; u.far.value = camera.far; u.camY.value = camera.position.y;
-      u.blur.value = Math.min(0.045, Math.max(0, Math.abs(speed) - 18) * 0.0013);
+      u.blur.value = Math.min(0.075, Math.max(0, Math.abs(speed) - 10) * 0.0025);
       u.ao.value = quality === "ultra" ? 0.5 : 0;
       u.inverseViewProjection.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
       if (scene.fog) u.haze.value.copy(scene.fog.color);
