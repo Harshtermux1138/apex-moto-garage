@@ -49,9 +49,9 @@ test("first-person cockpit keeps the bike visible, shows independent hands and l
   assert.ok(html.includes("riderGroup.visible = false;"));
   assert.ok(html.includes("firstPersonHands.visible = true;"));
   assert.ok(html.includes("bikeDashboard.visible = true;"));
-  assert.ok(html.includes("const cockpitBack = 0.64;"));
-  assert.ok(html.includes("bikeRoot.position.y + 1.34"));
-  assert.ok(html.includes("cockpitPitch = THREE.MathUtils.clamp(lookPitch - 0.27"));
+  assert.ok(html.includes("const cockpitBack = 0.46;"));
+  assert.ok(html.includes("bikeRoot.position.y + 1.48"));
+  assert.ok(html.includes("cockpitPitch = THREE.MathUtils.clamp(lookPitch - 0.43"));
   assert.ok(html.includes("new THREE.CanvasTexture(bikeDashCanvas)"));
   assert.ok(html.includes("function drawBikeDashboard(rpmRatio, kmh)"));
   assert.ok(html.includes("drawBikeDashboard(smoothedRpm, kmh)"));
