@@ -42,3 +42,13 @@ test("mobile renderer remains capped and starts at safe low quality", () => {
   assert.match(realism, /low: \{ scale: 1, maxDpr: 1\.3, shadows: false \}/);
   assert.match(realism, /const baseline = isMobile\s*\?\s*"low"/);
 });
+
+
+test("helmet camera is a true unobstructed POV with single-applied look yaw and working zoom", () => {
+  assert.match(html, /riderGroup\.visible = false;\s*if \(cam\.view\?\.enabled\) cam\.clearViewOffset\(\);/);
+  assert.match(html, /bikeRoot\.position\.y \+ 1\.56/);
+  assert.match(html, /cam\.lookAt\([\s\S]*cam\.position\.x - Math\.sin\(totalYaw\) \* 5/);
+  assert.doesNotMatch(html, /const fpYaw = totalYaw \+ lookYaw/);
+  assert.match(html, /THREE\.MathUtils\.lerp\(lookYaw, camSet\.fpYaw/);
+  assert.match(html, /62 \/ camSet\.fpZoom/);
+});
