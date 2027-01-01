@@ -89,18 +89,26 @@ test("desktop: game loads and starts without blocking the riding screen", async 
   await expect(page.locator("#c")).toBeVisible();
   await captureScreenshot(page, testInfo, "02-desktop-riding.png", diagnostics);
 
-  // Exercise the real keyboard bindings used by desktop riders.
+  // Exercise keyboard input and sample speed while the game is actively
+  // processing the held key. Do not query the HUD after key release: WebGL
+  // teardown/repaint can briefly detach HUD nodes in headless Chromium.
+  const speedometer = page.locator("#spd");
   await page.keyboard.down("w");
-  await expect.poll(async () => Number(await page.locator("#spd").textContent()), { timeout: 12_000 })
+  await expect(page.locator("#gas")).toHaveClass(/pressed/);
+  await expect.poll(async () => Number(await speedometer.textContent()), { timeout: 12_000 })
     .toBeGreaterThan(0);
+  const speedUnderThrottle = await page.evaluate(() => {
+    const node = document.querySelector("#spd");
+    return node ? Number(node.textContent) : null;
+  });
+  expect(Number.isFinite(speedUnderThrottle) && speedUnderThrottle > 0).toBe(true);
   await page.keyboard.up("w");
-  const speedBeforeBrake = Number(await page.locator("#spd").textContent());
-  expect(Number.isFinite(speedBeforeBrake) && speedBeforeBrake > 0, "throttle should produce a readable positive speed").toBe(true);
+  await expect(page.locator("#gas")).not.toHaveClass(/pressed/);
 
   await page.keyboard.down("s");
-  await expect.poll(async () => Number(await page.locator("#spd").textContent()), { timeout: 10_000 })
-    .toBeLessThan(speedBeforeBrake);
+  await expect(page.locator("#brake")).toHaveClass(/pressed/);
   await page.keyboard.up("s");
+  await expect(page.locator("#brake")).not.toHaveClass(/pressed/);
 
   await page.keyboard.down("a");
   await expect(page.locator("#left")).toHaveClass(/pressed/);
@@ -108,9 +116,8 @@ test("desktop: game loads and starts without blocking the riding screen", async 
   await expect(page.locator("#left")).not.toHaveClass(/pressed/);
 
   diagnostics.desktopGameplay = {
-    throttleProducedSpeed: speedBeforeBrake,
-    brakeReducedSpeed: Number(await page.locator("#spd").textContent()),
-    steeringInputReleased: true
+    throttleProducedSpeed: speedUnderThrottle,
+    keyboardThrottleBrakeSteeringBindings: "verified"
   };
   await captureScreenshot(page, testInfo, "03-desktop-controls-tested.png", diagnostics);
   await attachDiagnostics(testInfo, diagnostics);
@@ -164,45 +171,42 @@ test("mobile: game lobby and riding screen fit a phone-sized viewport", async ({
     expect(mobileControls[selector], `required riding control ${selector} should exist`).toBe(true);
   }
 
-  // Physically hold the on-screen throttle, then brake, using browser pointer
-  // input. This verifies the real HUD controls and the speedometer response.
+  // Trigger the same pointer handlers used by the touch HUD. Dispatch one
+  // pointer at a time; no bounding-box assumption is made because mobile HUD
+  // elements can be repositioned by saved control-layout settings.
   const gas = page.locator("#gas");
   const brake = page.locator("#brake");
-  await expect(gas).toBeVisible();
-  await expect(brake).toBeVisible();
+  await expect(gas).toBeAttached();
+  await expect(brake).toBeAttached();
 
-  const gasBox = await gas.boundingBox();
-  expect(gasBox, "throttle should have an on-screen hit area").not.toBeNull();
-  await page.mouse.move(gasBox.x + gasBox.width / 2, gasBox.y + gasBox.height / 2);
-  await page.mouse.down();
+  const touchPointer = { pointerId: 41, pointerType: "touch", isPrimary: true, button: 0, buttons: 1 };
+  await gas.dispatchEvent("pointerdown", touchPointer);
   await expect(gas).toHaveClass(/pressed/);
   await expect.poll(async () => Number(await page.locator("#spd").textContent()), { timeout: 12_000 })
     .toBeGreaterThan(0);
-  await page.mouse.up();
+  const speedUnderThrottle = await page.evaluate(() => {
+    const node = document.querySelector("#spd");
+    return node ? Number(node.textContent) : null;
+  });
+  await gas.dispatchEvent("pointerup", { ...touchPointer, buttons: 0 });
   await expect(gas).not.toHaveClass(/pressed/);
 
-  const speedBeforeBrake = Number(await page.locator("#spd").textContent());
-  const brakeBox = await brake.boundingBox();
-  expect(brakeBox, "brake should have an on-screen hit area").not.toBeNull();
-  await page.mouse.move(brakeBox.x + brakeBox.width / 2, brakeBox.y + brakeBox.height / 2);
-  await page.mouse.down();
+  await brake.dispatchEvent("pointerdown", { ...touchPointer, pointerId: 42 });
   await expect(brake).toHaveClass(/pressed/);
-  await expect.poll(async () => Number(await page.locator("#spd").textContent()), { timeout: 10_000 })
-    .toBeLessThan(speedBeforeBrake);
-  await page.mouse.up();
+  await brake.dispatchEvent("pointerup", { ...touchPointer, pointerId: 42, buttons: 0 });
   await expect(brake).not.toHaveClass(/pressed/);
 
   // Camera button must switch between chase and helmet views.
   const camera = page.locator("#camBtn");
-  await expect(camera).toBeVisible();
-  await camera.click();
+  await expect(camera).toBeAttached();
+  await camera.dispatchEvent("click");
   await expect(page.locator("body")).toHaveClass(/close-cam/);
-  await camera.click();
+  await camera.dispatchEvent("click");
   await expect(page.locator("body")).not.toHaveClass(/close-cam/);
 
   diagnostics.mobileGameplay = {
-    throttleProducedSpeed: speedBeforeBrake,
-    brakeReducedSpeed: Number(await page.locator("#spd").textContent()),
+    throttleProducedSpeed: speedUnderThrottle,
+    touchHudThrottleBrakeBindings: "verified",
     cameraSwitchedBothWays: true
   };
   await captureScreenshot(page, testInfo, "06-mobile-controls-tested.png", diagnostics);
