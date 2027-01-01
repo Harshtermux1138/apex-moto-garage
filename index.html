@@ -991,8 +991,8 @@
     document.getElementById("fsBtn").onclick = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {} };
 
     // The rider's own chase-camera angle, kept on this device.
-    const CAM_DEFAULT = { dist: 4.35, height: 1.38, view: 62 };
-    const CAM_SLIDERS = [["dist", "Distance", 2.6, 9, 0.05], ["height", "Height", 0.3, 4, 0.02], ["view", "Wide angle", 48, 85, 1]];
+    const CAM_DEFAULT = { dist: 4.35, height: 1.38, view: 62, fpPitch: 0.04, fpYaw: 0, fpZoom: 1.15, fpSensitivity: 0.008 };
+    const CAM_SLIDERS = [["dist", "Chase distance", 2.6, 9, 0.05], ["height", "Chase height", 0.3, 4, 0.02], ["view", "Chase field of view", 48, 85, 1], ["fpPitch", "First-person vertical angle", -0.35, 0.7, 0.01], ["fpYaw", "First-person horizontal angle", -1.2, 1.2, 0.01], ["fpZoom", "First-person zoom", 0.75, 1.8, 0.01], ["fpSensitivity", "Look sensitivity", 0.002, 0.02, 0.001]];
     const camSet = { ...CAM_DEFAULT };
     try {
       const kept = JSON.parse(localStorage.getItem("apex_camera")) || {};
@@ -1002,15 +1002,15 @@
     cameraPanel.id = "cameraPanel";
     cameraPanel.innerHTML = `<b>CAMERA ANGLE</b>${CAM_SLIDERS.map(([key, label, min, max, step]) => `<label>${label}<input type="range" data-cam="${key}" min="${min}" max="${max}" step="${step}" value="${camSet[key]}"></label>`).join("")}<button type="button">Reset camera</button>`;
     const keepCamera = () => { try { localStorage.setItem("apex_camera", JSON.stringify(camSet)); } catch {} };
-    cameraPanel.addEventListener("input", (e) => { camSet[e.target.dataset.cam] = Number(e.target.value); keepCamera(); });
+    cameraPanel.addEventListener("input", (e) => { const key = e.target.dataset.cam; camSet[key] = Number(e.target.value); if (key === "fpPitch" && camMode === "helmet") lookPitch = camSet.fpPitch; if (key === "fpYaw" && camMode === "helmet") lookYaw = camSet.fpYaw; keepCamera(); });
     cameraPanel.querySelector("button").onclick = () => {
       Object.assign(camSet, CAM_DEFAULT); keepCamera();
       cameraPanel.querySelectorAll("input").forEach((input) => (input.value = camSet[input.dataset.cam]));
     };
-    let camMode = "chase", lookYaw = 0, lookPitch = 0.24, lookPid = null, lastX = 0, lastY = 0;
-    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04; if (camMode === "chase") cam.clearViewOffset(); document.body.classList.toggle("close-cam", camMode === "helmet"); showToast(camMode === "helmet" ? "CLOSE CAM" : "CHASE CAM", "#38bdf8"); };
+    let camMode = "chase", lookYaw = 0, lookPitch = camSet.fpPitch, lookPid = null, lastX = 0, lastY = 0;
+    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = camSet.fpYaw; lookPitch = camMode === "chase" ? 0.24 : camSet.fpPitch; if (camMode === "chase") cam.clearViewOffset(); document.body.classList.toggle("close-cam", camMode === "helmet"); showToast(camMode === "helmet" ? "CLOSE CAM" : "CHASE CAM", "#38bdf8"); };
     document.getElementById("lookZone").addEventListener("pointerdown", (e) => { if (lookPid === null) { lookPid = e.pointerId; lastX = e.clientX; lastY = e.clientY; } });
-    window.addEventListener("pointermove", (e) => { if (e.pointerId !== lookPid) return; lookYaw -= (e.clientX - lastX) * 0.008; lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.08, 0.85); lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("pointermove", (e) => { if (e.pointerId !== lookPid) return; lookYaw -= (e.clientX - lastX) * camSet.fpSensitivity; lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * camSet.fpSensitivity * 0.75, -0.35, 0.7); if (camMode === "helmet") { camSet.fpPitch = lookPitch; camSet.fpYaw = lookYaw; keepCamera(); } lastX = e.clientX; lastY = e.clientY; });
     const releaseLook = (e) => { if (e.pointerId === lookPid) lookPid = null; };
     window.addEventListener("pointerup", releaseLook); window.addEventListener("pointercancel", releaseLook);
 
@@ -1707,11 +1707,11 @@
           // Close rider view: the whole rider, the handlebar and a little of the
           // tank. It is fixed to the bike so speed never changes the framing.
           riderGroup.visible = true;
-          const back = 1.15;
+          const back = camSet.fpZoom;
           // Lift the picture so the handlebar clears the meters.
           if (!cam.view?.enabled) cam.setViewOffset(cam.aspect, 1, 0, 0.14, cam.aspect, 1);
           cam.position.set(bikeRoot.position.x + Math.sin(totalYaw) * back, bikeRoot.position.y + 2.35 + Math.max(0, pitch) * 0.45, bikeRoot.position.z + Math.cos(totalYaw) * back);
-          cam.lookAt(cam.position.x - Math.sin(totalYaw) * 4, cam.position.y + Math.sin(lookPitch) * 4 - 1.46, cam.position.z - Math.cos(totalYaw) * 4);
+          const fpYaw = totalYaw + lookYaw;\n          cam.lookAt(cam.position.x - Math.sin(fpYaw) * 4, cam.position.y + Math.sin(lookPitch) * 4 - 1.46, cam.position.z - Math.cos(fpYaw) * 4);
         } else {
           riderGroup.visible = true;
           if (cam.view?.enabled) cam.clearViewOffset();
