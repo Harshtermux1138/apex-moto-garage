@@ -291,6 +291,7 @@
     import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
     import { rideEarnings } from "./game/earnings.mjs";
+    import { createGroundMarks } from "./game/ground-marks.mjs";
     import { createOnlineSystem } from "./game/online-system.mjs";
     import { createRiderAccount } from "./game/rider-account.mjs";
 
@@ -931,7 +932,7 @@
     const lightBtn = document.getElementById("lightBtn");
     function syncHeadlights() {
       const visible = shouldUseHeadlights({ manual: headlightsOn, map: state.map, isNight: world.isNight(), isRaining: world.isRaining() });
-      beamMesh.visible = visible;
+      beamMesh.visible = visible && (world.isNight() || world.isRaining());
       headlightLight.visible = visible;
     }
     lightBtn.onclick = () => { headlightsOn = !headlightsOn; syncHeadlights(); lightBtn.classList.toggle("active", headlightsOn); showToast(headlightsOn ? "BEAM ON" : "BEAM OFF", "#fde047"); };
@@ -1043,7 +1044,9 @@
     glowCtx.fillStyle = fade; glowCtx.fillRect(0, 0, 128, 128);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowCanvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03;
-    bikePitchGroup.add(plate); bikeRoot.add(glow);
+    bikePitchGroup.add(plate);
+    const groundMarks = createGroundMarks(THREE, scene, glow);
+    let chaseYaw = 0, rideSeconds = 0, stoppedFor = 0;
     function applyLook() {
       const g = plateCanvas.getContext("2d");
       g.fillStyle = "#f8fafc"; g.fillRect(0, 0, 256, 96);
@@ -1206,7 +1209,6 @@
     addEventListener("pointercancel", (e) => extraTaps.delete(e.pointerId), true);
     let reverseWait = 0;
     document.getElementById("hudBtn").onclick = () => { paused = true; layoutEditor.open(); };
-    let rideSeconds = 0, stoppedFor = 0;
     // Graphics choice, reachable straight from the menu.
     const graphicsBtn = document.createElement("button");
     graphicsBtn.id = "graphicsBtn"; graphicsBtn.type = "button"; graphicsBtn.className = "pill-btn";
@@ -1533,12 +1535,12 @@
             const targetRoll = THREE.MathUtils.clamp(
               Math.atan2(wheelHeights.right - wheelHeights.left, 0.56), -0.38, 0.38
             );
-            terrainRoll = THREE.MathUtils.lerp(terrainRoll, targetRoll, 0.5);
+            terrainRoll = THREE.MathUtils.lerp(terrainRoll, targetRoll, 0.3);
           }
         }
         const targetLean = calculateLeanAngle({ speed, yawRate, maxLean: 0.82 });
         bikeRoot.rotation.z = THREE.MathUtils.lerp(bikeRoot.rotation.z, targetLean + terrainRoll, 1 - Math.exp(-leanRate(state.handling) * dt));
-        bikeRoot.rotation.x = THREE.MathUtils.lerp(bikeRoot.rotation.x, terrainPitch, 1 - Math.exp(-12 * dt));
+        bikeRoot.rotation.x = THREE.MathUtils.lerp(bikeRoot.rotation.x, terrainPitch, 1 - Math.exp(-9 * dt));
         glbRider?.updateRide({ lean: bikeRoot.rotation.z, speed, steer, braking: input.brake, wheelie: pitch, longitudinalAcceleration, dt });
         const previousBikeX = bikeRoot.position.x, previousBikeZ = bikeRoot.position.z;
         const racing = Boolean(trackMode?.active);
@@ -1713,9 +1715,13 @@
         } else {
           riderGroup.visible = true;
           if (cam.view?.enabled) cam.clearViewOffset();
-          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * camSet.dist * Math.cos(lookPitch), bikeRoot.position.y + camSet.height + Math.sin(lookPitch) * camSet.dist, bikeRoot.position.z + Math.cos(totalYaw) * camSet.dist * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
+          // The camera swings round smoothly instead of jumping to a new angle.
+          chaseYaw += Math.atan2(Math.sin(totalYaw - chaseYaw), Math.cos(totalYaw - chaseYaw)) * (1 - Math.exp(-7 * dt));
+          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(chaseYaw) * camSet.dist * Math.cos(lookPitch), bikeRoot.position.y + camSet.height + Math.sin(lookPitch) * camSet.dist, bikeRoot.position.z + Math.cos(chaseYaw) * camSet.dist * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.72, bikeRoot.position.z);
+          if (nitro) { cam.position.x += Math.sin(now * 0.071) * 0.018; cam.position.y += Math.sin(now * 0.093) * 0.014; }
         }
+        groundMarks.update(bikeRoot, yaw, terrainPitch, terrainRoll);
 
         // The long-ride bonus ends after a crash or more than 5 seconds standing still.
         stoppedFor = speed > 1 ? 0 : stoppedFor + dt;

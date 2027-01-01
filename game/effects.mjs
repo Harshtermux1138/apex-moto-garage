@@ -64,6 +64,31 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// Breaks up flat colour on the city: patches of weathering and rougher or
+// glossier areas, worked out from world position so no new textures are needed.
+function weather(material) {
+  if (!material.isMeshStandardMaterial || material.transparent || material.userData.weathered) return;
+  material.userData.weathered = true;
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = "varying vec3 vWear;\n" + shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\n  vWear = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = `varying vec3 vWear;
+float wearHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float wearNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(wearHash(i), wearHash(i + vec3(1,0,0)), f.x), mix(wearHash(i + vec3(0,1,0)), wearHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(wearHash(i + vec3(0,0,1)), wearHash(i + vec3(1,0,1)), f.x), mix(wearHash(i + vec3(0,1,1)), wearHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+` + shader.fragmentShader
+      .replace("#include <color_fragment>", "#include <color_fragment>\n  float wear = wearNoise(vWear * 0.18) * 0.6 + wearNoise(vWear * 2.3) * 0.4;\n  diffuseColor.rgb *= 0.82 + wear * 0.34;")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + (wearNoise(vWear * 0.7) - 0.5) * 0.35, 0.05, 1.0);");
+  };
+  material.customProgramCacheKey = () => "weathered";
+  material.needsUpdate = true;
+}
+
 const fancy = (quality) => quality === "high" || quality === "ultra";
 
 function patternTexture(THREE, kind) {
@@ -114,6 +139,7 @@ export function createEffects(THREE, renderer, scene, light) {
       const ground = /^(Ground|RoadBlock)|road|terrain/i.test(mesh.name);
       mesh.receiveShadow = true;
       mesh.castShadow = !ground && !mesh.material?.transparent;
+      for (let up = mesh.parent; up; up = up.parent) if (up.name === "apex-real-city-world") { [].concat(mesh.material).forEach(weather); break; }
     });
   }
 

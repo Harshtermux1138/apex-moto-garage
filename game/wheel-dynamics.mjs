@@ -28,6 +28,8 @@ export function stepWheelAngularVelocity(previousOmega = 0, {
     + (speed >= 0 ? driveAngularAcceleration : -driveAngularAcceleration)
     - brakeAngularAcceleration;
   omega += angularAcceleration * step;
+  // A brake can only slow a wheel: on a stopped bike it holds it still.
+  if (pressure > 0 && Math.abs(targetOmega) < 0.5) omega = targetOmega;
   const maxOmega = Math.abs(targetOmega) + 24;
   omega = clamp(omega, -maxOmega, maxOmega);
   const slipRatio = (omega * radius - speed) / Math.max(1, Math.abs(speed));
