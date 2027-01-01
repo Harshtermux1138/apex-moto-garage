@@ -41,7 +41,9 @@ function paintGear(mesh, jacket = GEAR[3][1]) {
 
 const gearMaterial = (color, roughness = 0.45, metalness = 0.15) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-// A full-face helmet: shell, dark visor, chin guard, centre stripe and spoiler.
+// A full-face helmet: shell, dark visor, chin guard and centre stripe.
+// Keep the rear of the helmet clean; the former black spoiler read as a
+// separate round object sitting on the rider's upper back in the chase camera.
 function buildHelmet() {
   const helmet = new THREE.Group();
   const paint = gearMaterial(0xc1121f, 0.18, 0.4), black = gearMaterial(0x101216, 0.5);
@@ -53,9 +55,7 @@ function buildHelmet() {
   chin.rotation.x = Math.PI / 2; chin.position.set(0, -0.078, 0.045);
   const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.157, 0.012, 8, 32, Math.PI * 1.15), gearMaterial(0xf4f5f7, 0.3));
   stripe.rotation.y = Math.PI / 2; stripe.scale.set(1.12, 1.02, 1);
-  const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.07), black);
-  spoiler.position.set(0, 0.035, -0.175); spoiler.rotation.x = 0.35;
-  helmet.add(shell, visor, chin, stripe, spoiler);
+  helmet.add(shell, visor, chin, stripe);
   helmet.userData.paint = paint;
   return helmet;
 }
