@@ -93,7 +93,7 @@ body.steer-gyro .arrow-row,body.steer-gyro #joyWrap{display:none}
 #toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-weight:900;font-size:17px;letter-spacing:1.2px;text-transform:uppercase;color:#fde047;text-shadow:0 3px 16px rgba(0,0,0,.95);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap;z-index:20}
 #toast.show{opacity:1}
 #raceHud,#comboHud,#gpsHud{position:fixed;left:50%;transform:translateX(-50%);background:rgba(10,14,22,.92);border:1px solid rgba(56,189,248,.5);color:#e0f2fe;padding:5px 14px;border-radius:999px;font-size:10px;font-weight:800;display:none;white-space:nowrap;pointer-events:none;z-index:12}
-#raceHud{top:52px}#comboHud{top:80px;border-color:rgba(250,204,21,.65);color:#fef08a}#gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
+#raceHud{top:calc(env(safe-area-inset-top,0px) + 10px);left:auto;right:10px;transform:none;max-width:min(62vw,420px);overflow:hidden;text-overflow:ellipsis;border-radius:12px;text-align:right}#comboHud{top:80px;border-color:rgba(250,204,21,.65);color:#fef08a}#gpsHud{top:108px;border-color:rgba(52,211,153,.6);color:#a7f3d0}
 #raceHud.show,#comboHud.show,#gpsHud.show{display:block}
 
 body.hud-hidden .left-rail,body.hud-hidden .right-rail,body.hud-hidden .wallet-row,body.hud-hidden .light-btn,body.hud-hidden .tach-wrap,body.hud-hidden #raceHud,body.hud-hidden #comboHud,body.hud-hidden #gpsHud,body.hud-hidden #toast,body.hud-hidden .top-group:first-child > :not(#hideUiBtn):not(#stealthDriveBtn),body.hud-hidden .top-group:last-child{display:none!important}
@@ -257,7 +257,7 @@ body.hud-hidden #riderTag,body.hud-hidden #xpPop{display:none!important}
 .right-rail .r-btn{width:34px;height:34px;flex:0 0 34px}
 .right-rail .light-rail-btn{border-color:rgba(250,204,21,.5)}
 #minimap{top:101px!important;right:9px!important;left:auto!important;width:66px!important;height:66px!important;z-index:6!important}
-#raceHud{top:102px}
+#raceHud{top:calc(env(safe-area-inset-top,0px) + 10px);right:8px;left:auto;transform:none;max-width:58vw}
 #comboHud{top:128px}
 #gpsHud{top:154px}
 .wallet-row{top:104px;bottom:auto;left:9px;z-index:8;gap:5px}
@@ -298,7 +298,7 @@ body.hud-hidden .top-group:last-child{display:none!important}
   .wallet-row{top:96px;left:6px;gap:3px}
   .cash-pill{height:31px;padding:3px 6px;font-size:11px}
   .lvl-box{width:33px;height:31px}
-  #raceHud{top:130px}
+  #raceHud{top:calc(env(safe-area-inset-top,0px) + 10px);right:6px;left:auto;transform:none;max-width:55vw}
   #comboHud{top:154px}
   #gpsHud{top:178px}
   .steer-stack{left:6px;bottom:48px}
@@ -333,7 +333,7 @@ body.hud-hidden .top-group:last-child{display:none!important}
   .rail-btn.garage-rail-btn{width:50px;flex-basis:50px}
   .wallet-row{top:91px}
   #minimap{top:91px!important;width:52px!important;height:52px!important}
-  #raceHud{top:124px}
+  #raceHud{top:calc(env(safe-area-inset-top,0px) + 10px);right:6px;left:auto;transform:none;max-width:55vw}
   #comboHud{top:147px}
   #gpsHud{top:170px}
   .steer-stack{bottom:43px}
@@ -524,7 +524,7 @@ body.layout-edit :is(.x-enter-col,.steer-stack,.pedal-row,.shift-pads,#joyWrap,#
 .race-offer{position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;background:rgba(10,14,22,.94);border:1px solid #38bdf8;border-radius:999px;padding:6px 8px 6px 14px;color:#e0f2fe;font:800 12px system-ui,sans-serif;white-space:nowrap;pointer-events:auto}
 .race-offer[hidden],#raceQuit[hidden]{display:none}
 .race-offer [data-act="start"]{background:#22c55e;border-color:#22c55e;color:#052e16}
-#raceQuit{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 132px);transform:translateX(-50%);z-index:20;padding:5px 10px;font-size:9px;pointer-events:auto}
+#raceQuit{position:fixed;left:auto;right:10px;top:calc(env(safe-area-inset-top,0px) + 48px);transform:none;z-index:20;padding:7px 11px;font-size:10px;pointer-events:auto;box-shadow:0 3px 14px #0008}
 body:has(#lobby:not(.hidden)) :is(.race-offer,#raceQuit),body.hud-hidden #raceQuit,body.exploring :is(.race-offer,#raceQuit){display:none}
 
 /* The garage keeps the bike in view: the panel sits beside it, or below it. */
