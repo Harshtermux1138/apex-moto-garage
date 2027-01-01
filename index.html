@@ -290,6 +290,7 @@
     import { createRescue } from "./game/rescue.mjs";
     import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
+    import { rideEarnings } from "./game/earnings.mjs";
     import { createOnlineSystem } from "./game/online-system.mjs";
     import { createRiderAccount } from "./game/rider-account.mjs";
 
@@ -1205,10 +1206,23 @@
     addEventListener("pointercancel", (e) => extraTaps.delete(e.pointerId), true);
     let reverseWait = 0;
     document.getElementById("hudBtn").onclick = () => { paused = true; layoutEditor.open(); };
+    let rideSeconds = 0, stoppedFor = 0;
+    // Graphics choice, reachable straight from the menu.
+    const graphicsBtn = document.createElement("button");
+    graphicsBtn.id = "graphicsBtn"; graphicsBtn.type = "button"; graphicsBtn.className = "pill-btn";
+    const graphicsLabel = () => { graphicsBtn.textContent = "Graphics: " + selectedQuality.toUpperCase(); };
+    graphicsBtn.onclick = () => {
+      const modes = ["balanced", "high", "ultra"];
+      selectedQuality = modes[(modes.indexOf(selectedQuality) + 1) % modes.length];
+      safeLocalStorageSet("apex_graphics", selectedQuality);
+      realismController.setQuality(qualityPreset[selectedQuality]);
+      graphicsLabel();
+    };
+    graphicsLabel();
     createHudMenu({
       toggle: document.getElementById("menuBtn"),
       items: [["bikesRailBtn", "Garage"], ["mapRailBtn", "Map"], ["giftBtn", "Daily gift"], ["lightBtn", "Headlight"], ["gearModeBtn", "Auto / manual"], ["steerBtn", "Steering"], ["hudBtn", "Adjust HUD"], ["onlineHudBtn", "Online"], ["syncBtn", "Save"], ["lobbyOpenBtn", "Lobby"], ["fsBtn", "Full screen"], ["hideUiBtn", "Hide buttons"]],
-      extras: [document.getElementById("liveWeather"), cameraPanel]
+      extras: [graphicsBtn, document.getElementById("liveWeather"), cameraPanel]
     });
 
     const tachCanvas = document.getElementById("tachCanvas"), tctx = tachCanvas.getContext("2d");
@@ -1703,7 +1717,10 @@
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.72, bikeRoot.position.z);
         }
 
-        if (speed > 1 && lobby.classList.contains("hidden")) { state.cash += speed * dt * 2 * stuntSystem.getBoostMultiplier(); state.xp += speed * dt * 0.4; quests.add("distance", speed * dt); }
+        // The long-ride bonus ends after a crash or more than 5 seconds standing still.
+        stoppedFor = speed > 1 ? 0 : stoppedFor + dt;
+        if (crash.active || stoppedFor > 5) rideSeconds = 0;
+        if (speed > 1 && lobby.classList.contains("hidden")) { rideSeconds += dt; const pay = rideEarnings(speed, dt, rideSeconds); state.cash += pay.cash * stuntSystem.getBoostMultiplier(); state.xp += pay.xp; quests.add("distance", speed * dt); }
         const kmh = Math.round(Math.abs(speed) * 3.6); if (kmh > state.bestKmh) state.bestKmh = kmh;
         updateTireDust(dt, braking, input, speed);
         const isRevving = state.fuel > 0 && (input.gas || nitro || input.wheelie), curGear = GEAR_TABLE[gearIdx - 1];
