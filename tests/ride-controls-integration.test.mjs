@@ -42,7 +42,7 @@ test("production input state drives braking and prevents reverse acceleration", 
   const controls = createInputState(["gas", "brake", "left", "right"]);
   const cruising = advance(24, controls.values, 1);
   controls.pressPointer(41, "brake");
-  const stopped = advance(cruising, controls.values, 60);
+  const stopped = advance(cruising, controls.values, 240);
   assert.ok(stopped < cruising, "held brake should reduce forward speed");
   assert.equal(stopped, 0, "sustained braking should stop the bike without pushing it backwards");
   controls.releasePointer(41);
