@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync("index.html", "utf8");
+const css = readFileSync("style.css", "utf8");
 const dressing = readFileSync("game/city-asset-dressing.mjs", "utf8");
 const realism = readFileSync("game/realism.js", "utf8");
 
@@ -44,11 +45,15 @@ test("mobile renderer remains capped and starts at safe low quality", () => {
 });
 
 
-test("helmet camera is a true unobstructed POV with single-applied look yaw and working zoom", () => {
-  assert.match(html, /riderGroup\.visible = false;\s*if \(cam\.view\?\.enabled\) cam\.clearViewOffset\(\);/);
-  assert.match(html, /bikeRoot\.position\.y \+ 1\.56/);
-  assert.match(html, /cam\.lookAt\([\s\S]*cam\.position\.x - Math\.sin\(totalYaw\) \* 5/);
-  assert.doesNotMatch(html, /const fpYaw = totalYaw \+ lookYaw/);
-  assert.match(html, /THREE\.MathUtils\.lerp\(lookYaw, camSet\.fpYaw/);
-  assert.match(html, /62 \/ camSet\.fpZoom/);
-});
+test("first-person cockpit keeps the bike visible, shows independent hands and live bike instruments", () => {
+  assert.match(html, /riderGroup\\.visible = false;\\s*firstPersonHands\\.visible = true;\\s*bikeDashboard\\.visible = true;/);
+  assert.match(html, /const cockpitBack = 0\\.64/);
+  assert.match(html, /bikeRoot\\.position\\.y \\+ 1\\.34/);
+  assert.match(html, /cockpitPitch = THREE\\.MathUtils\\.clamp\\(lookPitch - 0\\.27/);
+  assert.match(html, /new THREE\\.CanvasTexture\\(bikeDashCanvas\\)/);
+  assert.match(html, /function drawBikeDashboard\\(rpmRatio, kmh\\)/);
+  assert.match(html, /drawBikeDashboard\\(smoothedRpm, kmh\\)/);
+  assert.match(html, /firstPersonHands\\.visible = false;\\s*bikeDashboard\\.visible = false;/);
+  assert.match(html, /62 \\/ camSet\\.fpZoom/);
+  assert.match(css, /body\\.close-cam #tachWrap \\{ display: none !important; \\}/);
+});;
