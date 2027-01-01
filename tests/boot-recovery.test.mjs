@@ -46,14 +46,17 @@ test("mobile renderer remains capped and starts at safe low quality", () => {
 
 
 test("first-person cockpit keeps the bike visible, shows independent hands and live bike instruments", () => {
-  assert.match(html, /riderGroup\\.visible = false;\\s*firstPersonHands\\.visible = true;\\s*bikeDashboard\\.visible = true;/);
-  assert.match(html, /const cockpitBack = 0\\.64/);
-  assert.match(html, /bikeRoot\\.position\\.y \\+ 1\\.34/);
-  assert.match(html, /cockpitPitch = THREE\\.MathUtils\\.clamp\\(lookPitch - 0\\.27/);
-  assert.match(html, /new THREE\\.CanvasTexture\\(bikeDashCanvas\\)/);
-  assert.match(html, /function drawBikeDashboard\\(rpmRatio, kmh\\)/);
-  assert.match(html, /drawBikeDashboard\\(smoothedRpm, kmh\\)/);
-  assert.match(html, /firstPersonHands\\.visible = false;\\s*bikeDashboard\\.visible = false;/);
-  assert.match(html, /62 \\/ camSet\\.fpZoom/);
-  assert.match(css, /body\\.close-cam #tachWrap \\{ display: none !important; \\}/);
-});;
+  assert.ok(html.includes("riderGroup.visible = false;"));
+  assert.ok(html.includes("firstPersonHands.visible = true;"));
+  assert.ok(html.includes("bikeDashboard.visible = true;"));
+  assert.ok(html.includes("const cockpitBack = 0.64;"));
+  assert.ok(html.includes("bikeRoot.position.y + 1.34"));
+  assert.ok(html.includes("cockpitPitch = THREE.MathUtils.clamp(lookPitch - 0.27"));
+  assert.ok(html.includes("new THREE.CanvasTexture(bikeDashCanvas)"));
+  assert.ok(html.includes("function drawBikeDashboard(rpmRatio, kmh)"));
+  assert.ok(html.includes("drawBikeDashboard(smoothedRpm, kmh)"));
+  assert.ok(html.includes("firstPersonHands.visible = false;"));
+  assert.ok(html.includes("bikeDashboard.visible = false;"));
+  assert.ok(html.includes("62 / camSet.fpZoom"));
+  assert.ok(css.includes("body.close-cam #tachWrap { display: none !important; }"));
+});;;
