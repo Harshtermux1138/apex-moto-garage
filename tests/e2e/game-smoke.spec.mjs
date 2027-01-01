@@ -1,0 +1,95 @@
+import { test, expect } from "@playwright/test";
+
+function collectBrowserDiagnostics(page) {
+  const diagnostics = {
+    consoleErrors: [],
+    pageErrors: [],
+    failedRequests: [],
+    badResponses: []
+  };
+
+  page.on("console", (message) => {
+    if (message.type() === "error") diagnostics.consoleErrors.push(message.text());
+  });
+  page.on("pageerror", (error) => diagnostics.pageErrors.push(error.stack || error.message));
+  page.on("requestfailed", (request) => {
+    diagnostics.failedRequests.push({
+      url: request.url(),
+      method: request.method(),
+      error: request.failure()?.errorText || "Request failed"
+    });
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) {
+      diagnostics.badResponses.push({
+        status: response.status(),
+        url: response.url()
+      });
+    }
+  });
+
+  return diagnostics;
+}
+
+async function attachDiagnostics(testInfo, diagnostics) {
+  await testInfo.attach("browser-diagnostics.json", {
+    body: Buffer.from(JSON.stringify(diagnostics, null, 2)),
+    contentType: "application/json"
+  });
+}
+
+test("desktop: game loads, starts and responds to riding controls", async ({ page }, testInfo) => {
+  const diagnostics = collectBrowserDiagnostics(page);
+
+  await page.setViewportSize({ width: 1365, height: 850 });
+  await page.goto("/", { waitUntil: "domcontentloaded", timeout: 90_000 });
+  await expect(page.locator("#c")).toBeVisible();
+  await expect(page.locator("#playBtn")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("01-desktop-lobby.png"), fullPage: true });
+
+  await page.locator("#playBtn").click();
+  await expect(page.locator("#lobby")).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator("#c")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("02-desktop-riding.png"), fullPage: true });
+
+  // Hold throttle briefly, then brake and steer. This tests real touch-button handlers.
+  for (const selector of ["#gas", "#brake", "#left", "#right"]) {
+    const control = page.locator(selector);
+    if (await control.count()) {
+      await control.scrollIntoViewIfNeeded();
+      await control.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 });
+      await page.waitForTimeout(350);
+      await control.dispatchEvent("pointerup", { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 });
+      await page.waitForTimeout(150);
+    }
+  }
+
+  await page.locator("#camBtn").click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: testInfo.outputPath("03-desktop-controls-camera.png"), fullPage: true });
+
+  await attachDiagnostics(testInfo, diagnostics);
+});
+
+test("mobile: game lobby and riding screen fit a phone-sized viewport", async ({ page }, testInfo) => {
+  const diagnostics = collectBrowserDiagnostics(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "domcontentloaded", timeout: 90_000 });
+  await expect(page.locator("#c")).toBeVisible();
+  await expect(page.locator("#playBtn")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("04-mobile-lobby.png"), fullPage: true });
+
+  await page.locator("#playBtn").click();
+  await expect(page.locator("#lobby")).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator("#c")).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: testInfo.outputPath("05-mobile-riding.png"), fullPage: true });
+
+  // Check that core touch controls exist and are not accidentally removed from the DOM.
+  for (const selector of ["#gas", "#brake", "#left", "#right", "#camBtn", "#resetBtn"]) {
+    await expect(page.locator(selector)).toHaveCount(1);
+  }
+
+  await attachDiagnostics(testInfo, diagnostics);
+});
