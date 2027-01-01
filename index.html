@@ -1791,5 +1791,56 @@
     requestAnimationFrame(tick);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
   </script>
+
+  <style id="race-hud-layout-fix">
+    /* Keep live race information away from the centre of the riding view. */
+    #raceHud {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 48;
+      display: none;
+      box-sizing: border-box;
+      width: max-content;
+      max-width: min(68vw, 440px);
+      padding: 8px 12px;
+      border: 1px solid rgba(148, 163, 184, .35);
+      border-radius: 12px;
+      background: rgba(8, 13, 23, .78);
+      color: #f8fafc;
+      font: 700 11px/1.35 system-ui, sans-serif;
+      letter-spacing: .035em;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, .28);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    #raceHud.show { display: block; }
+    #raceQuit {
+      position: fixed !important;
+      top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+      left: calc(env(safe-area-inset-left, 0px) + 10px) !important;
+      right: auto !important;
+      bottom: auto !important;
+      z-index: 49 !important;
+      min-height: 34px;
+      padding: 7px 11px;
+      border: 1px solid rgba(248, 113, 113, .55);
+      border-radius: 10px;
+      background: rgba(69, 10, 10, .88);
+      color: #fff;
+      font: 800 10px/1 system-ui, sans-serif;
+      letter-spacing: .06em;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+    }
+    #raceQuit[hidden] { display: none !important; }
+    @media (max-width: 520px) {
+      #raceHud { max-width: 58vw; font-size: 10px; padding: 7px 9px; }
+      #raceQuit { min-height: 32px; padding: 6px 9px; font-size: 9px; }
+    }
+  </style>
 </body>
 </html>
