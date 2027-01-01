@@ -694,3 +694,4 @@ body.on-track #minimap { display: none !important; }
 .garage-cats button.on{background:#dc2626;border-color:#f87171}
 .garage-cats small{opacity:.7}
 .garage-bike-stats{flex-wrap:wrap;gap:4px 10px}
+body.close-cam #tachWrap { scale: .72; transform-origin: 50% 100%; }

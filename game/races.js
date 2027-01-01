@@ -149,7 +149,7 @@ export function createRaceSystem(scene, { track, onToast, onFinish, getBikeModel
       racer.root.rotation.y = nextYaw;
       racer.root.rotation.z = calculateLeanAngle({ speed: racer.speed, yawRate });
       racer.previousYaw = nextYaw;
-      for (const wheel of racer.wheels) wheel.rotateX((racer.speed * dt) / 0.35);
+      for (const wheel of racer.wheels) wheel.rotateX(Math.min(0.45, (racer.speed * dt) / 0.35));
     }
   }
 

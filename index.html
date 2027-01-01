@@ -764,7 +764,9 @@
           }
           if (isGlb ? /^Wheel_(Front|Rear)$/.test(ch.name) : ch.userData.spin) {
             const front = isGlb ? /Front/.test(ch.name) : /front/i.test(ch.name);
-            wheelParts.push({ obj: ch, dir: isGlb ? 1 : -1, axle: front ? "front" : "rear", baseY: ch.position.y, omega: 0 });
+            // Suspension travel is in metres; resized models use their own units.
+            const unit = isGlb ? BIKE_SCALE / (ch.parent.getWorldScale(new THREE.Vector3()).y || BIKE_SCALE) : 1;
+            wheelParts.push({ obj: ch, dir: isGlb ? 1 : -1, axle: front ? "front" : "rear", baseY: ch.position.y, omega: 0, unit });
           }
         });
         bikeHolder.add(c);
@@ -992,7 +994,7 @@
       cameraPanel.querySelectorAll("input").forEach((input) => (input.value = camSet[input.dataset.cam]));
     };
     let camMode = "chase", lookYaw = 0, lookPitch = 0.24, lookPid = null, lastX = 0, lastY = 0;
-    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04; showToast(camMode === "helmet" ? "HELMET CAM" : "CHASE CAM", "#38bdf8"); };
+    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04; if (camMode === "chase") cam.clearViewOffset(); document.body.classList.toggle("close-cam", camMode === "helmet"); showToast(camMode === "helmet" ? "CLOSE CAM" : "CHASE CAM", "#38bdf8"); };
     document.getElementById("lookZone").addEventListener("pointerdown", (e) => { if (lookPid === null) { lookPid = e.pointerId; lastX = e.clientX; lastY = e.clientY; } });
     window.addEventListener("pointermove", (e) => { if (e.pointerId !== lookPid) return; lookYaw -= (e.clientX - lastX) * 0.008; lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.08, 0.85); lastX = e.clientX; lastY = e.clientY; });
     const releaseLook = (e) => { if (e.pointerId === lookPid) lookPid = null; };
@@ -1166,7 +1168,7 @@
     const explore = createExplore({
       scene, camera: cam, world, bike: bikeRoot, getBikeYaw: () => yaw, onToast: showToast,
       onEnter: () => { speed = 0; releaseAllControls(); stopEngineAudioHard(); },
-      onExit: () => { lookYaw = 0; riderGroup.visible = camMode === "chase"; initEngineAudio(); }
+      onExit: () => { lookYaw = 0; riderGroup.visible = true; initEngineAudio(); }
     });
     const leaveBike = (action) => {
       if (Math.abs(speed) > 1.5 || crash.active) { showToast("STOP THE BIKE FIRST", "#fbbf24"); return; }
@@ -1617,9 +1619,10 @@
             dt
           });
           wp.omega = wheelStep.omega;
-          wp.obj.rotateX(wheelStep.omega * dt * wp.dir);
+          // More than about 25 degrees a frame makes spokes look still or backwards.
+          wp.obj.rotateX(THREE.MathUtils.clamp(wheelStep.omega * dt, -0.45, 0.45) * wp.dir);
           const travel = wp.axle === "front" ? suspension.frontTravel : suspension.rearTravel;
-          wp.obj.position.y = wp.baseY + travel;
+          wp.obj.position.y = wp.baseY + travel * wp.unit;
         }
 
         // Only run legacy grid colliders when using the fallback city (never on custom map.glb)
@@ -1673,11 +1676,17 @@
         } else if (!lobby.classList.contains("hidden")) {
           const a = now * 0.00025; cam.position.set(bikeRoot.position.x + Math.sin(a) * 6.5, bikeRoot.position.y + 2.2, bikeRoot.position.z + Math.cos(a) * 6.5); cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 1.1, bikeRoot.position.z);
         } else if (camMode === "helmet") {
-          riderGroup.visible = false;
-          cam.position.lerp(new THREE.Vector3(bikeRoot.position.x - Math.sin(yaw) * 0.28, bikeRoot.position.y + 1.62 + Math.max(0, pitch) * 0.45, bikeRoot.position.z - Math.cos(yaw) * 0.28), 1 - Math.exp(-22 * dt));
-          cam.lookAt(cam.position.x - Math.sin(totalYaw) * 28, cam.position.y + Math.sin(lookPitch) * 28 - 0.8, cam.position.z - Math.cos(totalYaw) * 28);
+          // Close rider view: the whole rider, the handlebar and a little of the
+          // tank. It is fixed to the bike so speed never changes the framing.
+          riderGroup.visible = true;
+          const back = 1.15;
+          // Lift the picture so the handlebar clears the meters.
+          if (!cam.view?.enabled) cam.setViewOffset(cam.aspect, 1, 0, 0.14, cam.aspect, 1);
+          cam.position.set(bikeRoot.position.x + Math.sin(totalYaw) * back, bikeRoot.position.y + 2.35 + Math.max(0, pitch) * 0.45, bikeRoot.position.z + Math.cos(totalYaw) * back);
+          cam.lookAt(cam.position.x - Math.sin(totalYaw) * 4, cam.position.y + Math.sin(lookPitch) * 4 - 1.46, cam.position.z - Math.cos(totalYaw) * 4);
         } else {
           riderGroup.visible = true;
+          if (cam.view?.enabled) cam.clearViewOffset();
           cam.position.lerp(new THREE.Vector3(bikeRoot.position.x + Math.sin(totalYaw) * camSet.dist * Math.cos(lookPitch), bikeRoot.position.y + camSet.height + Math.sin(lookPitch) * camSet.dist, bikeRoot.position.z + Math.cos(totalYaw) * camSet.dist * Math.cos(lookPitch)), 1 - Math.exp(-12 * dt));
           cam.lookAt(bikeRoot.position.x, bikeRoot.position.y + 0.72, bikeRoot.position.z);
         }

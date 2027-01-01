@@ -1,5 +1,5 @@
 // Every motorcycle in the showroom. `model` is a file under glbs/, `fit` marks a
-// download that needs resizing (its wheels do not turn), `pose` seats the rider.
+// download that needs resizing to the game's scale, `pose` seats the rider.
 const bike = (id, name, model, type, pose, cc, hp, kg, maxSpd, accel, price, baseHz, fit = false) =>
   ({ id, name, model, type, pose, cc, hp, kg, maxSpd, accel, price, baseHz, fit });
 
@@ -12,12 +12,12 @@ export const BIKES = [
   bike(5, "City Moped", "motos/moped", "Scooter", "scooter", 50, 4, 85, 30, 12, 1500, 56),
   bike(6, "Metro Scooter", "motos/scooter", "Scooter", "scooter", 125, 11, 118, 34, 15, 3000, 52),
   bike(7, "Commuter 125", "bikes/commuter-125", "Street", "street-motorcycle", 125, 11, 129, 34, 15, 3500, 50, true),
-  bike(8, "Metro Naked", "motos/naked-street-motorcycle", "Street", "street-motorcycle", 800, 95, 190, 50, 25, 15000, 44, true),
+  bike(8, "Metro Naked", "bikes/naked-800", "Street", "street-motorcycle", 800, 95, 190, 50, 25, 15000, 44, true),
   bike(9, "Vintage 500", "motos/vintage-motorcycle", "Classic", "cafe-racer", 500, 27, 195, 37, 17, 6000, 39),
-  bike(10, "Dirt 250", "motos/orange-dirt-bike", "Off-road", "dirt", 250, 42, 104, 38, 22, 5000, 46, true),
+  bike(10, "Dirt 250", "bikes/dirt-250", "Off-road", "dirt", 250, 42, 104, 38, 22, 5000, 46, true),
   bike(11, "Enduro 450", "motos/enduro-motorcycle", "Off-road", "dirt", 450, 55, 112, 42, 24, 9000, 45),
   bike(12, "Trail Explorer", "motos/adventure-motorcycle", "Off-road", "dirt", 900, 95, 225, 48, 23, 18000, 45),
-  bike(13, "Bobber 900", "motos/bobber-motorcycle", "Cruiser", "cruiser", 900, 52, 250, 40, 19, 7500, 36, true),
+  bike(13, "Bobber 900", "bikes/bobber-900", "Cruiser", "cruiser", 900, 52, 250, 40, 19, 7500, 36, true),
   bike(14, "Heritage Custom", "bikes/heritage-custom", "Cruiser", "cruiser", 1100, 64, 260, 43, 20, 10500, 35, true),
   bike(15, "Night Cruiser", "motos/cruiser-motorcycle", "Cruiser", "cruiser", 1200, 88, 300, 44, 21, 13000, 34),
   bike(16, "Road Chopper", "motos/chopper", "Cruiser", "chopper", 1450, 82, 310, 45, 21, 16000, 33),
