@@ -284,6 +284,7 @@
     import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
     import { BIKES, BIKE_CATEGORIES, bikesIn } from "./game/bike-list.mjs";
     import { fitBike } from "./game/bike-fit.mjs";
+    import { createSkidMarks } from "./game/skid-marks.mjs";
     import { createRescue } from "./game/rescue.mjs";
     import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
@@ -553,7 +554,11 @@
     tireDust.frustumCulled = false;
     scene.add(tireDust);
     let dustCursor = 0, dustClock = 0;
+    const skidMarks = createSkidMarks(THREE, scene);
     function updateTireDust(dt, braking, input, speed) {
+      // Rubber goes down on a hard stop or a wheelspin launch.
+      const skidding = lobby.classList.contains("hidden") && !crash.active && Math.abs(pitch) < 0.05 && ((input.brake && speed > 8) || (input.gas && speed > 0.5 && speed < 9));
+      skidMarks.update(skidding, bikeRoot.position.x + Math.sin(yaw) * 0.7, bikeRoot.position.y - 0.05, bikeRoot.position.z + Math.cos(yaw) * 0.7);
       const launch = lobby.classList.contains("hidden") && input.gas && speed < 12;
       const hardBrake = lobby.classList.contains("hidden") && input.brake && Math.abs(speed) > 8;
       dustClock += dt;
