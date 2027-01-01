@@ -145,5 +145,12 @@ test("mobile: game lobby and riding screen fit a phone-sized viewport", async ({
     expect(mobileControls[selector], `required riding control ${selector} should exist`).toBe(true);
   }
 
+  // Verify the real camera button toggles between chase and helmet views.
+  // Keep this independent from WebGL pixels and speedometer rendering.
+  await page.locator("#camBtn").click({ timeout: 10_000 });
+  await expect(page.locator("body")).toHaveClass(/close-cam/, { timeout: 5_000 });
+  await page.locator("#camBtn").click({ timeout: 10_000 });
+  await expect(page.locator("body")).not.toHaveClass(/close-cam/, { timeout: 5_000 });
+
   await attachDiagnostics(testInfo, diagnostics);
 });
