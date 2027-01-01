@@ -44,8 +44,8 @@ export function stepSuspension(state, {
 
   // Front fork and rear shock have separate spring rates, damping and travel.
   // Load transfer shifts their resting positions in opposite directions.
-  const frontTarget = -loadPitch * 1.4;
-  const rearTarget = loadPitch * 1.4;
+  const frontTarget = -loadPitch * 0.72;
+  const rearTarget = loadPitch * 0.72;
   const frontSpring = 62 + pace * 8;
   const rearSpring = 54 + pace * 7;
   const frontDamping = 15 + pace * 2;
