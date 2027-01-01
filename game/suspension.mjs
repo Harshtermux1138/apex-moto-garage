@@ -28,7 +28,7 @@ export function stepSuspension(state, {
   const measuredAccel = Number.isFinite(longitudinalAcceleration)
     ? longitudinalAcceleration
     : (brake ? -7.5 : throttle ? 3 : 0);
-  const loadPitch = Math.max(-0.055, Math.min(0.075, -measuredAccel * 0.006));
+  const loadPitch = Math.max(-0.032, Math.min(0.038, -measuredAccel * 0.003));
   const spring = 48 + pace * 8;
   const damping = 13 + pace * 2;
 
@@ -37,10 +37,10 @@ export function stepSuspension(state, {
   state.heave += state.heaveVelocity * step;
   state.heave = Math.max(-0.13, Math.min(0.13, state.heave));
 
-  state.pitchVelocity += (loadPitch - state.pitch) * 34 * step;
+  state.pitchVelocity += (loadPitch * 0.42 - state.pitch) * 26 * step;
   state.pitchVelocity *= Math.exp(-10 * step);
   state.pitch += state.pitchVelocity * step;
-  state.pitch = Math.max(-0.075, Math.min(0.075, state.pitch));
+  state.pitch = Math.max(-0.04, Math.min(0.04, state.pitch));
 
   // Front fork and rear shock have separate spring rates, damping and travel.
   // Load transfer shifts their resting positions in opposite directions.
