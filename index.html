@@ -279,6 +279,7 @@
     import { shouldUseHeadlights } from "./game/day-night.mjs";
     import { stepTraffic } from "./game/traffic-ai.mjs";
     import { createInputState } from "./game/input-state.mjs";
+    import { controlForKey, steeringInput } from "./game/control-bindings.mjs";
     import { SUPABASE_URL, SUPABASE_ANON_KEY, MULTIPLAYER_SERVER_URL } from "./supabase-config.js";
     import { createGarageRoom } from "./game/garage-room.mjs";
     import { LIGHT_COLOURS, cleanLook, cleanPlate, dynoCurve } from "./game/look.mjs";
@@ -951,7 +952,7 @@
           x: bikeRoot.position.x, z: bikeRoot.position.z, yaw,
           yOffset: bikeRoot.position.y - groundY, pitch,
           throttle: (input.gas || input.nitro) && state.fuel > 0, brake: input.brake, boost: input.nitro,
-          steer: state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : (input.left ? 1 : 0) - (input.right ? 1 : 0), bike: spec.model,
+          steer: state.steerMode === "joystick" ? -joySteer : state.steerMode === "gyro" ? -gyroSteer : steeringInput(input), bike: spec.model,
           acceleration: baseAccel * gSpec[2] * engineTorqueMultiplier(smoothedRpm) * clutchEngagement,
           brakePower: 38 + (state.brk - 1) * 7, traction: surfaceGrip,
           speedLimit: manualGear ? bikeMaxSpd * gSpec[1] : bikeMaxSpd,
@@ -1009,14 +1010,10 @@
       syncInputUI();
     }, { passive: true });
 
-    const KEY_CONTROLS = {
-      KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake",
-      KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
-      ShiftLeft: "nitro", ShiftRight: "nitro", Space: "wheelie"
-    };
+    // Keyboard mapping is shared with deterministic control integration tests.
     addEventListener("keydown", (e) => {
       if (document.activeElement?.tagName === "INPUT") return;
-      const key = KEY_CONTROLS[e.code];
+      const key = controlForKey(e.code);
       if (key) { e.preventDefault(); initEngineAudio(); controlState.setKey(key, true); syncInputUI(); }
       if (manualGear && (e.code === "KeyE" || e.code === "Period")) shiftGear(1);
       if (manualGear && (e.code === "KeyQ" || e.code === "Comma")) shiftGear(-1);
