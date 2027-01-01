@@ -286,6 +286,7 @@
     import { fitBike } from "./game/bike-fit.mjs";
     import { createSkidMarks } from "./game/skid-marks.mjs";
     import { createViewDetail } from "./game/view-detail.mjs";
+    import { createEffects, createPassingSounds } from "./game/effects.mjs";
     import { createRescue } from "./game/rescue.mjs";
     import { createTrackMode, buildCourse } from "./game/race-tracks.mjs";
     import { createHudMenu } from "./game/hud-menu.mjs";
@@ -494,6 +495,8 @@
     dirLight.shadow.bias = -0.00012;
     dirLight.shadow.normalBias = 0.025;
     scene.add(dirLight); scene.add(dirLight.target);
+    const effects = createEffects(THREE, renderer, scene, dirLight);
+    const passingSounds = createPassingSounds();
 
     const toastEl = document.getElementById("toast");
     const assistHud = document.getElementById("assistHud");
@@ -773,10 +776,11 @@
             const front = isGlb ? /Front/.test(ch.name) : /front/i.test(ch.name);
             // Suspension travel is in metres; resized models use their own units.
             const unit = isGlb ? BIKE_SCALE / (ch.parent.getWorldScale(new THREE.Vector3()).y || BIKE_SCALE) : 1;
-            wheelParts.push({ obj: ch, dir: isGlb ? 1 : -1, axle: front ? "front" : "rear", baseY: ch.position.y, omega: 0, unit });
+            wheelParts.push({ obj: ch, dir: isGlb ? (ch.userData.spinDir || 1) : -1, axle: front ? "front" : "rear", baseY: ch.position.y, omega: 0, unit });
           }
         });
         bikeHolder.add(c);
+        effects.texture(c);
         if (isGlb) seatRider(spec.pose);
       };
       if (bikeCache.has(id)) { mount(bikeCache.get(id), true); return; }
@@ -785,7 +789,7 @@
         const drop = [];
         gltf.scene.traverse((ch) => { if (/_LOD[1-9]|^Puff|^Side_Stand/.test(ch.name)) drop.push(ch); });
         drop.forEach((ch) => ch.removeFromParent());
-        const model = spec.fit ? fitBike(THREE, gltf.scene) : gltf.scene;
+        const model = spec.fit ? fitBike(THREE, gltf.scene, { turn: spec.turn }) : gltf.scene;
         model.scale.setScalar(BIKE_SCALE);
         model.rotation.y = Math.PI;
         bikeCache.set(id, model); if (shownBike === id) mount(model, true);
@@ -1733,8 +1737,9 @@
         garageRoom.render(renderer, bikeHolder, plate, dt, { gear: state.look, spin: dynoRun >= 0 && dynoRun < 1 ? 8 + dynoRun * 30 : 0 });
       } else {
         viewDetail.update(dt, cam, realismController.quality);
-        renderer.render(scene, cam);
+        effects.render(cam, dt, realismController.quality, speed);
       }
+      passingSounds.update(audioCtx, bikeRoot.position, yaw, paused || world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z) ? online.positions() : [...traffic.map((car) => car.position), ...online.positions()], state.muted);
       if (perfHud) {
         perfHudFrames++;
         if (now - perfHudLast >= 500) {

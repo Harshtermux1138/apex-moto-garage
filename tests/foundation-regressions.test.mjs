@@ -95,7 +95,7 @@ test("mobile renderer exposes Balanced, High and Ultra quality with opt-in shado
   const realism = await read("../game/realism.js");
   assert.ok(realism.includes('low: { scale: 1, maxDpr: 1.3, shadows: false }'));
   assert.ok(realism.includes('high: { scale: 1, maxDpr: 1.75, shadows: true }'));
-  assert.ok(realism.includes('ultra: { scale: 1, maxDpr: 2, shadows: true }'));
+  assert.ok(realism.includes('ultra: { scale: 1, maxDpr: 2.5, shadows: true }'));
   assert.ok(realism.includes("average < 17.0"));
   assert.ok(realism.includes("average > 18.5"));
   assert.ok(realism.includes('const baseline = isMobile\n    ? "low"'));
@@ -571,7 +571,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v111"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v112"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));

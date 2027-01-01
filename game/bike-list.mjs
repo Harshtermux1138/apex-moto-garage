@@ -1,7 +1,7 @@
 // Every motorcycle in the showroom. `model` is a file under glbs/, `fit` marks a
 // download that needs resizing to the game's scale, `pose` seats the rider.
-const bike = (id, name, model, type, pose, cc, hp, kg, maxSpd, accel, price, baseHz, fit = false) =>
-  ({ id, name, model, type, pose, cc, hp, kg, maxSpd, accel, price, baseHz, fit });
+const bike = (id, name, model, type, pose, cc, hp, kg, maxSpd, accel, price, baseHz, fit = false, turn = 0) =>
+  ({ id, name, model, type, pose, cc, hp, kg, maxSpd, accel, price, baseHz, fit, turn });
 
 export const BIKES = [
   bike(0, "Apex 400R", "race-sport-bike", "Sport", "race-sport-bike", 399, 68, 168, 36, 17, 0, 36),
@@ -24,7 +24,10 @@ export const BIKES = [
   bike(17, "Grand Voyager", "motos/touring-motorcycle", "Touring", "grand-touring-bike", 1800, 124, 390, 50, 22, 24000, 44),
   bike(18, "Interceptor", "motos/police-motorcycle", "Touring", "grand-touring-bike", 1300, 125, 290, 53, 26, 26000, 48),
   bike(19, "Apex Sport 1000", "motos/sport-motorcycle", "Sport", "race-sport-bike", 999, 203, 200, 58, 30, 34000, 54),
-  bike(20, "Hyperion 1300", "bikes/hyper-1300", "Sport", "race-sport-bike", 1340, 190, 264, 62, 29, 45000, 42, true)
+  bike(20, "Hyperion 1300", "bikes/hyper-1300", "Sport", "race-sport-bike", 1340, 190, 264, 62, 29, 45000, 42, true),
+  bike(21, "Falcon 750", "bikes/superbike-750", "Sport", "race-sport-bike", 750, 148, 203, 56, 28, 30000, 52, true, Math.PI),
+  bike(22, "Raptor R1000", "bikes/superbike-1000", "Sport", "race-sport-bike", 998, 197, 201, 60, 31, 52000, 55, true, Math.PI),
+  bike(23, "GP Racer", "bikes/gp-racer", "Sport", "race-sport-bike", 990, 240, 157, 64, 33, 65000, 58, true, Math.PI)
 ];
 
 export const HIGH_END_PRICE = 24000;

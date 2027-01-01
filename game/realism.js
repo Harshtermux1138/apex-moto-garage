@@ -9,7 +9,7 @@ export function createRealismController(renderer) {
     low: { scale: 1, maxDpr: 1.3, shadows: false },
     medium: { scale: 1, maxDpr: 1.5, shadows: false },
     high: { scale: 1, maxDpr: 1.75, shadows: true },
-    ultra: { scale: 1, maxDpr: 2, shadows: true }
+    ultra: { scale: 1, maxDpr: 2.5, shadows: true }
   } : {
     low: { scale: 0.78, maxDpr: 1.0, shadows: false },
     medium: { scale: 0.88, maxDpr: 1.2, shadows: false },
@@ -35,8 +35,7 @@ export function createRealismController(renderer) {
     renderer.setPixelRatio(dpr);
     // setPixelRatio alone does not resize an existing drawing buffer.
     renderer.setSize(innerWidth, innerHeight, false);
-    // The game draws no shadows at any quality level.
-    renderer.shadowMap.enabled = false;
+    // Shadows and screen effects are switched on by game/effects.mjs.
     current = selected;
     return current;
   }

@@ -344,6 +344,7 @@ export function createOnlineSystem({ THREE, scene, supabaseUrl, publishableKey, 
 
   return {
     open() { root.classList.add("open"); },
+    positions: () => [...remotes.values()].map((item) => item.root.position),
     // Tell the server where the bike is after a jump or a hit it cannot simulate.
     reportCollision(position) {
       if (!room || !spawnSent) return false;
