@@ -702,3 +702,7 @@ body.close-cam #tachWrap { scale: .72; transform-origin: 50% 100%; }
 /* Keep the map and top-right buttons clear of notches and rounded corners. */
 #minimap{right:calc(env(safe-area-inset-right,0px) + 12px)!important}
 .right-rail{right:calc(env(safe-area-inset-right,0px) + 8px)!important}
+
+/* Race details and Quit sit in the top-left corner, clear of the road ahead. */
+#raceHud{left:calc(env(safe-area-inset-left,0px) + 58px)!important;top:calc(env(safe-area-inset-top,0px) + 8px)!important;transform:none!important;max-width:calc(50vw - 170px);padding:4px 9px!important;border-radius:10px!important;font-size:9px!important;line-height:1.35;white-space:normal}
+#raceQuit{left:calc(env(safe-area-inset-left,0px) + 58px)!important;top:calc(env(safe-area-inset-top,0px) + 48px)!important;transform:none!important}

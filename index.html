@@ -991,12 +991,13 @@
     document.getElementById("fsBtn").onclick = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch {} };
 
     // The rider's own chase-camera angle, kept on this device.
-    const CAM_DEFAULT = { dist: 4.35, height: 1.38, view: 62 };
+    const CAM_DEFAULT = { dist: 4.35, height: 1.38, view: 62, closeDist: 1.15, closeHeight: 2.35, closeView: 62 };
+    const CLOSE_SLIDERS = [["closeDist", "Distance", 0.5, 2.8, 0.05], ["closeHeight", "Height", 1.8, 3.4, 0.02], ["closeView", "Zoom / wide", 40, 90, 1]];
     const CAM_SLIDERS = [["dist", "Distance", 2.6, 9, 0.05], ["height", "Height", 0.3, 4, 0.02], ["view", "Wide angle", 48, 85, 1]];
     const camSet = { ...CAM_DEFAULT };
     try {
       const kept = JSON.parse(localStorage.getItem("apex_camera")) || {};
-      for (const [key, , min, max] of CAM_SLIDERS) if (Number.isFinite(kept[key])) camSet[key] = Math.min(max, Math.max(min, kept[key]));
+      for (const [key, , min, max] of [...CAM_SLIDERS, ...CLOSE_SLIDERS]) if (Number.isFinite(kept[key])) camSet[key] = Math.min(max, Math.max(min, kept[key]));
     } catch {}
     const cameraPanel = document.createElement("div");
     cameraPanel.id = "cameraPanel";
@@ -1005,10 +1006,23 @@
     cameraPanel.addEventListener("input", (e) => { camSet[e.target.dataset.cam] = Number(e.target.value); keepCamera(); });
     cameraPanel.querySelector("button").onclick = () => {
       Object.assign(camSet, CAM_DEFAULT); keepCamera();
-      cameraPanel.querySelectorAll("input").forEach((input) => (input.value = camSet[input.dataset.cam]));
+      showCameraSliders();
     };
+    // The sliders always adjust the view that is on screen.
+    function showCameraSliders() {
+      const set = camMode === "helmet" ? CLOSE_SLIDERS : CAM_SLIDERS;
+      cameraPanel.querySelector("b").textContent = camMode === "helmet" ? "CLOSE VIEW" : "CAMERA ANGLE";
+      cameraPanel.querySelectorAll("input").forEach((input, i) => {
+        const [key, label, min, max, step] = set[i];
+        input.dataset.cam = key;
+        Object.assign(input, { min, max, step });
+        input.value = camSet[key];
+        if (input.previousSibling?.nodeType === 3) input.previousSibling.textContent = label;
+        else if (input.previousElementSibling) input.previousElementSibling.textContent = label;
+      });
+    }
     let camMode = "chase", lookYaw = 0, lookPitch = 0.24, lookPid = null, lastX = 0, lastY = 0;
-    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04; if (camMode === "chase") cam.clearViewOffset(); document.body.classList.toggle("close-cam", camMode === "helmet"); showToast(camMode === "helmet" ? "CLOSE CAM" : "CHASE CAM", "#38bdf8"); };
+    document.getElementById("camBtn").onclick = () => { camMode = camMode === "chase" ? "helmet" : "chase"; lookYaw = 0; lookPitch = camMode === "chase" ? 0.24 : 0.04; if (camMode === "chase") cam.clearViewOffset(); document.body.classList.toggle("close-cam", camMode === "helmet"); showCameraSliders(); showToast(camMode === "helmet" ? "CLOSE CAM" : "CHASE CAM", "#38bdf8"); };
     document.getElementById("lookZone").addEventListener("pointerdown", (e) => { if (lookPid === null) { lookPid = e.pointerId; lastX = e.clientX; lastY = e.clientY; } });
     window.addEventListener("pointermove", (e) => { if (e.pointerId !== lookPid) return; lookYaw -= (e.clientX - lastX) * 0.008; lookPitch = THREE.MathUtils.clamp(lookPitch + (e.clientY - lastY) * 0.006, -0.08, 0.85); lastX = e.clientX; lastY = e.clientY; });
     const releaseLook = (e) => { if (e.pointerId === lookPid) lookPid = null; };
@@ -1635,8 +1649,10 @@
           bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7),
           longitudinalAcceleration
         });
-        bikePitchGroup.position.y = suspension.heave;
-        bikePitchGroup.rotation.x = pitch + suspension.pitch;
+        // The tyres are part of the same model as the body, so dive, squat and
+        // bounce would rock them off the road. Only wheelies and stoppies tilt.
+        bikePitchGroup.position.y = 0;
+        bikePitchGroup.rotation.x = pitch;
         for (const wp of wheelParts) {
           const brakePressure = wp.axle === "front" ? braking.frontPressure : braking.rearPressure;
           const wheelStep = stepWheelAngularVelocity(wp.omega, {
@@ -1649,8 +1665,6 @@
           wp.omega = wheelStep.omega;
           // More than about 25 degrees a frame makes spokes look still or backwards.
           wp.obj.rotateX(THREE.MathUtils.clamp(wheelStep.omega * dt, -0.45, 0.45) * wp.dir);
-          const travel = wp.axle === "front" ? suspension.frontTravel : suspension.rearTravel;
-          wp.obj.position.y = wp.baseY + travel * wp.unit;
         }
 
         // Only run legacy grid colliders when using the fallback city (never on custom map.glb)
@@ -1707,10 +1721,10 @@
           // Close rider view: the whole rider, the handlebar and a little of the
           // tank. It is fixed to the bike so speed never changes the framing.
           riderGroup.visible = true;
-          const back = 1.15;
+          const back = camSet.closeDist;
           // Lift the picture so the handlebar clears the meters.
           if (!cam.view?.enabled) cam.setViewOffset(cam.aspect, 1, 0, 0.14, cam.aspect, 1);
-          cam.position.set(bikeRoot.position.x + Math.sin(totalYaw) * back, bikeRoot.position.y + 2.35 + Math.max(0, pitch) * 0.45, bikeRoot.position.z + Math.cos(totalYaw) * back);
+          cam.position.set(bikeRoot.position.x + Math.sin(totalYaw) * back, bikeRoot.position.y + camSet.closeHeight + Math.max(0, pitch) * 0.45, bikeRoot.position.z + Math.cos(totalYaw) * back);
           cam.lookAt(cam.position.x - Math.sin(totalYaw) * 4, cam.position.y + Math.sin(lookPitch) * 4 - 1.46, cam.position.z - Math.cos(totalYaw) * 4);
         } else {
           riderGroup.visible = true;
@@ -1741,7 +1755,7 @@
         if (!manualGear && shiftCooldown <= 0) { if (kmh < 3) gearIdx = 1; else if (gearIdx < 6 && (smoothedRpm > 0.88 || speed > bikeMaxSpd * curGear[1] * 0.98)) shiftGear(1); else if (gearIdx > 1 && speed < bikeMaxSpd * curGear[0] * 0.82) shiftGear(-1); }
 
         updateEngineSynth(spec, dna, Math.abs(speed), smoothedRpm, gearIdx, isRevving, nitro, !isRevving && speed > 4, dt, braking.frontPressure + braking.rearPressure, braking.absActive, tyreResponse.slipRatio);
-        const fov = camSet.view + Math.min(1, Math.abs(speed) / 60) * 12 + (nitro ? 5 : 0);
+        const fov = (camMode === "helmet" ? camSet.closeView : camSet.view) + Math.min(1, Math.abs(speed) / 60) * 12 + (nitro ? 5 : 0);
         cam.fov = THREE.MathUtils.lerp(cam.fov, fov, 1 - Math.exp(-5 * dt)); cam.updateProjectionMatrix();
         document.getElementById("lines").style.opacity = nitro || kmh > 175 ? "1" : "0";
         const giftReady = state.giftDay !== new Date().toDateString();
