@@ -186,9 +186,10 @@ test("recovery endpoint accepts authenticated rotation and parses Bearer token",
   assert.ok(endpoint.includes('replace(/^Bearer\\s+/i, "")'));
 });
 
-test("suspension travel is applied to the corresponding bike wheels", async () => {
+test("tyres stay on the road under throttle and braking", async () => {
   const html = await read("../index.html");
-  assert.ok(html.includes("wp.obj.position.y = wp.baseY + travel"));
+  assert.ok(!html.includes("wp.obj.position.y ="));
+  assert.ok(!html.includes("pitch + suspension.pitch"));
   assert.ok(html.includes("world.update(bikeRoot.position, dt)"));
   assert.ok(html.includes("world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z)"));
 });
@@ -571,7 +572,7 @@ test("ABS and traction control settings persist and feed live simulation", async
 
 test("service worker caches the city only after its normal first download", async () => {
   const sw = await read("../sw.js");
-  assert.ok(sw.includes('const CACHE = "apex-moto-v125"'));
+  assert.ok(sw.includes('const CACHE = "apex-moto-v126"'));
   assert.ok(sw.includes('"./game/procedural-city.mjs"'));
   assert.ok(sw.includes('url.pathname.endsWith(".glb")'));
   assert.ok(sw.includes("fetch(e.request).then((res) => save(e.request, res))"));

@@ -1732,8 +1732,10 @@
           bump: THREE.MathUtils.clamp(groundDelta * 0.7, -0.7, 0.7),
           longitudinalAcceleration
         });
-        bikePitchGroup.position.y = suspension.heave;
-        bikePitchGroup.rotation.x = pitch + suspension.pitch;
+        // The tyres are part of the same model as the body, so dive, squat and
+        // bounce would rock them off the road. Only wheelies and stoppies tilt.
+        bikePitchGroup.position.y = 0;
+        bikePitchGroup.rotation.x = pitch;
         for (const wp of wheelParts) {
           const brakePressure = wp.axle === "front" ? braking.frontPressure : braking.rearPressure;
           const wheelStep = stepWheelAngularVelocity(wp.omega, {
@@ -1746,8 +1748,6 @@
           wp.omega = wheelStep.omega;
           // More than about 25 degrees a frame makes spokes look still or backwards.
           wp.obj.rotateX(THREE.MathUtils.clamp(wheelStep.omega * dt, -0.45, 0.45) * wp.dir);
-          const travel = wp.axle === "front" ? suspension.frontTravel : suspension.rearTravel;
-          wp.obj.position.y = wp.baseY + travel * wp.unit;
         }
 
         // Only run legacy grid colliders when using the fallback city (never on custom map.glb)
