@@ -705,7 +705,7 @@ export function createApexWorld(scene, dirLight, options = {}) {
     scene.add(sprite);
     return sprite;
   }
-  let overcastSky = null, skyReflections = null, sunGlare = null;
+  let overcastSky = null, skyReflections = null, sunGlare = null, stormSky = null;
   function applyTimeOfDay() {
     const now = new Date();
     currentHour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
@@ -745,8 +745,10 @@ export function createApexWorld(scene, dirLight, options = {}) {
         // Clouds and rain take the warmth and strength out of the sun.
         const wet = weatherKind === "rain", dull = wet || weatherKind === "cloud";
         sunGlare.visible = !dull;
+        // Rain brings a fully covered sky in place of the sunny one.
+        if (wet) scene.background = stormSky ||= makeOvercastSky();
         if (dull) {
-          scene.backgroundIntensity = wet ? 0.55 : 0.85;
+          scene.backgroundIntensity = wet ? 0.7 : 0.85;
           dirLight.intensity = wet ? 1.1 : 1.9;
           dirLight.color.setHex(0xd6dfea);
           scene.fog.color.setHex(wet ? 0x7f8d99 : 0xb9c5cf);

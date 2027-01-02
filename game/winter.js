@@ -228,10 +228,12 @@ export function makeClearSky(sunDirection = { x: 0.74, y: 0.59, z: -0.31 }) {
           const x = dx / (dy + 0.12), z = dz / (dy + 0.12);
           const density = fbm(x * 1.15 + 7.3, z * 1.15 + 2.1);
           const cloud = smooth(0.52, 0.76, density) * smooth(0.015, 0.14, dy);
+          // Thin, streaky high cloud behind the puffy ones.
+          const wisp = smooth(0.5, 0.85, fbm(x * 1.7 + 31.7, z * 2.6 + 11.9)) * smooth(0.1, 0.4, dy) * 0.4;
           const shade = smooth(0.62, 0.86, density);
           const lit = [mix(255, 205, shade), mix(251, 213, shade), mix(245, 228, shade)];
           const glow = [255, 236, 196];
-          for (let c = 0; c < 3; c++) color[c] = mix(mix(color[c], glow[c], haze), lit[c], cloud * 0.92);
+          for (let c = 0; c < 3; c++) color[c] = mix(mix(mix(color[c], glow[c], haze), 244, wisp), lit[c], cloud * 0.92);
           const disc = smooth(0.99975, 0.99992, facing) * (1 - cloud * 0.6);
           for (let c = 0; c < 3; c++) color[c] = mix(color[c], 255, disc);
         }
