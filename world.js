@@ -742,6 +742,16 @@ export function createApexWorld(scene, dirLight, options = {}) {
           if (object.isHemisphereLight) { object.color.setHex(0xd6e4ff); object.groundColor.setHex(0xa8937a); }
         });
         sunGlare ||= createSunGlare();
+        // Clouds and rain take the warmth and strength out of the sun.
+        const wet = weatherKind === "rain", dull = wet || weatherKind === "cloud";
+        sunGlare.visible = !dull;
+        if (dull) {
+          scene.backgroundIntensity = wet ? 0.55 : 0.85;
+          dirLight.intensity = wet ? 1.1 : 1.9;
+          dirLight.color.setHex(0xd6dfea);
+          scene.fog.color.setHex(wet ? 0x7f8d99 : 0xb9c5cf);
+          scene.fog.density = wet ? 0.0022 : 0.0009;
+        }
       }
       streetLamps.forEach((b) => { b.visible = false; });
       streetLampLights.forEach((light) => { light.visible = false; });

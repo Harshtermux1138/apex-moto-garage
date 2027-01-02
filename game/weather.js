@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { weatherAt } from "./weather-cycle.mjs";
 
 const FALLBACK = { latitude: 23.0225, longitude: 72.5714, label: "Ahmedabad" };
 const REFRESH_MS = 15 * 60 * 1000;
@@ -87,7 +88,11 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
       // the winter world sets its own sky and light; only add light flurries
       material.opacity = 0.8; material.size = 0.13; material.color.set(0xffffff);
       chip.textContent = "WINTER PASS · ❄ LIGHT SNOW · -3°";
-      if (clearSky) { material.opacity = 0; chip.textContent = "DOWNTOWN · ☀ CLEAR DAY"; }
+      if (clearSky) {
+        const rain = next.kind === "rain";
+        material.opacity = rain ? 0.72 : 0; material.size = 0.105; material.color.set(0xb9d9ef);
+        chip.textContent = rain ? "DOWNTOWN · 🌧 RAIN" : next.kind === "cloud" ? "DOWNTOWN · ☁ CLOUDY" : "DOWNTOWN · ☀ CLEAR DAY";
+      }
       return;
     }
     if (scene.fog) {
@@ -136,12 +141,16 @@ export function createWeatherSystem({ scene, dirLight, renderer, isWinter = fals
     }
   }
 
-  if (fixed) setCondition({ kind: "cloud", flakes: true, label: "Light snow" });
+  if (fixed) setCondition(clearSky ? { kind: "clear", label: "Clear day" } : { kind: "cloud", flakes: true, label: "Light snow" });
   refresh();
   const interval = setInterval(refresh, REFRESH_MS);
 
   function update(dt, playerPosition) {
     elapsed += dt;
+    if (fixed && clearSky) {
+      const kind = weatherAt(elapsed);
+      if (kind !== condition.kind) setCondition({ kind, precipitation: kind === "rain" ? 2 : 0 });
+    }
     particles.position.set(playerPosition.x, playerPosition.y + 5, playerPosition.z);
     if (condition.flakes || condition.kind === "rain" || condition.kind === "storm" || condition.kind === "snow") {
       const attr = geometry.attributes.position;

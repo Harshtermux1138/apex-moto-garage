@@ -665,7 +665,10 @@
     let rescueClock = 0;
     let mapSpawnBounds = null, mapSpawnRetryAt = 0, mapSpawnReady = state.map !== "city";
     const overcast = true;
-    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, clearSky: state.cityMap === "los-angeles", onCondition: (condition) => world?.setWeather(condition) });
+    const liveWeather = createWeatherSystem({ scene, dirLight, renderer, isWinter: state.map !== "city", fixed: overcast, clearSky: state.cityMap === "los-angeles", onCondition: (condition) => {
+      world?.setWeather(condition);
+      if (world && condition.kind === "rain") showToast("RAIN · ROAD IS SLIPPERY", "#38bdf8");
+    } });
 
     world = createApexWorld(scene, dirLight, {
       supabaseUrl: SUPABASE_URL,
