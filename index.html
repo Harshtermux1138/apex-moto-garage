@@ -286,6 +286,7 @@
     import { BIKES, BIKE_CATEGORIES, bikesIn } from "./game/bike-list.mjs";
     import { fitBike } from "./game/bike-fit.mjs";
     import { createSkidMarks } from "./game/skid-marks.mjs";
+    import { createTyreSmoke } from "./game/tyre-smoke.mjs";
     import { createViewDetail } from "./game/view-detail.mjs";
     import { createEffects, createPassingSounds } from "./game/effects.mjs";
     import { createRescue } from "./game/rescue.mjs";
@@ -641,26 +642,8 @@
     bikePitchGroup.add(flame);
     bikeRoot.add(bikePitchGroup); scene.add(bikeRoot);
 
-    // Lightweight single-draw-call rear-tyre dust for hard launches and braking.
-    const DUST_COUNT = 28;
-    const dustPositions = new Float32Array(DUST_COUNT * 3);
-    const dustColors = new Float32Array(DUST_COUNT * 3);
-    const dustVelocityX = new Float32Array(DUST_COUNT);
-    const dustVelocityY = new Float32Array(DUST_COUNT);
-    const dustVelocityZ = new Float32Array(DUST_COUNT);
-    const dustLife = new Float32Array(DUST_COUNT);
-    for (let i = 0; i < DUST_COUNT; i++) dustPositions[i * 3 + 1] = -1000;
-    const dustGeometry = new THREE.BufferGeometry();
-    dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
-    dustGeometry.setAttribute("color", new THREE.BufferAttribute(dustColors, 3));
-    const dustMaterial = new THREE.PointsMaterial({
-      color: 0xffffff, size: 0.95, sizeAttenuation: true, vertexColors: true,
-      transparent: true, opacity: 0.48, depthWrite: false
-    });
-    const tireDust = new THREE.Points(dustGeometry, dustMaterial);
-    tireDust.frustumCulled = false;
-    scene.add(tireDust);
-    let dustCursor = 0, dustClock = 0;
+    const tyreSmoke = createTyreSmoke(THREE, scene);
+    let dustClock = 0;
     const skidMarks = createSkidMarks(THREE, scene);
     const viewDetail = createViewDetail(THREE, scene);
     function updateTireDust(dt, braking, input, speed) {
@@ -672,37 +655,9 @@
       dustClock += dt;
       if ((launch || hardBrake) && dustClock >= (launch ? 0.065 : 0.09)) {
         dustClock = 0;
-        const index = dustCursor++ % DUST_COUNT;
-        const offset = index * 3;
-        dustPositions[offset] = bikeRoot.position.x + Math.sin(yaw) * 1.05;
-        dustPositions[offset + 1] = groundY + 0.22;
-        dustPositions[offset + 2] = bikeRoot.position.z + Math.cos(yaw) * 1.05;
-        dustVelocityX[index] = Math.sin(yaw) * (launch ? 1.35 : 1.8) + (Math.random() - 0.5) * 0.55;
-        dustVelocityY[index] = 0.35 + Math.random() * 0.75;
-        dustVelocityZ[index] = Math.cos(yaw) * (launch ? 1.35 : 1.8) + (Math.random() - 0.5) * 0.55;
-        dustLife[index] = 0.52 + Math.random() * 0.24;
+        tyreSmoke.emit(bikeRoot.position.x + Math.sin(yaw) * 0.9, groundY + 0.22, bikeRoot.position.z + Math.cos(yaw) * 0.9, yaw);
       }
-      for (let i = 0; i < DUST_COUNT; i++) {
-        const offset = i * 3;
-        if (dustLife[i] > 0) {
-          dustLife[i] = Math.max(0, dustLife[i] - dt);
-          dustPositions[offset] += dustVelocityX[i] * dt;
-          dustPositions[offset + 1] += dustVelocityY[i] * dt;
-          dustPositions[offset + 2] += dustVelocityZ[i] * dt;
-          dustVelocityY[i] -= 0.55 * dt;
-          dustVelocityX[i] *= 0.985;
-          dustVelocityZ[i] *= 0.985;
-          const fade = Math.min(1, dustLife[i] / 0.35) * 0.42;
-          dustColors[offset] = fade;
-          dustColors[offset + 1] = fade * 0.96;
-          dustColors[offset + 2] = fade * 0.88;
-        } else {
-          dustColors[offset] = dustColors[offset + 1] = dustColors[offset + 2] = 0;
-          dustPositions[offset + 1] = -1000;
-        }
-      }
-      dustGeometry.attributes.position.needsUpdate = true;
-      dustGeometry.attributes.color.needsUpdate = true;
+      tyreSmoke.update(dt);
     }
     if (state.map === "city") bikeRoot.visible = false;
     let world = null;

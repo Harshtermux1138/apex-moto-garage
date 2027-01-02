@@ -1,4 +1,4 @@
-const CACHE = "apex-moto-v126";
+const CACHE = "apex-moto-v127";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,7 +8,7 @@ const ASSETS = [
   "./supabase-config.js",
   "./world.js",
   "./game/procedural-city.mjs",
-  "./game/city-batch.mjs", "./game/map-edge.mjs", "./game/bike-fit.mjs", "./game/bike-list.mjs", "./game/skid-marks.mjs", "./game/view-detail.mjs", "./game/effects.mjs", "./game/earnings.mjs", "./game/ground-marks.mjs", "./game/race-tracks.mjs", "./assets/lobby-bg.jpg",
+  "./game/city-batch.mjs", "./game/map-edge.mjs", "./game/bike-fit.mjs", "./game/bike-list.mjs", "./game/skid-marks.mjs", "./game/tyre-smoke.mjs", "./game/view-detail.mjs", "./game/effects.mjs", "./game/earnings.mjs", "./game/ground-marks.mjs", "./game/race-tracks.mjs", "./assets/lobby-bg.jpg",
   "./game/explore.mjs",
   "./game/layout-editor.mjs",
   "./glbs/los-angeles-minimap.png",
