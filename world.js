@@ -1012,6 +1012,18 @@ export function createApexWorld(scene, dirLight, options = {}) {
       if (selectedMapId === "procedural-mega-city") return true;
       return /Asphalt|Paint|WhiteLine/.test(this.surfaceName(x, z));
     },
+    surfaceAt(x, z) {
+      raycaster.set(rayOrigin.set(x, 500, z), downDir);
+      raycaster.near = 0; raycaster.far = 1000;
+      const hit = raycaster.intersectObjects(groundCandidates(x, z, "ground"), false)[0];
+      return hit ? { name: hit.object.material?.name || "", y: hit.point.y } : null;
+    },
+    // Street furniture is solid, like the lamp posts.
+    addPost(x, z, y0, y1) {
+      const key = groundCellKey(Math.floor(x / 8), Math.floor(z / 8));
+      if (!posts.has(key)) posts.set(key, []);
+      posts.get(key).push({ x, z, y0, y1 });
+    },
     surfaceName(x, z) {
       raycaster.set(rayOrigin.set(x, 500, z), downDir);
       raycaster.near = 0; raycaster.far = 1000;

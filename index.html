@@ -287,6 +287,7 @@
     import { fitBike } from "./game/bike-fit.mjs";
     import { createSkidMarks } from "./game/skid-marks.mjs";
     import { createTyreSmoke } from "./game/tyre-smoke.mjs";
+    import { createRoadside } from "./game/roadside.mjs";
     import { createViewDetail } from "./game/view-detail.mjs";
     import { createEffects, createPassingSounds } from "./game/effects.mjs";
     import { createRescue } from "./game/rescue.mjs";
@@ -646,6 +647,10 @@
     let dustClock = 0;
     const skidMarks = createSkidMarks(THREE, scene);
     const viewDetail = createViewDetail(THREE, scene);
+    const roadside = createRoadside(THREE, scene, {
+      surfaceAt: (x, z) => world.surfaceAt(x, z),
+      onPlace: (spot) => world.addPost(spot.x, spot.z, spot.y, spot.y + 1)
+    });
     function updateTireDust(dt, braking, input, speed) {
       // Rubber goes down on a hard stop or a wheelspin launch.
       const skidding = lobby.classList.contains("hidden") && !crash.active && Math.abs(pitch) < 0.05 && ((input.brake && speed > 8) || (input.gas && speed > 0.5 && speed < 9));
@@ -1834,6 +1839,7 @@
         garageRoom.render(renderer, bikeHolder, plate, dt, { gear: state.look, spin: dynoRun >= 0 && dynoRun < 1 ? 8 + dynoRun * 30 : 0 });
       } else {
         viewDetail.update(dt, cam, realismController.quality);
+        roadside.update(bikeRoot.position, state.cityMap === "los-angeles" && world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z));
         effects.render(cam, dt, realismController.quality, speed);
       }
       passingSounds.update(audioCtx, bikeRoot.position, yaw, paused || world.isCustomMapLoaded(bikeRoot.position.x, bikeRoot.position.z) ? online.positions() : [...traffic.map((car) => car.position), ...online.positions()], state.muted);
